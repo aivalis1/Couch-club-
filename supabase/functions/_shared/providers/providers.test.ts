@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
+import { TmdbProvider } from './tmdb.ts';
+import { ProviderError, type FetchFn } from './types.ts';
+
+function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
+  return async (url, init) => {
+    calls.push(url);
+    const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+    if (url.includes('themoviedb') && auth !== 'Bearer tok') return new Response('{}', { status: 401 });
+    const key = Object.keys(routes).find((k) => url.includes(k));
+    return key ? new Response(JSON.stringify(routes[key]), { status: 200 }) : new Response('{}', { status: 404 });
+  };
+}
+
+test('TMDB search keeps movies and shows and normalizes them', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/search/multi': {
+      results: [
+        { id: 1, media_type: 'movie', title: 'My Architect', release_date: '2003-11-12', popularity: 5 },
+        { id: 2, media_type: 'tv', name: 'The World at War', first_air_date: '1973-10-31' },
+        { id: 3, media_type: 'person', name: 'Someone' },
+      ],
+    },
+  }));
+  const results = await tmdb.searchTitles('war');
+  assert.deepEqual(results.map((r) => [r.kind, r.name, r.year]), [
+    ['movie', 'My Architect', 2003],
+    ['show', 'The World at War', 1973],
+  ]);
+  assert.equal(results[1].popularity, 0);
+});
+
+test('TMDB getTitle reads genres and runtime', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/99': { id: 99, name: 'Abbott Elementary', first_air_date: '2021-12-07', genres: [{ name: 'Comedy' }], episode_run_time: [22] },
+  }));
+  const t = await tmdb.getTitle('show', '99');
+  assert.deepEqual([t.name, t.genres, t.runtimeMinutes, t.externalId], ['Abbott Elementary', ['Comedy'], 22, '99']);
+});
+
+test('TMDB offers map to our offer types for one country', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/movie/7/watch/providers': {
+      results: {
+        US: { link: 'https://example.test', flatrate: [{ provider_name: 'Netflix' }], rent: [{ provider_name: 'Apple TV' }] },
+        GB: { flatrate: [{ provider_name: 'BBC iPlayer' }] },
+      },
+    },
+  }));
+  assert.deepEqual(await tmdb.getOffers('movie', '7', 'us'), [
+    { service: 'Netflix', offer: 'subscription', country: 'US' },
+    { service: 'Apple TV', offer: 'rent', country: 'US' },
+  ]);
+  assert.deepEqual(await tmdb.getOffers('movie', '7', 'CA'), []);
+});
+
+test('TMDB errors surface as ProviderError and never leak the token', async () => {
+  const tmdb = new TmdbProvider('wrong', fakeFetch({}));
+  await assert.rejects(tmdb.getTitle('movie', '1'), (err: unknown) => {
+    assert.ok(err instanceof ProviderError);
+    assert.equal(err.status, 401);
+    assert.ok(!err.message.includes('wrong'));
+    return true;
+  });
+});
+
+test('TMDB search with a blank query makes no request', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({}, calls));
+  assert.deepEqual(await tmdb.searchTitles('   '), []);
+  assert.equal(calls.length, 0);
+});
+
+test('TheSportsDB lists teams for a known league', async () => {
+  const calls: string[] = [];
+  const sdb = new TheSportsDbProvider('123', fakeFetch({
+    'lookup_all_teams.php?id=4387': { teams: [{ idTeam: '134860', strTeam: 'Boston Celtics', strTeamShort: 'BOS', strBadge: null }] },
+  }, calls));
+  const teams = await sdb.listTeams('nba');
+  assert.deepEqual(teams, [{ provider: 'thesportsdb', externalId: '134860', leagueId: 'nba', name: 'Boston Celtics', shortName: 'BOS', badgeUrl: undefined }]);
+  assert.match(calls[0], /\/api\/v1\/json\/123\/lookup_all_teams\.php\?id=4387$/);
+  await assert.rejects(sdb.listTeams('curling'), /Unknown league/);
+});
+
+test('TheSportsDB fixtures get UTC times, league, status and scores', async () => {
+  const sdb = new TheSportsDbProvider('123', fakeFetch({
+    'eventsnext.php': {
+      events: [{ idEvent: '1', idLeague: '4328', strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', strTimestamp: '2026-11-29T16:30:00', strStatus: 'Not Started' }],
+    },
+  }));
+  const [f] = await sdb.nextFixtures('133604');
+  assert.equal(f.startsAt, '2026-11-29T16:30:00.000Z');
+  assert.equal(f.leagueId, 'epl');
+  assert.equal(f.status, 'scheduled');
+  assert.equal(f.homeScore, undefined);
+});
+
+test('TheSportsDB status mapping', () => {
+  const ev = (strStatus: string) => ({ idEvent: '1', strHomeTeam: 'A', strAwayTeam: 'B', strStatus });
+  assert.equal(statusOf(ev('FT')), 'final');
+  assert.equal(statusOf(ev('Match Finished')), 'final');
+  assert.equal(statusOf(ev('Postponed')), 'postponed');
+  assert.equal(statusOf(ev('2H')), 'live');
+  assert.equal(statusOf(ev('NS')), 'scheduled');
+  const done = normalizeEvent({ ...ev('FT'), intHomeScore: '2', intAwayScore: '0', dateEvent: '2026-11-22', strTime: '15:00:00' }, 'epl');
+  assert.deepEqual([done.homeScore, done.awayScore, done.startsAt], [2, 0, '2026-11-22T15:00:00.000Z']);
+});
