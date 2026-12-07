@@ -1,8 +1,5 @@
 -- Access-rule tests. Each check raises if the rule is broken; psql runs with
 -- ON_ERROR_STOP so the first failure fails the run.
-grant usage on schema public, auth, extensions to authenticated;
-grant all on all tables in schema public to authenticated;
-grant execute on all functions in schema public to authenticated;
 
 create function pg_temp.expect_error(stmt text, label text) returns void language plpgsql as $$
 begin
@@ -69,6 +66,32 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 select pg_temp.expect_eq((select count(*) from library_entries), 0, 'blocked user loses journal access');
 select pg_temp.expect_eq((select count(*) from profiles where id = '00000000-0000-0000-0000-000000000001'), 0, 'blocked user cannot see the blocker''s profile');
 select pg_temp.expect_error($$insert into drops (sender_id, title_id, recipient_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001')$$, 'blocked user cannot send a direct drop');
+
+-- Phase 1: importing titles and pinning them to shelves.
+reset role;
+set role service_role;
+select upsert_provider_title('{"provider":"tmdb","externalId":"42","kind":"show","name":"The World at War","year":1973,"genres":["Documentary"]}') as imported \gset
+select pg_temp.expect_eq((select count(*) from external_ids where provider = 'tmdb' and external_id = '42'), 1, 'import links the provider id');
+select upsert_provider_title('{"provider":"tmdb","externalId":"42","kind":"show","name":"The World at War (1973)"}') as reimported \gset
+select pg_temp.expect_eq((select count(*) from titles where id = :'reimported' and id = :'imported'
+  and name = 'The World at War (1973)' and year = 1973), 1, 'importing again refreshes the same title');
+select pg_temp.expect_error($$select upsert_provider_title('{"provider":"tmdb","kind":"show","name":"x"}')$$, 'import needs a provider id');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_error($$select upsert_provider_title('{"provider":"tmdb","externalId":"99","kind":"movie","name":"Fake"}')$$, 'apps cannot write the catalog');
+select pg_temp.expect_error($$insert into titles (kind, name) values ('movie', 'Fake')$$, 'apps cannot insert titles');
+select id as shelf from shelves where name = 's2' limit 1 \gset
+select add_to_shelf(:'shelf', '10000000-0000-0000-0000-000000000001');
+select add_to_shelf(:'shelf', :'imported');
+select add_to_shelf(:'shelf', :'imported');
+select pg_temp.expect_eq((select count(*) from shelf_items where shelf_id = :'shelf'), 2, 'adding twice keeps one copy');
+select pg_temp.expect_eq((select position from shelf_items where shelf_id = :'shelf' and title_id = :'imported'), 1, 'new titles go to the end');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_error(format($$select add_to_shelf(%L, %L)$$, :'shelf', :'imported'), 'cannot add to someone else''s shelf');
+select pg_temp.expect_eq((select count(*) from shelf_items), 0, 'cannot see someone else''s shelf items');
 
 reset role;
 \echo ALL ACCESS-RULE TESTS PASSED

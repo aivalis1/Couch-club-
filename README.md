@@ -22,6 +22,14 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 - Provider adapters for TMDB (search, details, where to watch) and TheSportsDB (teams, upcoming games), behind provider-neutral interfaces.
 - A `title-search` Edge Function so the TMDB key stays on the server.
 
+## Phase 1 status
+
+- **Sign-in**: email sign-in code on phones and TVs (no password to type with a remote), plus Sign in with Apple on iPhone and Continue with Google on phones. Signed-out people land on the sign-in screen; Account has sign out.
+- **Live title search**: results appear as you type, through the `title-search` function, with posters from TMDB.
+- **Your own shelves**: make categories and shelves, rename, reorder and delete them, add titles from search and reorder or remove them. The home board shows your real shelves, on phone and TV.
+- Adding a title saves it to the shared catalog through the `catalog-import` function, which fetches the details from TMDB itself, so the app can never write catalog data directly.
+- Without Supabase keys the app still runs in demo mode with the sample board.
+
 ## Run the app
 
 ```sh
@@ -45,8 +53,11 @@ npx expo run:android  # Android TV emulator
 
 1. Create a project at supabase.com, then install the [Supabase CLI](https://supabase.com/docs/guides/cli).
 2. From the repo root: `supabase init` (keeps the existing migrations), `supabase link --project-ref <your-ref>`, then `supabase db push`.
-3. Turn on Apple, Google and email sign-in under Authentication > Providers.
-4. Add the TMDB token and deploy search: `supabase secrets set TMDB_READ_TOKEN=<token>` and `supabase functions deploy title-search`.
+3. Sign-in, under Authentication:
+   - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
+   - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
+   - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then `supabase functions deploy title-search` and `supabase functions deploy catalog-import`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests
