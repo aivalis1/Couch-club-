@@ -45,28 +45,6 @@ as $$
   select exists (select 1 from public.blocks where blocker_id = blocker and blocked_id = blocked);
 $$;
 
--- Written only by the RevenueCat webhook (service role).
-create table public.entitlements (
-  user_id uuid primary key references public.profiles (id) on delete cascade,
-  plan text not null default 'free' check (plan in ('free', 'premium')),
-  status text not null default 'active' check (status in ('active', 'trial', 'grace', 'expired')),
-  expires_at timestamptz,
-  updated_at timestamptz not null default now()
-);
-
-create or replace function public.is_premium(uid uuid)
-returns boolean
-language sql stable security definer set search_path = public
-as $$
-  select exists (
-    select 1 from public.entitlements e
-    where e.user_id = uid
-      and e.plan = 'premium'
-      and e.status in ('active', 'trial', 'grace')
-      and (e.expires_at is null or e.expires_at > now())
-  );
-$$;
-
 -- ---------------------------------------------------------------------------
 -- Catalog (our own IDs; provider IDs live in external_ids)
 -- ---------------------------------------------------------------------------
@@ -143,7 +121,7 @@ create table public.shelves (
   user_id uuid not null references public.profiles (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 40),
   position int not null default 0,
-  -- Rules for matched shelves (Premium): include/exclude topics, format,
+  -- Rules for matched shelves: include/exclude topics, format,
   -- length, tone range, learn-from flags. Shape validated by the API.
   rules jsonb,
   rules_hash text,
@@ -173,40 +151,6 @@ create table public.shelf_matches (
   scored_at timestamptz not null default now(),
   primary key (shelf_id, title_id)
 );
-
--- Free plan limits, enforced in the database so every client obeys them.
-create or replace function public.enforce_free_limits()
-returns trigger
-language plpgsql security definer set search_path = public
-as $$
-declare
-  n int;
-begin
-  if public.is_premium(new.user_id) then
-    return new;
-  end if;
-  if tg_table_name = 'categories' then
-    select count(*) into n from public.categories where user_id = new.user_id;
-    if n >= 3 then
-      raise exception 'Free plan allows 3 categories' using errcode = 'P0001';
-    end if;
-  elsif tg_table_name = 'shelves' then
-    select count(*) into n from public.shelves where user_id = new.user_id;
-    if tg_op = 'INSERT' and n >= 10 then
-      raise exception 'Free plan allows 10 shelves' using errcode = 'P0001';
-    end if;
-    if new.rules is not null then
-      raise exception 'Shelf rules need Premium' using errcode = 'P0001';
-    end if;
-  end if;
-  return new;
-end;
-$$;
-
-create trigger categories_free_limit before insert on public.categories
-  for each row execute function public.enforce_free_limits();
-create trigger shelves_free_limit before insert or update of rules on public.shelves
-  for each row execute function public.enforce_free_limits();
 
 -- ---------------------------------------------------------------------------
 -- Watch journal
@@ -302,20 +246,6 @@ as $$
   select exists (select 1 from public.groups where id = gid and owner_id = uid);
 $$;
 
-create or replace function public.free_group_limit()
-returns trigger
-language plpgsql security definer set search_path = public
-as $$
-begin
-  if not public.is_premium(new.user_id)
-     and (select count(*) from public.group_members where user_id = new.user_id) >= 1 then
-    raise exception 'Free plan allows 1 group' using errcode = 'P0001';
-  end if;
-  return new;
-end;
-$$;
-create trigger group_members_free_limit before insert on public.group_members
-  for each row execute function public.free_group_limit();
 
 -- ---------------------------------------------------------------------------
 -- Sports
@@ -395,14 +325,13 @@ create table public.data_requests (
   completed_at timestamptz
 );
 
--- New users get a profile and a free entitlement.
+-- New users get a profile.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
 as $$
 begin
   insert into public.profiles (id) values (new.id);
-  insert into public.entitlements (user_id) values (new.id);
   return new;
 end;
 $$;
@@ -416,7 +345,6 @@ create trigger on_auth_user_created after insert on auth.users
 alter table public.profiles enable row level security;
 alter table public.devices enable row level security;
 alter table public.blocks enable row level security;
-alter table public.entitlements enable row level security;
 alter table public.titles enable row level security;
 alter table public.external_ids enable row level security;
 alter table public.episodes enable row level security;
@@ -461,8 +389,6 @@ create policy "own devices" on public.devices for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own blocks" on public.blocks for all to authenticated
   using (blocker_id = auth.uid()) with check (blocker_id = auth.uid());
-create policy "read own entitlement" on public.entitlements for select to authenticated
-  using (user_id = auth.uid());
 create policy "own categories" on public.categories for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own shelves" on public.shelves for all to authenticated

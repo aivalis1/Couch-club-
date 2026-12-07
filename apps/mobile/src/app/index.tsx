@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Attribution } from '@/components/Attribution';
 import { PosterRow } from '@/components/PosterRow';
 import { UpNextHero } from '@/components/UpNextHero';
 import { sampleBoard } from '@/data/sampleBoard';
@@ -20,6 +21,7 @@ export default function HomeBoard() {
         {rows.map((row) => (
           <PosterRow key={row.key} row={row} />
         ))}
+        <Attribution />
       </ScrollView>
     </SafeAreaView>
   );

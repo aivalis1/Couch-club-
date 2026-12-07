@@ -2,14 +2,14 @@
 
 A TV and movie companion app: a customizable TV-style home board, a watch journal, and group spaces for recommending shows to friends. One Expo codebase targets iPhone, Apple TV, Android phones and Google TV.
 
-This is the **lean, free-tier build** from the architecture proposal: Supabase for the backend, TMDB for titles and where-to-watch, TheSportsDB for sports, and Claude Haiku for AI shelves.
+Couch Club is **completely free**: every feature is unlocked for everyone, with no subscription, paywall or usage limits. It runs on free tiers: Supabase for the backend, TMDB for titles and where-to-watch, TheSportsDB for sports, and Claude Haiku for AI shelves.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
 | `apps/mobile` | The Expo app (React Native with `react-native-tvos`, Expo Router) |
-| `supabase/migrations` | Database schema, row-level security, free-plan limits |
+| `supabase/migrations` | Database schema and row-level security |
 | `supabase/functions` | Edge Functions; `_shared/providers` holds the data-source adapters |
 | `supabase/tests` | Access-rule tests that run on plain Postgres 16 |
 
@@ -17,7 +17,8 @@ This is the **lean, free-tier build** from the architecture proposal: Supabase f
 
 - Home board with the Up next hero and poster rows, using sample data; posters grow and outline under TV remote focus.
 - Database schema for users, catalog, board, journal, groups and drops, sports, notifications, moderation and privacy requests, with row-level security on every user table.
-- Free-plan limits enforced in the database: 3 categories, 10 shelves, 1 group, no shelf rules.
+- No plan limits: anyone can create as many categories, shelves, shelf rules and groups as they like.
+- TMDB and JustWatch credit on the home screen, as TMDB's free API terms require.
 - Provider adapters for TMDB (search, details, where to watch) and TheSportsDB (teams, upcoming games), behind provider-neutral interfaces.
 - A `title-search` Edge Function so the TMDB key stays on the server.
 
@@ -60,5 +61,5 @@ CI runs all three on every push and pull request.
 
 ## Data sources and attribution
 
-- **TMDB**: free for non-commercial use with attribution. A commercial license is required before Couch Club charges money. Where-to-watch data comes from JustWatch and must be credited.
+- **TMDB**: free for non-commercial use with attribution, which is how Couch Club uses it today. The app shows TMDB's logo notice and credits JustWatch for where-to-watch data. If Couch Club ever charges money or shows ads, it needs a TMDB commercial license first.
 - **TheSportsDB**: free key for development; the paid tier adds full schedules and live scores.
