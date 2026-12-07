@@ -12,3 +12,10 @@ alter default privileges in schema public
   grant select, insert, update, delete on tables to authenticated;
 alter default privileges in schema public
   grant all on tables to service_role;
+
+-- The row-level-security helpers and the sign-up trigger are security
+-- definer functions; signed-out callers have no reason to run them.
+revoke execute on function public.has_blocked(uuid, uuid) from public, anon;
+revoke execute on function public.is_group_member(uuid, uuid) from public, anon;
+revoke execute on function public.is_group_owner(uuid, uuid) from public, anon;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
