@@ -3,8 +3,10 @@
 // details are fetched from TMDB here, and written with the service role
 // through upsert_provider_title. Returns {titleId}.
 // Deploy: supabase functions deploy catalog-import
-// Uses the TMDB_READ_TOKEN secret, plus SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY, which Supabase provides to every function.
+// Uses the TMDB_READ_TOKEN secret, plus SUPABASE_URL and the project's secret
+// key, which Supabase provides to every function: SUPABASE_SECRET_KEYS on
+// projects with the new API keys, SUPABASE_SERVICE_ROLE_KEY on older ones
+// (legacy keys stop working at the end of 2026).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { importTitle, parseImportRequest } from '../_shared/catalog.ts';
@@ -12,7 +14,20 @@ import { bearerToken, corsHeaders, json } from '../_shared/http.ts';
 import { TmdbProvider } from '../_shared/providers/tmdb.ts';
 import { ProviderError } from '../_shared/providers/types.ts';
 
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+function secretKey(): string {
+  const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (keys) {
+    try {
+      const key = (JSON.parse(keys) as Record<string, string>)['default'];
+      if (key) return key;
+    } catch {
+      // Fall through to the legacy key.
+    }
+  }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+}
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
