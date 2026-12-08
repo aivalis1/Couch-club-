@@ -9,7 +9,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useFriends, useGroupActions } from '@/lib/friendsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -58,7 +58,7 @@ export default function NewGroup() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.sm, borderWidth: 1.5, borderColor: 'transparent' },
   rowOn: { borderColor: colors.accent },
   name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
-  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, textAlign: 'center', color: colors.background, fontWeight: '900', overflow: 'hidden' },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, textAlign: 'center', color: colors.onAccent, fontWeight: '900', overflow: 'hidden' },
   checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   button: { marginTop: spacing.md },
-});
+}));

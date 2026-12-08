@@ -7,7 +7,7 @@ import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 // Closes the Google sign-in popup when the app runs on the web.
 WebBrowser.maybeCompleteAuthSession();
@@ -63,6 +63,6 @@ export default function RootLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   loading: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
-});
+}));

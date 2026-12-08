@@ -13,7 +13,7 @@ import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { useFeed, useFriends, useGroups } from '@/lib/friendsApi';
 import { useReels } from '@/lib/reels';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -65,7 +65,7 @@ export default function Friends() {
 function SegmentButton({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: 'play' }) {
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.segment, on && styles.segmentOn]}>
-      {icon ? <Ionicons name={icon} size={14} color={on ? colors.background : '#CFCBE6'} /> : null}
+      {icon ? <Ionicons name={icon} size={14} color={on ? colors.onAccent : colors.textMuted} /> : null}
       <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label}</Text>
     </Pressable>
   );
@@ -185,7 +185,7 @@ function Groups() {
 
 const pad = isTV ? spacing.xl : spacing.md;
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: pad },
   grow: { flex: 1 },
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     top: -4,
     right: -6,
     backgroundColor: colors.accent,
-    color: colors.background,
+    color: colors.onAccent,
     fontSize: 11,
     fontWeight: '800',
     minWidth: 18,
@@ -207,8 +207,8 @@ const styles = StyleSheet.create({
   segments: { flexDirection: 'row', marginHorizontal: pad, backgroundColor: colors.surface, borderRadius: 12, padding: 4, marginBottom: spacing.sm },
   segment: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   segmentOn: { backgroundColor: colors.accent },
-  segmentText: { color: '#CFCBE6', fontWeight: '700', fontSize: 14 },
-  segmentTextOn: { color: colors.background },
+  segmentText: { color: colors.textMuted, fontWeight: '700', fontSize: 14 },
+  segmentTextOn: { color: colors.onAccent },
   strip: { marginBottom: spacing.md },
   stripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   stripTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.md },
   compose: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm },
   composeText: { flex: 1, color: colors.textMuted, fontSize: 15 },
-  composeButton: { color: colors.background, backgroundColor: colors.accent, fontWeight: '800', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, overflow: 'hidden' },
+  composeButton: { color: colors.onAccent, backgroundColor: colors.accent, fontWeight: '800', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, overflow: 'hidden' },
   empty: { paddingTop: spacing.lg },
   emptyTitle: { color: colors.text, fontSize: 22, fontWeight: '800' },
   emptyText: { color: colors.textMuted, fontSize: 15, marginTop: spacing.sm, lineHeight: 21 },
@@ -231,12 +231,12 @@ const styles = StyleSheet.create({
   bold: { color: colors.text, fontWeight: '800' },
   muted: { color: colors.textMuted, fontSize: 13 },
   headline: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  body: { color: '#DCD9EE', fontSize: 15, lineHeight: 21 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 21 },
   titleCard: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: spacing.sm, alignItems: 'center' },
   titleName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   tags: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
-  tag: { color: '#8FE3C8', backgroundColor: '#1D3A33', fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  tagRec: { color: colors.accent, backgroundColor: '#3A2E1A' },
+  tag: { color: colors.teal, backgroundColor: colors.successSurface, fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  tagRec: { color: colors.accent, backgroundColor: colors.dangerSurface },
   cardActions: { flexDirection: 'row', gap: spacing.lg, paddingTop: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
@@ -244,4 +244,4 @@ const styles = StyleSheet.create({
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md },
   groupIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
   groupInitial: { color: colors.text, fontWeight: '900', fontSize: 18 },
-});
+}));

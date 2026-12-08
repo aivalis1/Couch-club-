@@ -6,7 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { PickPoster } from '@/components/PickPoster';
 import { timeAgo, usePostActions, type Post } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 /** One feed post: who, what they're watching or recommend, and like, comment, save and share. */
 export function PostCard({ post, onComment }: { post: Post; onComment?: () => void }) {
@@ -76,7 +76,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   grow: { flex: 1 },
   card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.md, gap: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -84,12 +84,12 @@ const styles = StyleSheet.create({
   bold: { color: colors.text, fontWeight: '800' },
   muted: { color: colors.textMuted, fontSize: 13 },
   headline: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  body: { color: '#DCD9EE', fontSize: 15, lineHeight: 21 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 21 },
   titleCard: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: spacing.sm, alignItems: 'center' },
   titleName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   tags: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
-  tag: { color: '#8FE3C8', backgroundColor: '#1D3A33', fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  tagRec: { color: colors.accent, backgroundColor: '#3A2E1A' },
+  tag: { color: colors.teal, backgroundColor: colors.successSurface, fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  tagRec: { color: colors.accent, backgroundColor: colors.dangerSurface },
   cardActions: { flexDirection: 'row', gap: spacing.lg, paddingTop: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-});
+}));

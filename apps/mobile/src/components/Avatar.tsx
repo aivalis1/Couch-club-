@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/theme';
+import { colors, themed } from '@/lib/theme';
 
 const initials = (name: string) =>
   name
@@ -22,8 +22,8 @@ export function Avatar({ name, url, size = 36 }: { name: string; url?: string | 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   base: { backgroundColor: colors.surfaceRaised },
   fallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B4BC4' },
   initials: { color: colors.text, fontWeight: '800' },
-});
+}));

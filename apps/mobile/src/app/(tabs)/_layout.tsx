@@ -31,8 +31,8 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: isTV
-          ? { backgroundColor: '#0E1116', borderRightColor: colors.border, width: 240, paddingTop: 40 }
-          : { backgroundColor: '#0E1116', borderTopColor: colors.border },
+          ? { backgroundColor: colors.surface, borderRightColor: colors.border, width: 240, paddingTop: 40 }
+          : { backgroundColor: colors.surface, borderTopColor: colors.border },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >

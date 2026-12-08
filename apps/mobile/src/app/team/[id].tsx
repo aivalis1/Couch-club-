@@ -7,7 +7,7 @@ import { GameCard, TeamBadge } from '@/components/GameCard';
 import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useFollowActions, useFollows, useSchedule, type Team } from '@/lib/sportsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -52,11 +52,11 @@ export default function TeamPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
   muted: { color: colors.textMuted, fontSize: 14 },
   credit: { color: colors.textMuted, fontSize: 11, marginTop: spacing.lg },
-});
+}));

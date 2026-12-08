@@ -9,7 +9,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PostCard } from '@/components/PostCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { timeAgo, useCommentActions, useFeed, usePostComments, type Comment } from '@/lib/friendsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 /** One post with its comments, and a box to add yours. Your own posts too. */
 export default function PostPage() {
@@ -68,7 +68,7 @@ export default function PostPage() {
               onPress={send}
               style={[styles.send, !text.trim() && styles.sendOff]}
             >
-              <Ionicons name="arrow-up" size={20} color={colors.background} />
+              <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
             </Pressable>
           </View>
         ) : null}
@@ -97,7 +97,7 @@ function CommentRow({ comment, canRemove, onRemove }: { comment: Comment; canRem
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   grow: { flex: 1 },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.md },
@@ -106,9 +106,9 @@ const styles = StyleSheet.create({
   commentHead: { fontSize: 14 },
   bold: { color: colors.text, fontWeight: '800', fontSize: 14 },
   muted: { color: colors.textMuted, fontSize: 13 },
-  body: { color: '#DCD9EE', fontSize: 15, lineHeight: 21, marginTop: 2 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 21, marginTop: 2 },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.surfaceRaised },
   input: { flex: 1, color: colors.text, backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9, fontSize: 15, maxHeight: 120 },
   send: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.4 },
-});
+}));

@@ -13,7 +13,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -125,13 +125,13 @@ export default function ShareScreen() {
 function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[styles.tick, on && styles.tickOn]}>
-      <View style={[styles.box, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={colors.background} /> : null}</View>
+      <View style={[styles.box, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : null}</View>
       <Text style={styles.tickLabel}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
   grow: { flex: 1 },
@@ -147,4 +147,4 @@ const styles = StyleSheet.create({
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   tickLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
   outside: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center', padding: spacing.md },
-});
+}));

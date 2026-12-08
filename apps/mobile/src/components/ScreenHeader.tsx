@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { FocusButton } from './FocusButton';
 
 const isTV = Platform.isTV;
@@ -29,7 +29,7 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -41,4 +41,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: isTV ? 40 : 22, fontWeight: '800' },
   subtitle: { color: colors.textMuted, fontSize: isTV ? 20 : 13 },
   right: { flexDirection: 'row', gap: spacing.sm },
-});
+}));

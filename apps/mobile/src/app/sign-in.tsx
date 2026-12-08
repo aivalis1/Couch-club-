@@ -18,7 +18,7 @@ import {
   signInWithGoogle,
   verifyEmailCode,
 } from '@/lib/authActions';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 
 const isTV = Platform.isTV;
@@ -197,7 +197,7 @@ export default function SignIn() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     padding: isTV ? spacing.xl * 2 : spacing.lg,
@@ -220,4 +220,4 @@ const styles = StyleSheet.create({
   tvText: { maxWidth: 820 },
   step: { color: colors.text, fontSize: 26, marginTop: spacing.md },
   tvCode: { color: colors.accent, fontSize: 56, fontWeight: '900', letterSpacing: 8, marginTop: spacing.xl },
-});
+}));

@@ -13,7 +13,7 @@ import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, type ChatMessage } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -97,7 +97,7 @@ function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] 
           maxLength={2000}
         />
         <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!text.trim() || send.isPending} onPress={() => post(text)} style={[styles.send, !text.trim() && styles.sendOff]}>
-          <Ionicons name="arrow-up" size={20} color={colors.background} />
+          <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
         </Pressable>
       </View>
     </View>
@@ -181,7 +181,7 @@ function People({ groupId }: { groupId: string }) {
 
 const pad = isTV ? spacing.xl : spacing.md;
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   grow: { flex: 1 },
   pad: { padding: pad, gap: spacing.sm },
@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: pad, backgroundColor: colors.surface, borderRadius: 12, padding: 4 },
   tab: { flex: 1, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.accent },
-  tabText: { color: '#CFCBE6', fontWeight: '700' },
-  tabTextOn: { color: colors.background },
+  tabText: { color: colors.textMuted, fontWeight: '700' },
+  tabTextOn: { color: colors.onAccent },
   chat: { padding: pad, gap: spacing.sm },
   bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, maxWidth: '85%' },
   bubbleRowMine: { alignSelf: 'flex-end' },
@@ -199,14 +199,14 @@ const styles = StyleSheet.create({
   bubbleMine: { backgroundColor: colors.accent },
   sender: { color: colors.accent, fontSize: 12, fontWeight: '800' },
   bubbleText: { color: colors.text, fontSize: 15, lineHeight: 20 },
-  mineText: { color: colors.background },
+  mineText: { color: colors.onAccent },
   bubbleTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bubbleTitleName: { color: colors.text, fontWeight: '800', fontSize: 15, flexShrink: 1 },
   time: { color: colors.textMuted, fontSize: 10, alignSelf: 'flex-end' },
-  mineTime: { color: '#5A4520' },
+  mineTime: { color: colors.onAccent, opacity: 0.7 },
   quick: { paddingHorizontal: pad, gap: spacing.sm, paddingBottom: spacing.sm },
   quickChip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  quickText: { color: '#CFCBE6', fontWeight: '600', fontSize: 13 },
+  quickText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: pad, paddingBottom: spacing.sm },
   addShow: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minHeight: 42, maxHeight: 120, backgroundColor: colors.surface, color: colors.text, borderRadius: 21, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15 },
@@ -215,4 +215,4 @@ const styles = StyleSheet.create({
   addButton: { alignSelf: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   leave: { marginTop: spacing.xl, alignItems: 'flex-start' },
-});
+}));

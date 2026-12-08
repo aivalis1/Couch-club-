@@ -9,7 +9,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
 import { TabHeader } from '@/components/TabHeader';
 import { openTitle } from '@/lib/openTitle';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
 
@@ -67,11 +67,11 @@ export default function Saved() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   chips: { flexDirection: 'row', paddingBottom: spacing.sm },
   spinner: { marginTop: spacing.xl },
   empty: { paddingTop: spacing.xl, alignItems: 'flex-start' },
   emptyText: { color: colors.textMuted, fontSize: isTV ? 24 : 15 },
   emptyButton: { marginTop: spacing.md },
-});
+}));

@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
@@ -194,7 +194,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
 const pad = isTV ? spacing.xl : spacing.md;
 const HERO_HEIGHT = isTV ? 620 : 500;
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingBottom: spacing.xl },
   pad: { paddingHorizontal: pad },
@@ -236,4 +236,4 @@ const styles = StyleSheet.create({
   rowError: { color: colors.danger, paddingHorizontal: pad },
   rowEmpty: { marginHorizontal: pad, padding: spacing.md, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, borderStyle: 'dashed' },
   rowEmptyText: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
-});
+}));

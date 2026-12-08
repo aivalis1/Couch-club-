@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, depth, spacing } from '@/lib/theme';
+import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster, type PickTitle } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -55,11 +55,11 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   tile: { borderRadius: 12, borderWidth: 3, borderColor: 'transparent', ...depth.poster },
   focused: { borderColor: colors.focus, transform: [{ scale: 1.08 }], shadowOpacity: 0.8, shadowRadius: 24 },
   // A hairline of light round the edge makes dark posters stand off the page.
-  image: { width: '100%', borderRadius: 9, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' },
+  image: { width: '100%', borderRadius: 9, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.scheme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)' },
   tickedImage: { opacity: 0.85 },
   placeholder: { justifyContent: 'flex-end', padding: spacing.sm },
   placeholderText: { color: colors.text, fontSize: isTV ? 20 : 13, fontWeight: '600' },
@@ -77,6 +77,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tickOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tickText: { color: colors.background, fontWeight: '900', fontSize: 14 },
+  tickText: { color: colors.onAccent, fontWeight: '900', fontSize: 14 },
   name: { color: colors.text, fontSize: isTV ? 18 : 12, fontWeight: '600', marginTop: 6 },
-});
+}));

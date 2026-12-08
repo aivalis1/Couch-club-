@@ -11,7 +11,7 @@ import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, refKey, type PickTitle } from '@/lib/watch';
 import { useRowActions, useRowStarters, useWatchRows } from '@/lib/watchApi';
 
@@ -182,7 +182,7 @@ export default function RowSetup() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, paddingBottom: spacing.xl * 2, gap: spacing.sm },
   label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, fontWeight: '700', marginTop: spacing.sm },
@@ -192,4 +192,4 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   footer: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   grow: { flex: 1 },
-});
+}));

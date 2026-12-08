@@ -11,7 +11,7 @@ import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -124,7 +124,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.lg, gap: spacing.sm, maxWidth: 720 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -147,4 +147,4 @@ const styles = StyleSheet.create({
   chevron: { color: colors.textMuted, fontSize: 28, marginLeft: spacing.sm },
   free: { color: colors.textMuted, fontSize: isTV ? 20 : 14, marginTop: spacing.lg },
   signOut: { alignSelf: 'flex-start', marginTop: spacing.sm },
-});
+}));

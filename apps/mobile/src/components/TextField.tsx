@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -26,7 +26,7 @@ export function TextField({ style, onFocus, onBlur, ...props }: TextInputProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   input: {
     backgroundColor: colors.surface,
     color: colors.text,
@@ -38,4 +38,4 @@ const styles = StyleSheet.create({
     fontSize: isTV ? 26 : 17,
   },
   focused: { borderColor: colors.accent },
-});
+}));

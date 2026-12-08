@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useProfile } from '@/lib/profileApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
 
@@ -30,7 +30,7 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -42,4 +42,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: isTV ? 44 : 28, fontWeight: '800' },
   left: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-});
+}));
