@@ -329,7 +329,8 @@ const styles = themed(() => ({
     justifyContent: 'flex-end',
   },
   heroCard: {
-    width: undefined,
+    // 'auto', not undefined: on the web undefined leaves width at 100%, so the margins push the card off screen.
+    width: 'auto',
     marginHorizontal: pad,
     marginTop: spacing.sm,
     borderRadius: 22,
