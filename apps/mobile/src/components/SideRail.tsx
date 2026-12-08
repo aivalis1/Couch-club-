@@ -26,11 +26,11 @@ export function SideRail({ state, descriptors, emitter, navigateToTab }: BottomT
   const routes = [...state.routes].sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
   return (
     <View style={styles.rail}>
-      <LogoMark size={44} style={styles.logo} />
+      <LogoMark size={34} style={styles.logo} />
       {routes.map((route) => {
         const focused = state.routes[state.index]?.key === route.key;
         const label = descriptors[route.key].options.title ?? route.name;
-        const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
+        const [, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
         const tint = focused ? colors.text : colors.textMuted;
         const onPress = () => {
           const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -45,7 +45,8 @@ export function SideRail({ state, descriptors, emitter, navigateToTab }: BottomT
             onPress={onPress}
             style={(state) => [styles.tab, (state as { hovered?: boolean }).hovered && styles.tabHover, focused && styles.tabOn]}
           >
-            <Ionicons name={focused ? on : off} size={30} color={focused ? colors.accent : tint} />
+            {focused ? <View style={styles.marker} /> : null}
+            <Ionicons name={off} size={22} color={focused ? colors.accent : tint} />
             <Text style={[styles.label, { color: tint }, focused && styles.labelOn]} numberOfLines={1}>
               {label}
             </Text>
@@ -60,26 +61,28 @@ export function SideRail({ state, descriptors, emitter, navigateToTab }: BottomT
 
 const styles = themed(() => ({
   rail: {
-    width: 132,
+    width: 96,
     paddingVertical: spacing.xl,
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.tabBar,
     borderRightWidth: 1,
     borderRightColor: colors.glassBorder,
   },
   logo: { marginBottom: spacing.lg },
-  tab: { width: 104, paddingVertical: 14, borderRadius: 22, alignItems: 'center', gap: 6 },
-  tabHover: { backgroundColor: colors.glass },
-  tabOn: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
-  label: { fontSize: 17, fontWeight: '600' },
-  labelOn: { fontWeight: '800' },
+  tab: { width: 96, paddingVertical: 12, alignItems: 'center', gap: 5 },
+  tabHover: { opacity: 0.8 },
+  tabOn: {},
+  // A slim accent line on the rail's edge marks where you are.
+  marker: { position: 'absolute', left: 0, top: 12, bottom: 12, width: 3, borderRadius: 2, backgroundColor: colors.accent },
+  label: { fontSize: 13, fontWeight: '500', letterSpacing: 0.2 },
+  labelOn: { fontWeight: '700' },
   spacer: { flex: 1 },
   brand: {
     color: colors.accent,
-    fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: 4,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 5,
     transform: [{ rotate: '-90deg' }],
     width: 220,
     textAlign: 'center',

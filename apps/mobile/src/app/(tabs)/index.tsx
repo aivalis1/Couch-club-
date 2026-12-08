@@ -16,7 +16,7 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
-import { bigScreen, realTV } from '@/lib/layout';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -41,7 +41,7 @@ export default function Friends() {
         title="Friends"
         right={
           <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} hitSlop={8} style={styles.findButton}>
-            <Ionicons name="person-add" size={22} color={colors.text} />
+            <Ionicons name={wideWeb ? 'person-add-outline' : 'person-add'} size={22} color={colors.text} />
             {incoming ? <Text style={styles.badge}>{incoming}</Text> : null}
           </Pressable>
         }
@@ -272,6 +272,7 @@ const styles = themed(() => ({
   },
   segments: {
     flexDirection: 'row',
+    maxWidth: isTV ? 560 : undefined,
     marginHorizontal: pad,
     backgroundColor: colors.glass,
     borderWidth: 1,
