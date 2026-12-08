@@ -4,8 +4,9 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
 import { FocusButton } from './FocusButton';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** Back button, title and optional actions for screens below the home board. */
 export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {

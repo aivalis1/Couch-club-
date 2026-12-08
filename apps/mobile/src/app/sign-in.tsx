@@ -20,8 +20,9 @@ import {
 } from '@/lib/authActions';
 import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -31,8 +32,8 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [showApple, setShowApple] = useState(false);
   // On a TV, sign in with your phone first; email stays as a fallback.
-  const [usePhone, setUsePhone] = useState(isTV);
-  const tv = useTvSignIn(isTV && usePhone);
+  const [usePhone, setUsePhone] = useState(realTV);
+  const tv = useTvSignIn(realTV && usePhone);
 
   useEffect(() => {
     appleSignInAvailable().then(setShowApple).catch(() => setShowApple(false));
@@ -66,7 +67,7 @@ export default function SignIn() {
       await verifyEmailCode(email, code);
     });
 
-  if (isTV && usePhone) {
+  if (realTV && usePhone) {
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.tvRow}>
@@ -164,7 +165,7 @@ export default function SignIn() {
             {error ? <Notice text={error} tone="error" /> : null}
           </View>
 
-          {!isTV && (showApple || googleSignInAvailable()) ? (
+          {!realTV && (showApple || googleSignInAvailable()) ? (
             <View style={styles.card}>
               <Text style={styles.or}>Or continue with</Text>
               {showApple ? (
@@ -188,7 +189,7 @@ export default function SignIn() {
             </View>
           ) : null}
 
-          {isTV ? (
+          {realTV ? (
             <Text style={styles.hint}>Use the same email as on your phone to see the same shelves.</Text>
           ) : null}
         </ScrollView>

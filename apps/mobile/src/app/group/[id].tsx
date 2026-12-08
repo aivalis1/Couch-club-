@@ -15,8 +15,9 @@ import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, us
 import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 type Tab = 'chat' | 'shows' | 'people';
 
 /** A private group: chat (where shows can be dropped in), the shows shared so far, and who's in it. */

@@ -12,15 +12,16 @@ import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
+import { bigScreen, realTV, useScreen } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const COLUMNS = isTV ? 6 : 3;
 
 /** Saved: what the person wants to watch (or watch again), and what they loved. */
 export default function Saved() {
   const library = useLibrary();
   const [tab, setTab] = useState<'saved' | 'loved'>('saved');
-  const { width } = useWindowDimensions();
+  const { width } = useScreen();
   const pad = isTV ? spacing.xl : spacing.md;
   const tile = Math.floor((width - pad * 2 - spacing.sm * (COLUMNS - 1)) / COLUMNS) - 6;
   const list = (library.data ?? []).filter((e) => (tab === 'saved' ? e.saved : e.loved));

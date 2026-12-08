@@ -16,8 +16,9 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
 
 // The TV opens on Home (Watch); Friends is one press away in the rail.
@@ -29,7 +30,7 @@ export default function Friends() {
   const [segment, setSegment] = useState<Segment>('feed');
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
-  if (isTV && !tvLanded) {
+  if (realTV && !tvLanded) {
     tvLanded = true;
     return <Redirect href="/watch" />;
   }
@@ -47,7 +48,7 @@ export default function Friends() {
       />
       <View style={styles.segments}>
         <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
-        {!isTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
+        {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
         <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} />
       </View>
       {!configured ? (
@@ -183,7 +184,7 @@ function Feed() {
       onRefresh={() => feed.refetch()}
       ListHeaderComponent={
         <View>
-          {!isTV ? <FriendsRow /> : null}
+          {!realTV ? <FriendsRow /> : null}
           <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={[styles.compose, depth.card]}>
             <Ionicons name="sparkles" size={18} color={colors.accent} />
             <Text style={styles.composeText}>What are you watching?</Text>
@@ -191,7 +192,7 @@ function Feed() {
               <Text style={styles.composeButtonText}>Post</Text>
             </View>
           </Pressable>
-          {!isTV ? <ReelStrip /> : null}
+          {!realTV ? <ReelStrip /> : null}
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>

@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen } from '@/lib/layout';
 
 /**
  * Data-source credit required by TMDB's free API terms. Where-to-watch data
@@ -19,5 +20,5 @@ export function Attribution() {
 
 const styles = themed(() => ({
   box: { paddingHorizontal: spacing.md, paddingVertical: spacing.lg },
-  text: { color: colors.textMuted, fontSize: Platform.isTV ? 18 : 12, marginBottom: spacing.xs },
+  text: { color: colors.textMuted, fontSize: bigScreen ? 18 : 12, marginBottom: spacing.xs },
 }));

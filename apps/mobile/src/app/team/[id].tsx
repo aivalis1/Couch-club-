@@ -8,8 +8,9 @@ import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useFollowActions, useFollows, useSchedule, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A team's page: follow it, and see what's on now, what's coming up and recent results. */
 export default function TeamPage() {

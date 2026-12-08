@@ -6,8 +6,9 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A tab's big title, with the person's photo on the right to open their profile. */
 export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {

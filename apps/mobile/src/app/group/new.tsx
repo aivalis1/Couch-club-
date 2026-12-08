@@ -10,8 +10,9 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useFriends, useGroupActions } from '@/lib/friendsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A new private group: a name, and which friends are in it. */
 export default function NewGroup() {

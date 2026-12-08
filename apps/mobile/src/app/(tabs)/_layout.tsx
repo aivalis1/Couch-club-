@@ -2,11 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
 import { Platform, type ColorValue } from 'react-native';
+import { enableScreens } from 'react-native-screens';
 
 import { FloatingTabBar } from '@/components/FloatingTabBar';
+import { SideRail } from '@/components/SideRail';
 import { GradientBackground } from '@/components/GradientBackground';
 import { useTvCasts } from '@/lib/tvApi';
 import { colors } from '@/lib/theme';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -15,7 +18,11 @@ const icon = (name: IconName) =>
     return <Ionicons name={name} color={color as string} size={size} />;
   };
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
+
+// Tab scenes are see-through over the page gradient. In a browser, screens
+// support is what hides the tabs you are not on; without it they show through.
+if (Platform.OS === 'web') enableScreens(true);
 
 /**
  * The phone's four tabs, opening on Friends, in a floating bar over the page
@@ -28,7 +35,7 @@ export default function TabsLayout() {
   return (
     <GradientBackground>
       <Tabs
-        tabBar={isTV ? undefined : (props) => <FloatingTabBar {...props} />}
+        tabBar={wideWeb ? (props) => <SideRail {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
           tabBarPosition: isTV ? 'left' : 'bottom',

@@ -20,8 +20,9 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
@@ -71,7 +72,9 @@ export default function Watch() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
-        {heroRow && isTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
+        {heroRow && realTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {heroRow && wideWeb ? <Hero row={heroRow} topInset={0} /> : null}
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero row={heroRow} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
@@ -137,7 +140,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
     : '';
 
   return (
-    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster]]}>
+    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}>
       {art ? (
         <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       ) : (
@@ -146,7 +149,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
       {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
       {header ? <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} /> : null}
       <LinearGradient
-        colors={isTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
+        colors={realTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : wideWeb ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
         locations={[0, 0.6, 1]}
         style={styles.heroBottomFade}
       />
@@ -346,7 +349,8 @@ const styles = themed(() => ({
   cardButton: { flex: 1, minHeight: 50 },
   greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
   iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  heroBlank: { backgroundColor: colors.surface },
+  heroBlank: { backgroundColor: '#1E1C1B' },
+  heroBanner: { width: 'auto', marginTop: spacing.md, borderRadius: 28 },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
   heroBottomFade: {
     position: 'absolute',

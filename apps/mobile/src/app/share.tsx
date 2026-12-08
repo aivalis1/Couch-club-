@@ -16,8 +16,9 @@ import { isSearchable, useTitleSearch } from '@/lib/search';
 import { shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * Share a show: tick "Watching now", "I recommend this" or both to post it

@@ -5,8 +5,9 @@ import { openTeam } from '@/lib/openTeam';
 import { useFollows, useMyGames } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { GameCard, TeamBadge } from './GameCard';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const pad = isTV ? spacing.xl : spacing.md;
 
 /** Sports on the Watch tab: your teams' games on now, your teams, and what's coming up. */

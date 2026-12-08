@@ -3,8 +3,9 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { kickoffLabel, scoreLine, type Fixture } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 export function TeamBadge({ url, name, size = 32 }: { url?: string; name: string; size?: number }) {
   if (url) return <Image source={url} style={{ width: size, height: size }} contentFit="contain" accessibilityLabel={name} />;

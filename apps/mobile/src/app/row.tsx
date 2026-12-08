@@ -14,8 +14,9 @@ import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, refKey, type PickTitle } from '@/lib/watch';
 import { useRowActions, useRowStarters, useWatchRows } from '@/lib/watchApi';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const TILE = isTV ? 160 : 100;
 const NEW = 'new';
 

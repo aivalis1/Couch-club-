@@ -10,8 +10,9 @@ import { TextField } from '@/components/TextField';
 import { useFriendActions, useFriends, usePeopleSearch, type Person } from '@/lib/friendsApi';
 import { appLink, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** Find friends: requests waiting for you, search by name, invite people who aren't on Couch Club yet. */
 export default function FindFriends() {

@@ -10,8 +10,9 @@ import { useAuth } from '@/lib/auth';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * My services: just ticks, no logins. Couch Club never signs in to your

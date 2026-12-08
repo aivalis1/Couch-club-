@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A text input styled for the dark theme, outlined when focused. */
 export function TextField({ style, onFocus, onBlur, ...props }: TextInputProps) {

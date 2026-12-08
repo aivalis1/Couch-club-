@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { Avatar } from '@/components/Avatar';
+import { useScreen } from '@/lib/layout';
 import { useProfile } from '@/lib/profileApi';
 import { useReels, type Reel, type ReelMode } from '@/lib/reels';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -23,7 +24,7 @@ export default function Reels() {
   const params = useLocalSearchParams<{ mode?: string; start?: string }>();
   const [mode, setMode] = useState<ReelMode>(params.mode === 'friends' ? 'friends' : 'you');
   const { reels, loading } = useReels(mode);
-  const { height, width } = useWindowDimensions();
+  const { height, width } = useScreen();
   const insets = useSafeAreaInsets();
   const [active, setActive] = useState(0);
   const list = useRef<FlatList<Reel>>(null);
