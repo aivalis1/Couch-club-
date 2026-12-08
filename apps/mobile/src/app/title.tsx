@@ -11,7 +11,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
-import { useSendToTv } from '@/lib/tvApi';
+import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -34,6 +34,7 @@ export default function TitlePage() {
   const row = p.row ? rows.rows.find((r) => r.id === p.row) : undefined;
   const [error, setError] = useState<string | null>(null);
   const sendToTv = useSendToTv();
+  const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
 
   const title: PickTitle = {
@@ -159,7 +160,7 @@ export default function TitlePage() {
               ) : null}
             </View>
           ) : null}
-          {!realTV ? (
+          {!realTV && hasTv ? (
             <FocusButton
               label={sendToTv.isSuccess ? 'Sent to your TV ✓' : 'Send to TV'}
               size="small"
