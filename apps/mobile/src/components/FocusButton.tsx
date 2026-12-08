@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, depth, spacing } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
 interface Props {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'light' | 'glass';
   size?: 'normal' | 'small';
   disabled?: boolean;
   busy?: boolean;
@@ -53,13 +53,13 @@ export function FocusButton({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.background : colors.text} />
+        <ActivityIndicator color={variant === 'primary' || variant === 'light' ? colors.background : colors.text} />
       ) : (
         <Text
           style={[
             styles.label,
             size === 'small' && styles.smallLabel,
-            variant === 'primary' && styles.primaryLabel,
+            (variant === 'primary' || variant === 'light') && styles.primaryLabel,
             variant === 'danger' && styles.dangerLabel,
           ]}
           numberOfLines={1}
@@ -91,6 +91,9 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.surfaceRaised },
   danger: { backgroundColor: colors.dangerSurface },
   ghost: { backgroundColor: 'transparent' },
+  // For buttons over pictures: solid cream, and see-through.
+  light: { backgroundColor: colors.text, ...depth.button },
+  glass: { backgroundColor: 'rgba(244,241,236,0.16)' },
   focused: { borderColor: colors.focus, transform: [{ scale: isTV ? 1.05 : 0.98 }] },
   disabled: { opacity: 0.45 },
   label: { color: colors.text, fontSize: isTV ? 24 : 16, fontWeight: '700' },

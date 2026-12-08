@@ -29,10 +29,10 @@ export default function TabsLayout() {
         tabBarPosition: isTV ? 'left' : 'bottom',
         tabBarLabelStyle: isTV ? { fontSize: 22, fontWeight: '700' } : undefined,
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: '#8E89AD',
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: isTV
-          ? { backgroundColor: '#1A1729', borderRightColor: colors.border, width: 240, paddingTop: 40 }
-          : { backgroundColor: '#1A1729', borderTopColor: colors.border },
+          ? { backgroundColor: '#0E1116', borderRightColor: colors.border, width: 240, paddingTop: 40 }
+          : { backgroundColor: '#0E1116', borderTopColor: colors.border },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >

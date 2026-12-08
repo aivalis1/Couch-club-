@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, depth, spacing } from '@/lib/theme';
 import { pickPoster, type PickTitle } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -56,9 +56,10 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
 }
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: 10, borderWidth: 3, borderColor: 'transparent' },
-  focused: { borderColor: colors.focus, transform: [{ scale: 1.06 }] },
-  image: { width: '100%', borderRadius: 8, backgroundColor: colors.surface },
+  tile: { borderRadius: 12, borderWidth: 3, borderColor: 'transparent', ...depth.poster },
+  focused: { borderColor: colors.focus, transform: [{ scale: 1.08 }], shadowOpacity: 0.8, shadowRadius: 24 },
+  // A hairline of light round the edge makes dark posters stand off the page.
+  image: { width: '100%', borderRadius: 9, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' },
   tickedImage: { opacity: 0.85 },
   placeholder: { justifyContent: 'flex-end', padding: spacing.sm },
   placeholderText: { color: colors.text, fontSize: isTV ? 20 : 13, fontWeight: '600' },

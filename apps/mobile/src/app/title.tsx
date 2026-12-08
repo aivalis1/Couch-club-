@@ -12,6 +12,7 @@ import { colors, spacing } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useSendToTv } from '@/lib/tvApi';
+import { openFirst } from '@/lib/openWatch';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
 const isTV = Platform.isTV;
@@ -172,18 +173,6 @@ export default function TitlePage() {
 }
 
 const pad = isTV ? spacing.xl : spacing.md;
-
-/** Opens the first link that works: the app's own link fails when the app isn't installed, so the next one (its site) opens instead. */
-async function openFirst(urls: string[]) {
-  for (const url of urls) {
-    try {
-      await Linking.openURL(url);
-      return;
-    } catch {
-      // Try the next one.
-    }
-  }
-}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
