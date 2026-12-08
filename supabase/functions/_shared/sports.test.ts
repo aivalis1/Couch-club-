@@ -21,11 +21,13 @@ function dir(next: Record<string, ProviderFixture[]>, last: Record<string, Provi
   };
 }
 
-test('a game is on from kick-off for up to three hours, or while marked live', () => {
+test('a game is on from kick-off for up to three hours, or while marked live (but not days later)', () => {
   assert.ok(isOnNow(game('1', '2026-12-08T19:00:00Z'), now));
   assert.ok(!isOnNow(game('1', '2026-12-08T16:00:00Z'), now));
   assert.ok(!isOnNow(game('1', '2026-12-08T21:00:00Z'), now));
-  assert.ok(isOnNow(game('1', '2026-12-08T10:00:00Z', 'live'), now));
+  assert.ok(isOnNow(game('1', '2026-12-08T16:00:00Z', 'live'), now));
+  assert.ok(!isOnNow(game('1', '2026-12-05T18:00:00Z', 'live'), now));
+  assert.ok(!isOnNow(game('1', '2026-12-08T19:00:00Z', 'postponed'), now));
   assert.ok(!isOnNow(game('1', '2026-12-08T19:30:00Z', 'final'), now));
 });
 

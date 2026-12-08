@@ -44,6 +44,7 @@ interface SdbTeam {
   idTeam: string;
   strTeam: string;
   strTeamShort?: string | null;
+  strAlternate?: string | null;
   strBadge?: string | null;
   idLeague?: string | null;
   strLeague?: string | null;
@@ -78,8 +79,9 @@ function toIsoUtc(e: SdbEvent): string {
 
 export function statusOf(e: SdbEvent): FixtureStatus {
   const s = (e.strStatus ?? '').toLowerCase();
-  if (['ft', 'aet', 'pen', 'match finished', 'final', 'finished'].some((x) => s === x || s.startsWith(x))) return 'final';
-  if (s.includes('postponed') || s.includes('cancel')) return 'postponed';
+  if (['ft', 'aet', 'pen', 'match finished', 'final', 'finished', 'awd', 'awarded', 'wo'].some((x) => s === x || s.startsWith(x))) return 'final';
+  // PST postponed, CANC cancelled, ABD abandoned, SUSP suspended: not being played now.
+  if (['pst', 'postp', 'canc', 'abd', 'aband', 'susp'].some((x) => s.startsWith(x)) || s.includes('postponed') || s.includes('cancel')) return 'postponed';
   if (s && !['ns', 'not started', 'scheduled', 'tbd'].includes(s)) return 'live';
   return 'scheduled';
 }
@@ -117,6 +119,30 @@ const toTeam = (t: SdbTeam, leagueId?: string): ProviderTeam => ({
   sport: t.strSport ?? undefined,
 });
 
+/** Folds accents, case and common spelling swaps (Olympiacos / Olympiakos / Olympiakós). */
+export function looseName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(fc|cf|sc|ac|afc|cfp|bc|fk|sk|pae|the)\b/g, ' ')
+    .replace(/k/g, 'c')
+    .replace(/ph/g, 'f')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function teamMatches(t: SdbTeam, q: string): boolean {
+  const names = [t.strTeam, t.strTeamShort ?? '', ...(t.strAlternate ?? '').split(',')];
+  return names.some((n) => {
+    const name = looseName(n);
+    return name.length > 0 && name.includes(q);
+  });
+}
+
+const DIRECTORY_TTL_MS = 6 * 60 * 60 * 1000;
+// Shared by every request the function instance serves, so the leagues are fetched a few times a day, not per search.
+const directories = new Map<string, { at: number; teams: Promise<SdbTeam[]> }>();
+
 export class TheSportsDbProvider implements SportsProvider, TeamDirectory {
   readonly name = 'thesportsdb';
   private readonly key: string;
@@ -141,11 +167,41 @@ export class TheSportsDbProvider implements SportsProvider, TeamDirectory {
     });
   }
 
+  /** Every team in the browse leagues, kept for a few hours, so search can match other spellings. */
+  private browseTeams(now = Date.now()): Promise<SdbTeam[]> {
+    const cached = directories.get(this.key);
+    if (cached && now - cached.at <= DIRECTORY_TTL_MS) return cached.teams;
+    const teams = Promise.all(
+      BROWSE_LEAGUES.map((l) =>
+        (this.get(`lookup_all_teams.php?id=${l.id}`) as Promise<{ teams?: SdbTeam[] | null }>)
+          .then((d) => d.teams ?? [])
+          .catch(() => [] as SdbTeam[]),
+      ),
+    ).then((lists) => lists.flat());
+    directories.set(this.key, { at: now, teams });
+    return teams;
+  }
+
+  /**
+   * TheSportsDB's own search only matches its exact spelling, so the browse leagues are searched
+   * too, by name, short name and alternate names, ignoring accents and k/c swaps.
+   */
   async searchTeams(query: string): Promise<ProviderTeam[]> {
     const q = query.trim();
     if (q.length < 2) return [];
-    const data = (await this.get(`searchteams.php?t=${encodeURIComponent(q)}`)) as { teams?: SdbTeam[] | null };
-    return (data.teams ?? []).map((t) => toTeam(t));
+    const loose = looseName(q);
+    const [direct, browse] = await Promise.all([
+      (this.get(`searchteams.php?t=${encodeURIComponent(q)}`) as Promise<{ teams?: SdbTeam[] | null }>)
+        .then((d) => d.teams ?? [])
+        .catch(() => [] as SdbTeam[]),
+      loose.length >= 2 ? this.browseTeams() : Promise.resolve([] as SdbTeam[]),
+    ]);
+    // The free key answers every search with Arsenal, so keep only teams that really match.
+    const seen = new Set<string>();
+    return [...direct, ...browse]
+      .filter((t) => teamMatches(t, loose) && !seen.has(t.idTeam) && seen.add(t.idTeam))
+      .slice(0, 30)
+      .map((t) => toTeam(t));
   }
 
   async teamsInLeague(providerLeagueId: string): Promise<ProviderTeam[]> {
