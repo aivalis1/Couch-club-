@@ -10,6 +10,8 @@ import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, type PickTitle } from '@/lib/watch';
+import { useShare } from '@/lib/friendsApi';
+import { useSendToTv } from '@/lib/tvApi';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
 const isTV = Platform.isTV;
@@ -29,6 +31,8 @@ export default function TitlePage() {
   const rows = useWatchRows();
   const row = p.row ? rows.rows.find((r) => r.id === p.row) : undefined;
   const [error, setError] = useState<string | null>(null);
+  const sendToTv = useSendToTv();
+  const tellFriends = useShare();
 
   const title: PickTitle = {
     ...ref,
@@ -64,15 +68,18 @@ export default function TitlePage() {
           {info.error ? <Notice text={errorText(info.error, 'Could not load the details.')} tone="error" /> : null}
 
           <View style={styles.mainButtons}>
-            <FocusButton
+            {isTV ? (
+              <Text style={styles.tvWatch}>{watch ? `${watch.label}: open it in that app` : 'Not streaming on your services'}</Text>
+            ) : null}
+            {!isTV ? <FocusButton
               label={watch?.label ?? 'Where to watch'}
               variant="primary"
               preferFocus
               disabled={!info.data?.watchLink}
               onPress={() => info.data?.watchLink && Linking.openURL(info.data.watchLink)}
               style={styles.grow}
-            />
-            {info.data?.trailerKey ? (
+            /> : null}
+            {!isTV && info.data?.trailerKey ? (
               <FocusButton
                 label="Trailer"
                 onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${info.data!.trailerKey}`)}
@@ -124,6 +131,30 @@ export default function TitlePage() {
               style={styles.mark}
             />
           </View>
+          {isTV ? (
+            <View style={styles.tvPrompt}>
+              <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>
+              {!tellFriends.isSuccess ? (
+                <FocusButton
+                  label="Yes, post it"
+                  variant="primary"
+                  size="small"
+                  busy={tellFriends.isPending}
+                  onPress={() => tellFriends.mutate({ title, watching: true, recommend: false, headline: '', body: '', groupIds: [] }, report)}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {!isTV ? (
+            <FocusButton
+              label={sendToTv.isSuccess ? 'Sent to your TV ✓' : 'Send to TV'}
+              size="small"
+              variant="ghost"
+              busy={sendToTv.isPending}
+              onPress={() => sendToTv.mutate(title, report)}
+              style={styles.toTv}
+            />
+          ) : null}
           {row ? (
             <Text style={styles.note}>
               {marks.loved ? `Your ${row.name} row is learning from this.` : `"Loved it" teaches your ${row.name} row.`}
@@ -153,6 +184,10 @@ const styles = StyleSheet.create({
   spinner: { marginVertical: spacing.md },
   mainButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   grow: { flex: 1 },
+  tvWatch: { color: colors.accent, fontSize: 26, fontWeight: '800' },
+  toTv: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  tvPrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, marginTop: spacing.md },
+  tvPromptText: { color: colors.text, fontSize: 22, flex: 1 },
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   mark: { flexGrow: 1 },

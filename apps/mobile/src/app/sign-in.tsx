@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
+import { QrCode } from '@/components/QrCode';
 import { Notice, errorText } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
 import {
@@ -17,6 +18,7 @@ import {
   verifyEmailCode,
 } from '@/lib/authActions';
 import { colors, spacing } from '@/lib/theme';
+import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 
 const isTV = Platform.isTV;
 
@@ -27,6 +29,9 @@ export default function SignIn() {
   const [busy, setBusy] = useState<'email' | 'code' | 'apple' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showApple, setShowApple] = useState(false);
+  // On a TV, sign in with your phone first; email stays as a fallback.
+  const [usePhone, setUsePhone] = useState(isTV);
+  const tv = useTvSignIn(isTV && usePhone);
 
   useEffect(() => {
     appleSignInAvailable().then(setShowApple).catch(() => setShowApple(false));
@@ -59,6 +64,26 @@ export default function SignIn() {
       if (cleanCode(code).length < 6) throw new Error('Enter the code from the email.');
       await verifyEmailCode(email, code);
     });
+
+  if (isTV && usePhone) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.tvRow}>
+          <View style={styles.tvText}>
+            <Text style={styles.brand}>COUCH CLUB</Text>
+            <Text style={styles.title}>Sign in with your phone</Text>
+            <Text style={styles.step}>1  Open Couch Club on your phone</Text>
+            <Text style={styles.step}>2  Point your phone's camera at the code, or go to Profile, then Link a TV</Text>
+            <Text style={styles.step}>3  Your rows, teams and friends appear here</Text>
+            {tv.code ? <Text style={styles.tvCode}>{spacedCode(tv.code)}</Text> : null}
+            {tv.error ? <Notice text={errorText(tv.error, 'Could not get a sign-in code.')} tone="error" /> : null}
+            <FocusButton label="Use email instead" variant="ghost" onPress={() => setUsePhone(false)} style={styles.gap} />
+          </View>
+          <View>{tv.code ? <QrCode value={linkTvUrl(tv.code)} size={380} /> : null}</View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -190,4 +215,8 @@ const styles = StyleSheet.create({
   or: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.sm },
   apple: { height: 46, width: '100%' },
   hint: { color: colors.textMuted, fontSize: 22, textAlign: 'center' },
+  tvRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', padding: spacing.xl * 2 },
+  tvText: { maxWidth: 820 },
+  step: { color: colors.text, fontSize: 26, marginTop: spacing.md },
+  tvCode: { color: colors.accent, fontSize: 56, fontWeight: '900', letterSpacing: 8, marginTop: spacing.xl },
 });

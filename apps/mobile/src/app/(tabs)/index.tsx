@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,12 +20,19 @@ import { pickPoster } from '@/lib/watch';
 const isTV = Platform.isTV;
 type Segment = 'feed' | 'groups';
 
+// The TV opens on Home (Watch); Friends is one press away in the rail.
+let tvLanded = false;
+
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
+  if (isTV && !tvLanded) {
+    tvLanded = true;
+    return <Redirect href="/watch" />;
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -40,7 +47,7 @@ export default function Friends() {
       />
       <View style={styles.segments}>
         <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
-        <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} />
+        {!isTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
         <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} />
       </View>
       {!configured ? (
@@ -116,7 +123,7 @@ function Feed() {
       onRefresh={() => feed.refetch()}
       ListHeaderComponent={
         <View>
-          <ReelStrip />
+          {!isTV ? <ReelStrip /> : null}
           <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={styles.compose}>
             <Text style={styles.composeText}>What are you watching?</Text>
             <Text style={styles.composeButton}>Post</Text>

@@ -56,6 +56,15 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - On **Watch**, the All view shows your teams' games that are on now and your teams; the Sports chip adds what's coming up in the next two weeks.
 - The `sports` Edge Function talks to TheSportsDB (the free key works; set `THESPORTSDB_KEY` for the paid one, which adds live scores). Migration `20261208000003_team_follows.sql` stores the teams each person follows.
 
+## New design: stage 4 (TV)
+
+- **Sign in with your phone**: the TV shows a QR code and an 8-letter code. Scan it, or open Profile > Link a TV on the phone and type it, and the TV signs in. Email sign-in is still there as a fallback.
+- The TV opens on **Home** (the Watch rows), with **Friends**, **Search** and **Saved** in a rail on the left. The feed and group chats are there, just not first.
+- **Send to TV** on any title on the phone opens it on your signed-in TV a few seconds later.
+- On a title, the TV asks **Tell your friends you're watching?** and posts it in one press.
+- Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
+- The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
+
 ## Run the app
 
 ```sh
@@ -83,7 +92,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests

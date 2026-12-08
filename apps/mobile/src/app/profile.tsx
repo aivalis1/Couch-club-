@@ -88,6 +88,16 @@ export default function ProfileScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
+        {!isTV ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
+            <View style={styles.grow}>
+              <Text style={styles.cardTitle}>Link a TV</Text>
+              <Text style={styles.muted}>Sign in on Apple TV or Google TV with the code on screen</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        ) : null}
+
         {notice ? <Notice text={notice} tone="success" /> : null}
         {error ? <Notice text={error} tone="error" /> : null}
 

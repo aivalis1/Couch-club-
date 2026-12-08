@@ -160,4 +160,16 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 select pg_temp.expect_eq((select count(*) from team_follows), 0, 'follows are private');
 reset role;
 
+-- TV: sign-in codes are server-only; casts are private.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_error($$select * from tv_links$$, 'apps cannot read TV sign-in codes');
+select pg_temp.expect_error($$insert into tv_links (code, secret_hash) values ('ABCDEFGH', 'x')$$, 'apps cannot make TV sign-in codes');
+insert into tv_casts (user_id, kind, external_id, name) values (auth.uid(), 'show', '42', 'The World at War');
+select pg_temp.expect_eq((select count(*) from tv_casts), 1, 'send a show to your TV');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from tv_casts), 0, 'no one else sees what you sent to your TV');
+select pg_temp.expect_error($$insert into tv_casts (user_id, kind, external_id, name) values ('00000000-0000-0000-0000-000000000003', 'show', '1', 'x')$$, 'cannot send to someone else''s TV');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
