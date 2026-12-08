@@ -18,6 +18,11 @@ const LEAGUE_SERVICES: [match: RegExp, services: string[]][] = [
   [/eredivisie/i, ['espn']],
   [/scottish/i, ['paramount']],
   [/major league soccer|\bmls\b/i, ['apple']],
+  // Cups and European competitions.
+  [/champions league|europa league|conference league|uefa/i, ['paramount']],
+  [/fa cup/i, ['espn']],
+  [/efl cup|carabao|league cup/i, ['paramount']],
+  [/copa del rey/i, ['espn']],
 ];
 
 export function leagueServices(leagueName: string | undefined): Service[] {

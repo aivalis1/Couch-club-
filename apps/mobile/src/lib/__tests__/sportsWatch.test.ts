@@ -5,6 +5,7 @@ describe('sportsWatch', () => {
     expect(leagueServices('English Premier League').map((s) => s.id)).toEqual(['peacock', 'usa']);
     expect(leagueServices('NBA').map((s) => s.id)).toContain('nbaleaguepass');
     expect(leagueServices('American Major League Soccer').map((s) => s.id)).toEqual(['apple']);
+    expect(leagueServices('UEFA Champions League').map((s) => s.id)).toEqual(['paramount']);
     expect(leagueServices('Greek Super League')).toEqual([]);
     expect(leagueServices(undefined)).toEqual([]);
   });
