@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,7 +18,7 @@ import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
+import { backdropUrl, bestWatchOption, pickPoster, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
 const isTV = Platform.isTV;
@@ -38,39 +38,55 @@ export default function Watch() {
   const visible = watch.rows.filter((r) => active === 'all' || r.categoryId === active);
 
   const insets = useSafeAreaInsets();
+  const profile = useProfile();
   const header = (
-    <TabHeader title="Watch" right={configured ? <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} /> : null} />
+    <TabHeader
+      title="Watch"
+      right={
+        !configured ? null : isTV ? (
+          <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} />
+        ) : (
+          <>
+            <IconButton icon="tv-outline" label="Link a TV" onPress={() => router.push('/link-tv')} />
+            <IconButton icon="add" label="New row" onPress={() => router.push('/row')} />
+          </>
+        )
+      }
+    />
   );
   const heroRow = !inSports ? visible[0] : undefined;
+  const chips =
+    categories.length > 0 ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <Chip label="All" on={active === 'all'} onPress={() => setFilter('all')} />
+        {categories.map(([id, name]) => (
+          <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
+        ))}
+        {configured && sportsChip === SPORTS ? <Chip label="Sports" on={active === SPORTS} onPress={() => setFilter(SPORTS)} /> : null}
+      </ScrollView>
+    ) : null;
+  const firstName = profile.data?.displayName?.split(/\s+/)[0];
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {heroRow && isTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero row={heroRow} topInset={0} /> : null}
+        {!isTV && watch.rows.length ? (
+          <Text style={styles.greeting} accessibilityRole="header">
+            {greeting()}
+            {firstName && firstName !== 'You' ? `, ${firstName}` : ''}
+          </Text>
+        ) : null}
         {!configured ? (
           <View style={styles.pad}>
             <Notice text="Demo mode. Add your Supabase keys to apps/mobile/.env.local to sign in and get real picks." />
           </View>
         ) : null}
 
-        {!isTV ? (
-          <Pressable accessibilityRole="search" onPress={() => router.navigate('/search')} style={[styles.search, depth.card]}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
-            <Text style={styles.searchText}>Search shows and films</Text>
-          </Pressable>
-        ) : null}
-
-        {categories.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Chip label="All" on={active === 'all'} onPress={() => setFilter('all')} />
-            {categories.map(([id, name]) => (
-              <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
-            ))}
-            {configured && sportsChip === SPORTS ? <Chip label="Sports" on={active === SPORTS} onPress={() => setFilter(SPORTS)} /> : null}
-          </ScrollView>
-        ) : null}
+        {isTV ? chips : null}
 
         {watch.isPending ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
         {watch.error ? (
@@ -109,10 +125,16 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
   const info = useTitleInfo(title, profile.data?.country);
   const marks = useMarks(title);
   const actions = useTitleActions();
-  const art = backdropUrl(title?.backdropPath);
+  const art = backdropUrl(title?.backdropPath) ?? (isTV || !title ? undefined : pickPoster(title, 'w500'));
+  // A poster already has the title printed on it, so the big title only goes over a backdrop.
+  const showName = isTV || !!title?.backdropPath;
   const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
   const links = title ? watchUrls(watch, title.name, info.data?.watchLink) : [];
-  const meta = title ? [title.year, title.kind === 'movie' ? 'Film' : 'Series', info.data?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : '';
+  const meta = title
+    ? isTV
+      ? [title.year, title.kind === 'movie' ? 'Film' : 'Series', info.data?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')
+      : [title.kind === 'movie' ? 'Film' : 'Series', ...(info.data?.genres?.slice(0, 3) ?? [])].join(' · ')
+    : '';
 
   return (
     <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster]]}>
@@ -132,8 +154,45 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
         <LinearGradient colors={['rgba(11,13,17,0.9)', 'rgba(11,13,17,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0 }} style={StyleSheet.absoluteFill} />
       ) : null}
       {header ? <View style={{ paddingTop: topInset }}>{header}</View> : null}
+      {!isTV && title ? <Text style={styles.badge}>Top pick · {row.name}</Text> : null}
+      {!isTV && title ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`More about ${title.name}`}
+          onPress={() => openTitle(title, row.id)}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       <View style={styles.heroSpacer} />
-      {title ? (
+      {title && !isTV ? (
+        <View style={styles.cardText}>
+          {showName ? (
+            <Text style={styles.cardTitle} numberOfLines={2} accessibilityRole="header">
+              {title.name.toUpperCase()}
+            </Text>
+          ) : null}
+          {meta ? <Text style={styles.cardMeta}>{meta}</Text> : null}
+          <View style={styles.cardButtons}>
+            <FocusButton
+              label="Watch"
+              icon={<Ionicons name="play" size={20} color="#14161C" />}
+              variant="light"
+              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              accessibilityLabel={watch ? watch.label : `Open ${title.name}`}
+              style={styles.cardButton}
+            />
+            <FocusButton
+              label={marks.saved ? 'Saved' : 'Save'}
+              icon={<Ionicons name={marks.saved ? 'checkmark' : 'add'} size={22} color="#FFFFFF" />}
+              variant="photoGlass"
+              busy={actions.setSaved.isPending}
+              onPress={() => actions.setSaved.mutate({ title, saved: !marks.saved })}
+              style={styles.cardButton}
+            />
+          </View>
+        </View>
+      ) : null}
+      {title && isTV ? (
         <View style={styles.heroText}>
           <Text style={styles.heroKicker}>TOP PICK · {row.name.toUpperCase()}</Text>
           <Text style={styles.heroTitle} numberOfLines={2} accessibilityRole="header">
@@ -159,6 +218,19 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
         </View>
       ) : null}
     </View>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function IconButton({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={styles.iconButton}>
+      <Ionicons name={icon} size={24} color={colors.text} />
+    </Pressable>
   );
 }
 
@@ -209,13 +281,13 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
 }
 
 const pad = isTV ? spacing.xl : spacing.md;
-const HERO_HEIGHT = isTV ? 620 : 440;
+const HERO_HEIGHT = isTV ? 620 : 480;
 
 const styles = themed(() => ({
   screen: { flex: 1 },
   body: { paddingBottom: spacing.xl * 2 },
   pad: { paddingHorizontal: pad },
-  chips: { paddingHorizontal: pad, paddingTop: spacing.xs },
+  chips: { paddingHorizontal: pad, paddingTop: spacing.sm },
   spinner: { marginTop: spacing.xl },
   empty: { padding: pad, paddingTop: spacing.xl, maxWidth: 640 },
   emptyTitle: {
@@ -238,24 +310,42 @@ const styles = themed(() => ({
   heroCard: {
     width: undefined,
     marginHorizontal: pad,
-    marginTop: spacing.xs,
-    borderRadius: 28,
+    marginTop: spacing.sm,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
     overflow: 'hidden',
-    backgroundColor: '#1E2430',
+    backgroundColor: '#1E1C1B',
   },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: pad,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    height: 48,
-    borderRadius: 24,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
+  cardText: { paddingHorizontal: 18, paddingBottom: 20, alignItems: 'center', gap: 12 },
+  badge: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    color: '#14161C',
+    backgroundColor: '#3FD6B2',
+    fontSize: 12,
+    fontWeight: '800',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-  searchText: { color: colors.textMuted, fontSize: 15 },
+  cardTitle: {
+    color: '#F4F1EC',
+    fontSize: 40,
+    lineHeight: 42,
+    fontWeight: '900',
+    letterSpacing: -1,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 16,
+  },
+  cardMeta: { color: 'rgba(244,241,236,0.9)', fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  cardButtons: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  cardButton: { flex: 1, minHeight: 50 },
+  greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
+  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   heroBlank: { backgroundColor: colors.surface },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
   heroBottomFade: {

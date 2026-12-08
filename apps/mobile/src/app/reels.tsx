@@ -157,7 +157,7 @@ function ReelPage({ reel, active, height, width, bottom }: { reel: Reel; active:
       {active && info.isSuccess && !key ? <Text style={styles.noTrailer}>No trailer for this one yet</Text> : null}
 
       <View style={[styles.side, { bottom: bottom + 150 }]}>
-        <SideButton icon={marks.loved ? 'heart' : 'heart-outline'} color={marks.loved ? '#FF6B8A' : '#fff'} label="Love" onPress={() => actions.setLoved.mutate({ title: reel.title, loved: !marks.loved })} />
+        <SideButton icon={marks.loved ? 'heart' : 'heart-outline'} color={marks.loved ? '#FF6B5E' : '#fff'} label="Love" onPress={() => actions.setLoved.mutate({ title: reel.title, loved: !marks.loved })} />
         <SideButton icon={marks.saved ? 'bookmark' : 'bookmark-outline'} color={marks.saved ? colors.accent : '#fff'} label="Save" onPress={() => actions.setSaved.mutate({ title: reel.title, saved: !marks.saved })} />
         <SideButton
           icon="paper-plane-outline"

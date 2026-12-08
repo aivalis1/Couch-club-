@@ -79,7 +79,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
             onPress={() => actions.toggleLike.mutate(post)}
             style={styles.count}
           >
-            <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? '#FF4F72' : colors.text} />
+            <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? '#FF6B5E' : colors.text} />
             <Text style={styles.countText}>{post.likes}</Text>
           </Pressable>
           <Pressable

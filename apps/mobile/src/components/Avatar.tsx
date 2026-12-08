@@ -27,7 +27,7 @@ const styles = themed(() => ({
   fallback: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#5B4BC4',
+    backgroundColor: '#1F6B5E',
   },
   initials: { color: '#FFFFFF', fontWeight: '800' },
 }));

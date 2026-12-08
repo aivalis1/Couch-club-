@@ -15,7 +15,7 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   return (
     <View style={styles.bar}>
       <View style={styles.left}>
-        <LogoMark size={isTV ? 52 : 30} />
+        <LogoMark size={isTV ? 52 : 36} />
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
@@ -39,7 +39,7 @@ const styles = themed(() => ({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
-  title: { color: colors.text, fontSize: isTV ? 44 : 28, fontWeight: '800' },
-  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { color: colors.text, fontSize: isTV ? 44 : 31, fontWeight: '900', letterSpacing: -0.5 },
+  left: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 }));

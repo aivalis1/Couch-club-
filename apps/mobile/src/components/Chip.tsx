@@ -25,17 +25,19 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
 }
 
 const styles = themed(() => ({
+  // Frosted pills; the one that's on turns solid.
   chip: {
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    paddingHorizontal: isTV ? spacing.lg : 14,
-    paddingVertical: isTV ? spacing.sm : 7,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
+    paddingHorizontal: isTV ? spacing.lg : 18,
+    paddingVertical: isTV ? spacing.sm : 10,
     marginRight: spacing.sm,
     marginBottom: spacing.sm,
   },
-  on: { backgroundColor: colors.accent, borderColor: colors.accent },
+  on: { backgroundColor: colors.text, borderColor: colors.text },
   focused: { borderColor: colors.focus },
-  label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, fontWeight: '700' },
-  onLabel: { color: colors.onAccent },
+  label: { color: colors.text, fontSize: isTV ? 22 : 15, fontWeight: '700' },
+  onLabel: { color: colors.background },
 }));

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -16,10 +16,22 @@ interface Props {
   /** Takes the remote's focus when the screen opens (TV). */
   preferFocus?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** An icon before the label. */
+  icon?: ReactNode;
 }
 
 /** A button that works with touch and with a TV remote (white outline when focused). */
-export function FocusButton({ label, onPress, variant = 'secondary', size = 'normal', disabled, busy, accessibilityLabel, preferFocus, style }: Props) {
+export function FocusButton({ label, onPress, variant = 'secondary', size = 'normal', disabled, busy, accessibilityLabel, preferFocus, style, icon }: Props) {
+  const ink =
+    variant === 'primary'
+      ? colors.onAccent
+      : variant === 'light'
+        ? PHOTO_DARK
+        : variant === 'photoGlass'
+          ? '#FFFFFF'
+          : variant === 'danger'
+            ? colors.danger
+            : colors.text;
   const [focused, setFocused] = useState(false);
   const inactive = disabled || busy;
 
@@ -43,23 +55,24 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       ]}
     >
       {busy ? (
-        <ActivityIndicator
-          color={variant === 'primary' ? colors.onAccent : variant === 'light' ? PHOTO_DARK : variant === 'photoGlass' ? '#FFFFFF' : colors.text}
-        />
+        <ActivityIndicator color={ink} />
       ) : (
-        <Text
-          style={[
-            styles.label,
-            size === 'small' && styles.smallLabel,
-            variant === 'primary' && styles.primaryLabel,
-            variant === 'light' && styles.lightLabel,
-            variant === 'photoGlass' && styles.photoLabel,
-            variant === 'danger' && styles.dangerLabel,
-          ]}
-          numberOfLines={1}
-        >
-          {label}
-        </Text>
+        <>
+          {icon}
+          <Text
+            style={[
+              styles.label,
+              size === 'small' && styles.smallLabel,
+              variant === 'primary' && styles.primaryLabel,
+              variant === 'light' && styles.lightLabel,
+              variant === 'photoGlass' && styles.photoLabel,
+              variant === 'danger' && styles.dangerLabel,
+            ]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -77,6 +90,8 @@ const styles = themed(() => ({
     paddingVertical: isTV ? spacing.md : 10,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
     minHeight: isTV ? 64 : 44,
   },
   small: {
@@ -93,7 +108,7 @@ const styles = themed(() => ({
   },
   // For buttons over pictures: solid cream, and see-through.
   light: { backgroundColor: '#F4F1EC', ...depth.button },
-  photoGlass: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  photoGlass: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(255,255,255,0.25)', borderWidth: 1 },
   focused: {
     borderColor: colors.focus,
     transform: [{ scale: isTV ? 1.05 : 0.98 }],
