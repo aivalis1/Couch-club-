@@ -16,6 +16,7 @@ import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
+import { appLink, shareOut } from '@/lib/shareOut';
 
 const isTV = bigScreen;
 type Tab = 'chat' | 'shows' | 'people';
@@ -147,6 +148,7 @@ function People({ groupId }: { groupId: string }) {
   const friends = useFriends();
   const actions = useGroupActions();
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const addable = (friends.data?.friends ?? []).filter((f) => !group?.members.includes(f.id));
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -154,7 +156,14 @@ function People({ groupId }: { groupId: string }) {
       {(members.data ?? []).map((p) => (
         <PersonRow key={p.id} person={p} right={p.id === group?.ownerId ? <Text style={styles.muted}>Owner</Text> : null} />
       ))}
-      {addable.length ? <Text style={styles.label}>ADD A FRIEND</Text> : null}
+      <Text style={styles.label}>ADD A FRIEND</Text>
+      {friends.isSuccess && !addable.length ? (
+        <Text style={styles.help}>
+          {friends.data.friends.length
+            ? 'All your friends are in this group. To add someone new, invite them to Couch Club and add them as a friend first.'
+            : 'Groups are for friends on Couch Club. Invite someone, or find them by name, and once you are friends they show up here to add.'}
+        </Text>
+      ) : null}
       {addable.map((p) => (
         <PersonRow
           key={p.id}
@@ -169,6 +178,14 @@ function People({ groupId }: { groupId: string }) {
           }
         />
       ))}
+      <View style={styles.inviteRow}>
+        <FocusButton
+          label={copied ? 'Invite link copied' : 'Invite to Couch Club'}
+          variant={addable.length ? 'secondary' : 'primary'}
+          onPress={async () => setCopied((await shareOut(`Join me on Couch Club so we can share what we are watching: ${appLink()}`)) === 'copied')}
+        />
+        <FocusButton label="Find friends" variant="secondary" onPress={() => router.push('/find')} />
+      </View>
       <View style={styles.leave}>
         <ConfirmButton
           label="Leave group"
@@ -188,6 +205,8 @@ const styles = themed(() => ({
   pad: { padding: pad, gap: spacing.sm },
   muted: { color: colors.textMuted, fontSize: 14, textAlign: 'center', marginVertical: spacing.md },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
+  help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  inviteRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   tabs: { flexDirection: 'row', marginHorizontal: pad, backgroundColor: colors.surface, borderRadius: 999, padding: 4 },
   tab: { flex: 1, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.accent },

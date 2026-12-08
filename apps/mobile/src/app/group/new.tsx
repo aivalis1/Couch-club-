@@ -39,7 +39,11 @@ export default function NewGroup() {
             </Pressable>
           );
         })}
-        {friends.isSuccess && !friends.data.friends.length ? <Text style={styles.muted}>Add friends first, or make the group now and add them later.</Text> : null}
+        {friends.isSuccess && !friends.data.friends.length ? (
+          <Text style={styles.muted}>
+            You have no friends on Couch Club yet. Make the group now, then open its People tab to invite people. Once they join and you are friends, you can add them.
+          </Text>
+        ) : null}
         {error ? <Notice text={error} tone="error" /> : null}
         <FocusButton
           label="Make group"
