@@ -1,0 +1,193 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { FocusButton } from '@/components/FocusButton';
+import { Notice, errorText } from '@/components/Notice';
+import { TextField } from '@/components/TextField';
+import {
+  appleSignInAvailable,
+  cleanCode,
+  googleSignInAvailable,
+  looksLikeEmail,
+  sendEmailCode,
+  signInWithApple,
+  signInWithGoogle,
+  verifyEmailCode,
+} from '@/lib/authActions';
+import { colors, spacing } from '@/lib/theme';
+
+const isTV = Platform.isTV;
+
+export default function SignIn() {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [busy, setBusy] = useState<'email' | 'code' | 'apple' | 'google' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showApple, setShowApple] = useState(false);
+
+  useEffect(() => {
+    appleSignInAvailable().then(setShowApple).catch(() => setShowApple(false));
+  }, []);
+
+  // Each action shows its own spinner and reports failures in one place.
+  // On success the auth gate moves to the home board by itself.
+  const run = async (which: NonNullable<typeof busy>, action: () => Promise<unknown>) => {
+    setBusy(which);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const sendCode = () =>
+    run('email', async () => {
+      if (!looksLikeEmail(email)) throw new Error('Enter your email address.');
+      await sendEmailCode(email);
+      setStep('code');
+      setCode('');
+    });
+
+  const verify = () =>
+    run('code', async () => {
+      if (cleanCode(code).length < 6) throw new Error('Enter the code from the email.');
+      await verifyEmailCode(email, code);
+    });
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.brand}>COUCH CLUB</Text>
+          <Text style={styles.title}>Your shows, your shelves, your friends.</Text>
+          <Text style={styles.lead}>
+            Free for everyone. Sign in to keep your shelves on every phone and TV you use.
+          </Text>
+
+          <View style={styles.card}>
+            {step === 'email' ? (
+              <>
+                <Text style={styles.label}>Email</Text>
+                <TextField
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@example.com"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  returnKeyType="send"
+                  onSubmitEditing={sendCode}
+                  accessibilityLabel="Email"
+                />
+                <FocusButton
+                  label="Email me a sign-in code"
+                  variant="primary"
+                  onPress={sendCode}
+                  busy={busy === 'email'}
+                  disabled={!!busy}
+                  style={styles.gap}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={styles.label}>We sent a code to {email.trim()}</Text>
+                <TextField
+                  value={code}
+                  onChangeText={(t) => setCode(cleanCode(t))}
+                  placeholder="123456"
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  textContentType="oneTimeCode"
+                  returnKeyType="done"
+                  onSubmitEditing={verify}
+                  accessibilityLabel="Sign-in code"
+                  style={styles.code}
+                />
+                <FocusButton
+                  label="Sign in"
+                  variant="primary"
+                  onPress={verify}
+                  busy={busy === 'code'}
+                  disabled={!!busy}
+                  style={styles.gap}
+                />
+                <View style={styles.row}>
+                  <FocusButton label="Send a new code" size="small" variant="ghost" onPress={sendCode} disabled={!!busy} />
+                  <FocusButton
+                    label="Use another email"
+                    size="small"
+                    variant="ghost"
+                    onPress={() => {
+                      setStep('email');
+                      setError(null);
+                    }}
+                    disabled={!!busy}
+                  />
+                </View>
+              </>
+            )}
+
+            {error ? <Notice text={error} tone="error" /> : null}
+          </View>
+
+          {!isTV && (showApple || googleSignInAvailable()) ? (
+            <View style={styles.card}>
+              <Text style={styles.or}>Or continue with</Text>
+              {showApple ? (
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={10}
+                  style={styles.apple}
+                  onPress={() => run('apple', signInWithApple)}
+                />
+              ) : null}
+              {googleSignInAvailable() ? (
+                <FocusButton
+                  label="Continue with Google"
+                  onPress={() => run('google', signInWithGoogle)}
+                  busy={busy === 'google'}
+                  disabled={!!busy}
+                  style={styles.gap}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {isTV ? (
+            <Text style={styles.hint}>Use the same email as on your phone to see the same shelves.</Text>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: {
+    padding: isTV ? spacing.xl * 2 : spacing.lg,
+    maxWidth: isTV ? 900 : 520,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  brand: { color: colors.accent, fontWeight: '800', letterSpacing: 3, fontSize: isTV ? 24 : 14 },
+  title: { color: colors.text, fontWeight: '800', fontSize: isTV ? 52 : 30, marginTop: spacing.sm },
+  lead: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, marginBottom: spacing.lg },
+  card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, marginBottom: spacing.md },
+  label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, marginBottom: spacing.sm },
+  code: { letterSpacing: 8, fontSize: isTV ? 36 : 24, textAlign: 'center' },
+  gap: { marginTop: spacing.md },
+  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
+  or: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.sm },
+  apple: { height: 46, width: '100%' },
+  hint: { color: colors.textMuted, fontSize: 22, textAlign: 'center' },
+});

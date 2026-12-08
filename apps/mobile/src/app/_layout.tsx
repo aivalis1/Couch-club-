@@ -1,25 +1,64 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors } from '@/lib/theme';
+
+// Closes the Google sign-in popup when the app runs on the web.
+WebBrowser.maybeCompleteAuthSession();
+
+/** Sends signed-out people to sign-in, and signed-in people away from it. */
+function AuthGate() {
+  const auth = useAuth();
+  const segments = useSegments();
+  const onSignIn = segments[0] === 'sign-in';
+  const next = authRedirect(auth, onSignIn);
+
+  useEffect(() => {
+    if (next === 'sign-in') router.replace('/sign-in');
+    if (next === 'home') router.replace('/');
+  }, [next]);
+
+  if (auth.loading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={colors.accent} size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="add-to-shelf" options={{ presentation: 'modal' }} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SafeAreaProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        />
-      </SafeAreaProvider>
+      <AuthProvider>
+        <SafeAreaProvider>
+          <StatusBar style="light" />
+          <AuthGate />
+        </SafeAreaProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
+});

@@ -2,7 +2,7 @@
   "name": "couch-club",
   "private": true,
   "scripts": {
-    "test:providers": "node --test supabase/functions/_shared/providers/*.test.ts",
+    "test:providers": "node --test supabase/functions/_shared/*.test.ts supabase/functions/_shared/providers/*.test.ts",
     "typecheck:providers": "tsc -p supabase/functions/tsconfig.json",
     "test:db": "supabase/tests/run.sh"
   },
