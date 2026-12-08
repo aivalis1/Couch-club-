@@ -123,6 +123,17 @@ export default function TitlePage() {
               style={styles.mark}
             />
             <FocusButton
+              label="Add to row"
+              size="small"
+              onPress={() =>
+                router.push({
+                  pathname: '/add-to-row',
+                  params: { kind, id: ref.externalId, name: title.name, poster: title.posterPath ?? '', backdrop: title.backdropPath ?? '', year: title.year ? String(title.year) : '' },
+                })
+              }
+              style={styles.mark}
+            />
+            <FocusButton
               label="Share"
               size="small"
               onPress={() =>

@@ -34,7 +34,7 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 
 The app now follows the design preview. The phone has four tabs, **Friends**, **Watch**, **Search** and **Saved**, and opens on Friends.
 
-- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Tune a row any time to change what it learns from, rename it or delete it. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
+- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Edit a row any time: add more shows and films (they show first in the row and teach its picks), take some off, rename it or delete it. Any title page also has **Add to row**, to put it on any of your rows. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
 - **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**.
 - **Saved**: what you saved, and what you loved.
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.

@@ -82,7 +82,7 @@ export default function RowSetup() {
   if (id && !loaded) {
     return (
       <SafeAreaView style={styles.screen}>
-        <ScreenHeader title="Tune row" />
+        <ScreenHeader title="Edit row" />
         <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xl }} />
       </SafeAreaView>
     );
@@ -92,8 +92,8 @@ export default function RowSetup() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScreenHeader
-          title={existing ? `Tune ${existing.name}` : step === 1 ? 'New row' : name}
-          subtitle={step === 1 ? 'Step 1 of 2: name it' : 'Step 2 of 2: tick what you loved'}
+          title={existing ? `Edit ${existing.name}` : step === 1 ? 'New row' : name}
+          subtitle={existing ? `${picks.length} on this row` : step === 1 ? 'Step 1 of 2: name it' : 'Step 2 of 2: tick what you loved'}
         />
         {step === 1 ? (
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -128,18 +128,20 @@ export default function RowSetup() {
         ) : (
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <Text style={styles.help}>
-              Tick a few you loved that fit "{name.trim()}". The more you tick, the better the picks. Can't see one? Search for it.
+              {existing
+                ? `Everything ticked is on "${name.trim()}" and shows first in the row. Search to add more shows and films, or untick one to take it off. The more you add, the better the picks.`
+                : `Tick a few you loved that fit "${name.trim()}". The more you tick, the better the picks. Can't see one? Search for it.`}
             </Text>
             <TextField
               value={query}
               onChangeText={setQuery}
-              placeholder="Search for a show or film"
+              placeholder={existing ? 'Search to add a show or film' : 'Search for a show or film'}
               autoCorrect={false}
               returnKeyType="search"
               clearButtonMode="while-editing"
             />
             <Text style={styles.label}>
-              {searching ? 'Search results' : `Fits "${name.trim()}"`} · {picks.length} ticked
+              {searching ? 'Search results' : existing ? `On this row, and more that fit "${name.trim()}"` : `Fits "${name.trim()}"`} · {picks.length} ticked
             </Text>
             {(searching ? search.isFetching : starters.isFetching) ? <ActivityIndicator color={colors.accent} /> : null}
             {starters.error && !searching ? <Notice text={errorText(starters.error)} tone="error" /> : null}

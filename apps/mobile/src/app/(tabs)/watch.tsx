@@ -18,7 +18,7 @@ import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
+import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
@@ -238,6 +238,22 @@ function IconButton({ icon, label, onPress }: { icon: ComponentProps<typeof Ioni
   );
 }
 
+/** A row shows what you put on it first, then the picks that grow from those. */
+function rowTitles(row: WatchRow, picks: PickTitle[] | undefined): PickTitle[] {
+  const mine = new Set(row.seeds.map(refKey));
+  return [...row.seeds, ...(picks ?? []).filter((p) => !mine.has(refKey(p)))];
+}
+
+/** The last tile in a row: add more shows and films to it. */
+function AddTile({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.addTile}>
+      <Ionicons name="add" size={isTV ? 40 : 30} color={colors.textMuted} />
+      <Text style={styles.addTileText}>Add</Text>
+    </Pressable>
+  );
+}
+
 function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }) {
   const picks = useRowPicks(row);
   const tune = () => router.push({ pathname: '/row', params: { id: row.id } });
@@ -253,11 +269,11 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
             {rowWhy(row.seeds)}
           </Text>
         </View>
-        <FocusButton label="Tune" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Tune ${row.name}`} />
+        <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
       </View>
       {row.seeds.length === 0 ? (
         <Pressable onPress={tune} style={styles.rowEmpty}>
-          <Text style={styles.rowEmptyText}>Tap Tune and tick a few you loved to get picks here.</Text>
+          <Text style={styles.rowEmptyText}>Tap Edit and add a few shows or films you loved to get picks here.</Text>
         </Pressable>
       ) : picks.isPending ? (
         <ActivityIndicator color={colors.accent} style={styles.rowSpinner} />
@@ -266,12 +282,13 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
       ) : (
         <FlatList<PickTitle>
           horizontal
-          data={picks.data ?? []}
+          data={rowTitles(row, picks.data)}
           keyExtractor={(t) => `${t.kind}:${t.externalId}`}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowList}
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
           renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item, row.id)} />}
+          ListFooterComponent={<AddTile onPress={tune} label={`Add to ${row.name}`} />}
           ListEmptyComponent={<Text style={styles.rowEmptyText}>No new picks right now. Love a few more to widen it.</Text>}
           getItemLayout={(_, index) => ({
             length: PICK_WIDTH + spacing.sm,
@@ -420,4 +437,18 @@ const styles = themed(() => ({
     borderStyle: 'dashed',
   },
   rowEmptyText: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
+  addTile: {
+    width: PICK_WIDTH,
+    height: PICK_WIDTH * 1.5,
+    marginLeft: spacing.sm,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  addTileText: { color: colors.textMuted, fontSize: isTV ? 18 : 13, fontWeight: '700' },
 }));
