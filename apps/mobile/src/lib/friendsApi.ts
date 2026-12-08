@@ -127,7 +127,13 @@ export function useFriendActions() {
     if (error) throw error;
   };
   return {
-    request: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().from('friendships').insert({ requester_id: me, addressee_id: id })) }),
+    request: useMutation({
+      onSettled: refresh,
+      mutationFn: async (id: string) => {
+        await check(db().from('friendships').insert({ requester_id: me, addressee_id: id }));
+        notify({ kind: 'friend', userId: id });
+      },
+    }),
     accept: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().rpc('accept_friend', { p_from: id })) }),
     /** Decline, cancel or unfriend: removes the friendship whichever way round it is. */
     remove: useMutation({
@@ -136,6 +142,12 @@ export function useFriendActions() {
         check(db().from('friendships').delete().or(`and(requester_id.eq.${me},addressee_id.eq.${id}),and(requester_id.eq.${id},addressee_id.eq.${me})`)),
     }),
   };
+}
+
+/** Emails the person about it; never blocks or fails the action itself. */
+function notify(body: { kind: 'group'; groupId: string; userId: string } | { kind: 'friend'; userId: string }) {
+  if (!supabase) return;
+  void supabase.functions.invoke('notify', { body }).catch(() => undefined);
 }
 
 // ---------- Feed ----------
@@ -442,6 +454,7 @@ export function useGroupActions() {
         for (const id of memberIds) {
           const { error: addError } = await db().rpc('add_group_member', { p_group: gid, p_user: id });
           if (addError) throw addError;
+          notify({ kind: 'group', groupId: gid, userId: id });
         }
         return gid;
       },
@@ -451,6 +464,7 @@ export function useGroupActions() {
       mutationFn: async ({ groupId, userId }: { groupId: string; userId: string }) => {
         const { error } = await db().rpc('add_group_member', { p_group: groupId, p_user: userId });
         if (error) throw error;
+        notify({ kind: 'group', groupId, userId });
       },
     }),
     leave: useMutation({
