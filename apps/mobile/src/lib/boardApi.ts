@@ -12,7 +12,7 @@ const BOARD_SELECT = `
   id, name, position,
   shelves (
     id, name, position,
-    shelf_items ( position, added_at, titles ( id, kind, name, year, poster_path ) )
+    shelf_items ( position, added_at, titles ( id, kind, name, year, poster_path, external_ids ( provider, external_id ) ) )
   )
 `;
 

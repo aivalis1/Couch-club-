@@ -94,4 +94,82 @@ select pg_temp.expect_error(format($$select add_to_shelf(%L, %L)$$, :'shelf', :'
 select pg_temp.expect_eq((select count(*) from shelf_items), 0, 'cannot see someone else''s shelf items');
 
 reset role;
+
+-- Watch tab: saving without a watch status, and profile photos.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into library_entries (user_id, title_id, saved) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
+select pg_temp.expect_eq((select count(*) from library_entries where saved and status is null), 1, 'a title can be saved with no watch status');
+update library_entries set favorite = true, status = 'watched' where title_id = '10000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from library_entries where saved and favorite), 1, 'loved and saved together');
+select pg_temp.expect_error($$insert into library_entries (user_id, title_id, saved) values ('00000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', true)$$, 'cannot save for someone else');
+update profiles set avatar_url = 'https://example.test/a.jpg', display_name = 'Three' where id = auth.uid();
+select pg_temp.expect_eq((select count(*) from profiles where id = auth.uid() and avatar_url is not null), 1, 'owner sets a profile photo');
+update profiles set avatar_url = 'x' where id = '00000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.expect_eq((select count(*) from profiles where id = '00000000-0000-0000-0000-000000000001' and avatar_url is not null), 0, 'cannot change someone else''s photo');
+
+-- Friends, feed and group chat. User 1 blocked user 2 above, so use users 1 and 3,
+-- plus a fresh user 4.
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-000000000004');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into posts (author_id, title_id, watching) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
+select pg_temp.expect_error($$insert into posts (author_id, title_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001')$$, 'a post is watching, recommend or both');
+select pg_temp.expect_error($$insert into posts (author_id, title_id, recommend) values ('00000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', true)$$, 'cannot post as someone else');
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id, status) values (auth.uid(), '00000000-0000-0000-0000-000000000004', 'accepted')$$, 'cannot skip the request');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from posts), 0, 'a pending request does not show posts');
+select pg_temp.expect_eq((select count(*) from friendships), 1, 'the person asked sees the request');
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000001')$$, 'one friendship per pair');
+select accept_friend('00000000-0000-0000-0000-000000000001');
+select pg_temp.expect_eq((select count(*) from posts), 1, 'friends see each other''s posts');
+insert into post_likes (post_id, user_id) select id, auth.uid() from posts;
+select pg_temp.expect_eq((select count(*) from post_likes), 1, 'friends like posts');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from posts), 0, 'strangers see no posts');
+select pg_temp.expect_error($$select accept_friend('00000000-0000-0000-0000-000000000001')$$, 'cannot accept a request meant for someone else');
+select pg_temp.expect_error($$insert into post_likes (post_id, user_id) select id, auth.uid() from posts$$ || $$ union all select gen_random_uuid(), auth.uid()$$, 'cannot like a post you cannot see');
+
+-- User 1 adds friend 3 to the Pals group; user 4 is not a friend.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select add_group_member(:'gid', '00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_error(format($$select add_group_member(%L, '00000000-0000-0000-0000-000000000004')$$, :'gid'), 'only friends can be added to a group');
+insert into group_messages (group_id, sender_id, body) values (:'gid', auth.uid(), 'Movie night?');
+insert into group_messages (group_id, sender_id, title_id) values (:'gid', auth.uid(), '10000000-0000-0000-0000-000000000001');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id) values (%L, auth.uid())$$, :'gid'), 'a message needs text or a show');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from group_messages), 2, 'a new member reads the chat');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from group_messages), 0, 'outsiders cannot read the chat');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, body) values (%L, auth.uid(), 'hi')$$, :'gid'), 'outsiders cannot write in the chat');
+reset role;
+
+-- Sports: following teams from any league.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into team_follows (user_id, team_external_id, name, league_name) values (auth.uid(), '133775', 'Olympiacos', 'Greek Superleague');
+select pg_temp.expect_eq((select count(*) from team_follows), 1, 'follow a team from any league');
+select pg_temp.expect_error($$insert into team_follows (user_id, team_external_id, name) values ('00000000-0000-0000-0000-000000000001', '1', 'X')$$, 'cannot follow for someone else');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from team_follows), 0, 'follows are private');
+reset role;
+
+-- TV: sign-in codes are server-only; casts are private.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_error($$select * from tv_links$$, 'apps cannot read TV sign-in codes');
+select pg_temp.expect_error($$insert into tv_links (code, secret_hash) values ('ABCDEFGH', 'x')$$, 'apps cannot make TV sign-in codes');
+insert into tv_casts (user_id, kind, external_id, name) values (auth.uid(), 'show', '42', 'The World at War');
+select pg_temp.expect_eq((select count(*) from tv_casts), 1, 'send a show to your TV');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from tv_casts), 0, 'no one else sees what you sent to your TV');
+select pg_temp.expect_error($$insert into tv_casts (user_id, kind, external_id, name) values ('00000000-0000-0000-0000-000000000003', 'show', '1', 'x')$$, 'cannot send to someone else''s TV');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

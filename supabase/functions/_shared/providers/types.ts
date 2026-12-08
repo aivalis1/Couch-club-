@@ -14,9 +14,24 @@ export interface ProviderTitle {
   year?: number;
   overview?: string;
   posterPath?: string;
+  backdropPath?: string;
   genres: string[];
   runtimeMinutes?: number;
   popularity: number;
+}
+
+/** A title's detail page: the title, where to watch it, and a trailer. */
+export interface TitleDetails extends ProviderTitle {
+  /** YouTube video key of the best official trailer, if there is one. */
+  trailerKey?: string;
+  /** The provider's where-to-watch page for the person's country. */
+  watchLink?: string;
+  offers: ProviderOffer[];
+}
+
+export interface Keyword {
+  id: number;
+  name: string;
 }
 
 export type OfferType = 'subscription' | 'free' | 'ads' | 'rent' | 'buy';
@@ -33,6 +48,15 @@ export interface MetadataProvider {
   getTitle(kind: TitleKind, externalId: string): Promise<ProviderTitle>;
 }
 
+/** What the Watch tab needs: picks based on a title, and titles that fit a theme. */
+export interface DiscoveryProvider {
+  readonly name: string;
+  recommendations(kind: TitleKind, externalId: string): Promise<ProviderTitle[]>;
+  searchKeywords(query: string): Promise<Keyword[]>;
+  discoverByKeywords(kind: TitleKind, keywordIds: number[]): Promise<ProviderTitle[]>;
+  getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails>;
+}
+
 export interface AvailabilityProvider {
   readonly name: string;
   getOffers(kind: TitleKind, externalId: string, country: string): Promise<ProviderOffer[]>;
@@ -45,6 +69,8 @@ export interface ProviderTeam {
   name: string;
   shortName?: string;
   badgeUrl?: string;
+  leagueName?: string;
+  sport?: string;
 }
 
 export type FixtureStatus = 'scheduled' | 'live' | 'final' | 'postponed';
@@ -61,11 +87,23 @@ export interface ProviderFixture {
   status: FixtureStatus;
   homeScore?: number;
   awayScore?: number;
+  leagueName?: string;
+  homeBadge?: string;
+  awayBadge?: string;
+  venue?: string;
 }
 
 export interface SportsProvider {
   readonly name: string;
   listTeams(leagueId: string): Promise<ProviderTeam[]>;
+  nextFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
+}
+
+/** Any team in any league, for the team picker and team pages. */
+export interface TeamDirectory {
+  searchTeams(query: string): Promise<ProviderTeam[]>;
+  teamsInLeague(providerLeagueId: string): Promise<ProviderTeam[]>;
+  lastFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
   nextFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
 }
 

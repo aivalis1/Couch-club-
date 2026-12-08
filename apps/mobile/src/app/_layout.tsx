@@ -3,7 +3,7 @@ import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
@@ -21,7 +21,7 @@ function AuthGate() {
 
   useEffect(() => {
     if (next === 'sign-in') router.replace('/sign-in');
-    if (next === 'home') router.replace('/');
+    if (next === 'home') router.replace(Platform.isTV ? '/watch' : '/');
   }, [next]);
 
   if (auth.loading) {
@@ -39,7 +39,11 @@ function AuthGate() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="add-to-shelf" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="title" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="row" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="share" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );
 }

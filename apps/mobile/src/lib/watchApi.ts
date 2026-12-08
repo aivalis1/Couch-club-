@@ -1,0 +1,255 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { boardKey, importTitle, useBoard } from './boardApi';
+import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
+import { requireSupabase, supabase } from './supabase';
+import { fromBoardTitle, fromSearchResult, refKey, toWatchRows, type Offer, type PickTitle, type TitleRef, type WatchRow } from './watch';
+
+const HOUR = 60 * 60 * 1000;
+
+async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke<T>(name, { body });
+  if (error) throw error;
+  if (!data) throw new Error('No answer from the server');
+  return data;
+}
+
+// ---------- The person's marks: Saved, Loved it, Not for me ----------
+
+export interface LibraryEntry {
+  titleId: string;
+  title: PickTitle;
+  saved: boolean;
+  loved: boolean;
+  notForMe: boolean;
+}
+
+interface LibraryRow {
+  title_id: string;
+  saved: boolean;
+  favorite: boolean;
+  status: string | null;
+  updated_at: string;
+  titles: TitleRow | null;
+}
+
+export const libraryKey = ['library'] as const;
+
+async function fetchLibrary(): Promise<LibraryEntry[]> {
+  const { data, error } = await requireSupabase()
+    .from('library_entries')
+    .select('title_id, saved, favorite, status, updated_at, titles ( id, kind, name, year, poster_path, external_ids ( provider, external_id ) )')
+    .order('updated_at', { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as unknown as LibraryRow[]).flatMap((r) => {
+    const title = r.titles ? fromBoardTitle(toBoardTitle(r.titles)) : undefined;
+    if (!title) return [];
+    return [{ titleId: r.title_id, title, saved: r.saved, loved: r.favorite, notForMe: r.status === 'gave_up' }];
+  });
+}
+
+/** Everything the person has saved, loved or turned down; their own rows only (row-level security). */
+export function useLibrary() {
+  return useQuery({ queryKey: libraryKey, queryFn: supabase ? fetchLibrary : async () => [] as LibraryEntry[] });
+}
+
+/** Looks up the person's marks on one title. */
+export function useMarks(ref: TitleRef | undefined) {
+  const library = useLibrary();
+  const entry = ref ? library.data?.find((e) => refKey(e.title) === refKey(ref)) : undefined;
+  return { saved: !!entry?.saved, loved: !!entry?.loved, notForMe: !!entry?.notForMe, entry };
+}
+
+async function myId(): Promise<string> {
+  const { data } = await requireSupabase().auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('Sign in first');
+  return id;
+}
+
+type Mark = { saved?: boolean; favorite?: boolean; status?: 'watched' | 'gave_up' | null };
+
+async function setMark(title: TitleRef, mark: Mark): Promise<string> {
+  const titleId = await importTitle(title);
+  const db = requireSupabase();
+  const { error } = await db
+    .from('library_entries')
+    .upsert({ user_id: await myId(), title_id: titleId, ...mark, updated_at: new Date().toISOString() }, { onConflict: 'user_id,title_id' });
+  if (error) throw error;
+  return titleId;
+}
+
+export function useTitleActions() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([queryClient.invalidateQueries({ queryKey: libraryKey }), queryClient.invalidateQueries({ queryKey: boardKey })]);
+  const mutation = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: refresh });
+
+  return {
+    setSaved: mutation(({ title, saved }: { title: PickTitle; saved: boolean }) => setMark(title, { saved })),
+    /** "Loved it": remembered for good, and, from a row, teaches that row. */
+    setLoved: mutation(async ({ title, loved, rowId }: { title: PickTitle; loved: boolean; rowId?: string }) => {
+      const titleId = await setMark(title, loved ? { favorite: true, status: 'watched' } : { favorite: false });
+      if (rowId) {
+        const db = requireSupabase();
+        const { error } = loved
+          ? await db.rpc('add_to_shelf', { p_shelf: rowId, p_title: titleId })
+          : await db.from('shelf_items').delete().eq('shelf_id', rowId).eq('title_id', titleId);
+        if (error) throw error;
+      }
+    }),
+    /** "Not for me": never suggested again, anywhere. */
+    setNotForMe: mutation(({ title, notForMe }: { title: PickTitle; notForMe: boolean }) =>
+      setMark(title, notForMe ? { status: 'gave_up', favorite: false } : { status: null }),
+    ),
+  };
+}
+
+// ---------- Rows ----------
+
+/** The Watch tab's rows, built from the person's categories and shelves. */
+export function useWatchRows() {
+  const board = useBoard();
+  return { ...board, rows: board.data ? toWatchRows(board.data) : [] };
+}
+
+/** Watch-next picks for one row, leaving out anything marked Not for me. */
+export function useRowPicks(row: WatchRow | undefined) {
+  const library = useLibrary();
+  const exclude = (library.data ?? []).filter((e) => e.notForMe).map((e) => e.title);
+  const seeds = row?.seeds ?? [];
+  const seedKey = seeds.map(refKey).join(',');
+  const excludeKey = exclude.map(refKey).sort().join(',');
+  return useQuery({
+    queryKey: ['row-picks', seedKey, excludeKey],
+    enabled: seeds.length > 0 && !library.isPending,
+    staleTime: 6 * HOUR,
+    queryFn: async () => {
+      if (!supabase) return seeds; // demo mode: show what the row learned from
+      const { results } = await invoke<{ results: SearchResult[] }>('row-suggestions', {
+        seeds: seeds.map(({ kind, externalId }) => ({ kind, externalId })),
+        exclude: exclude.map(({ kind, externalId }) => ({ kind, externalId })),
+      });
+      return results.map(fromSearchResult);
+    },
+  });
+}
+
+/** Shows and films that fit a row's name, to tick when making the row. */
+export function useRowStarters(theme: string) {
+  const clean = theme.trim().replace(/\s+/g, ' ');
+  return useQuery({
+    queryKey: ['row-starters', clean.toLowerCase()],
+    enabled: !!supabase && clean.length >= 2,
+    staleTime: 24 * HOUR,
+    queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean })).results.map(fromSearchResult),
+  });
+}
+
+export interface TitleInfo extends PickTitle {
+  genres: string[];
+  runtimeMinutes?: number;
+  trailerKey?: string;
+  watchLink?: string;
+  offers: Offer[];
+}
+
+/** Details, where to watch and the trailer for one title. */
+export function useTitleInfo(ref: TitleRef | undefined, country = 'US') {
+  return useQuery({
+    queryKey: ['title-info', ref ? refKey(ref) : '', country],
+    enabled: !!supabase && !!ref,
+    staleTime: 12 * HOUR,
+    queryFn: () => invoke<TitleInfo>('title-info', { kind: ref!.kind, externalId: ref!.externalId, country }),
+  });
+}
+
+export interface RowDraft {
+  name: string;
+  /** An existing category, or a new one by name. */
+  categoryId?: string;
+  newCategory?: string;
+  picks: PickTitle[];
+}
+
+/** Making, changing and deleting rows. */
+export function useRowActions() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: boardKey });
+  const db = () => requireSupabase();
+
+  async function categoryFor(draft: RowDraft): Promise<string> {
+    if (draft.categoryId) return draft.categoryId;
+    const name = (draft.newCategory ?? '').trim() || 'My rows';
+    const { data: existing } = await db().from('categories').select('id, name, position');
+    const same = (existing ?? []).find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (same) return same.id;
+    const position = Math.max(-1, ...(existing ?? []).map((c) => c.position)) + 1;
+    const { data, error } = await db().from('categories').insert({ user_id: await myId(), name, position }).select('id').single();
+    if (error) throw error;
+    return data.id;
+  }
+
+  async function addPicks(shelfId: string, picks: PickTitle[]) {
+    for (const pick of picks) {
+      const titleId = await importTitle(pick);
+      const { error } = await db().rpc('add_to_shelf', { p_shelf: shelfId, p_title: titleId });
+      if (error) throw error;
+    }
+  }
+
+  return {
+    createRow: useMutation({
+      onSettled: refresh,
+      mutationFn: async (draft: RowDraft) => {
+        const categoryId = await categoryFor(draft);
+        const { data: shelves } = await db().from('shelves').select('position').eq('category_id', categoryId);
+        const position = Math.min(1, ...(shelves ?? []).map((s) => s.position)) - 1; // new rows go on top
+        const { data, error } = await db()
+          .from('shelves')
+          .insert({ user_id: await myId(), category_id: categoryId, name: draft.name.trim() || 'New row', position })
+          .select('id')
+          .single();
+        if (error) throw error;
+        await addPicks(data.id, draft.picks);
+        return { id: data.id as string, categoryId };
+      },
+    }),
+    updateRow: useMutation({
+      onSettled: refresh,
+      mutationFn: async ({ row, draft }: { row: WatchRow; draft: RowDraft }) => {
+        const categoryId = await categoryFor(draft);
+        const { error } = await db().from('shelves').update({ name: draft.name.trim() || row.name, category_id: categoryId }).eq('id', row.id);
+        if (error) throw error;
+        const keep = new Set(draft.picks.map(refKey));
+        const had = new Set(row.seeds.map(refKey));
+        // Removing a loved title: find its catalog id through its TMDB id.
+        const removed = row.seeds.filter((s) => !keep.has(refKey(s)));
+        if (removed.length) {
+          const { data: ids } = await db()
+            .from('external_ids')
+            .select('title_id, external_id')
+            .eq('provider', 'tmdb')
+            .in('external_id', removed.map((r) => r.externalId));
+          const titleIds = (ids ?? []).map((i) => i.title_id);
+          if (titleIds.length) {
+            const { error: delError } = await db().from('shelf_items').delete().eq('shelf_id', row.id).in('title_id', titleIds);
+            if (delError) throw delError;
+          }
+        }
+        await addPicks(row.id, draft.picks.filter((p) => !had.has(refKey(p))));
+        return { id: row.id, categoryId };
+      },
+    }),
+    deleteRow: useMutation({
+      onSettled: refresh,
+      mutationFn: async ({ row }: { row: WatchRow }) => {
+        const { error } = await db().from('shelves').delete().eq('id', row.id);
+        if (error) throw error;
+        // A chip with no rows left goes too.
+        const { count } = await db().from('shelves').select('id', { count: 'exact', head: true }).eq('category_id', row.categoryId);
+        if (count === 0) await db().from('categories').delete().eq('id', row.categoryId);
+      },
+    }),
+  };
+}

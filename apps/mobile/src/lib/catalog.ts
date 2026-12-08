@@ -15,6 +15,9 @@ export interface SearchResult {
   year?: number;
   overview?: string;
   posterPath?: string;
+  backdropPath?: string;
+  genres?: string[];
+  popularity?: number;
 }
 
 export const searchResultKey = (r: Pick<SearchResult, 'provider' | 'externalId' | 'kind'>) =>
@@ -27,6 +30,7 @@ export interface TitleRow {
   name: string;
   year: number | null;
   poster_path: string | null;
+  external_ids?: { provider: string; external_id: string }[] | null;
 }
 export interface ShelfItemRow {
   position: number;
@@ -46,13 +50,19 @@ export interface CategoryRow {
   shelves: ShelfRow[] | null;
 }
 
-function toBoardTitle(row: TitleRow): BoardTitle {
+/** A catalog title's TMDB id, if it came from TMDB. */
+export const tmdbId = (row: Pick<TitleRow, 'external_ids'>) =>
+  row.external_ids?.find((e) => e.provider === 'tmdb')?.external_id;
+
+export function toBoardTitle(row: TitleRow): BoardTitle {
   return {
     id: row.id,
     name: row.name,
     kind: row.kind,
     year: row.year ?? undefined,
     posterUrl: posterUrl(row.poster_path),
+    posterPath: row.poster_path ?? undefined,
+    externalId: tmdbId(row),
   };
 }
 

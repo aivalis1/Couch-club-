@@ -1,11 +1,14 @@
 import {
   type AvailabilityProvider,
+  type DiscoveryProvider,
+  type Keyword,
   type FetchFn,
   getJson,
   type MetadataProvider,
   type OfferType,
   type ProviderOffer,
   type ProviderTitle,
+  type TitleDetails,
   type TitleKind,
 } from './types.ts';
 
@@ -25,6 +28,7 @@ interface TmdbResult {
   first_air_date?: string;
   overview?: string;
   poster_path?: string | null;
+  backdrop_path?: string | null;
   genres?: { name: string }[];
   runtime?: number;
   episode_run_time?: number[];
@@ -45,6 +49,7 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     year: yearOf(kind === 'movie' ? r.release_date : r.first_air_date),
     overview: r.overview || undefined,
     posterPath: r.poster_path ?? undefined,
+    backdropPath: r.backdrop_path ?? undefined,
     genres: (r.genres ?? []).map((g) => g.name),
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
@@ -59,7 +64,37 @@ const OFFER_KEYS: [string, OfferType][] = [
   ['buy', 'buy'],
 ];
 
-export class TmdbProvider implements MetadataProvider, AvailabilityProvider {
+interface TmdbVideo {
+  key: string;
+  site: string;
+  type: string;
+  official?: boolean;
+  iso_639_1?: string;
+}
+
+/** The best trailer to play: official YouTube trailers first, then teasers. */
+export function pickTrailer(videos: TmdbVideo[]): string | undefined {
+  const rank = (v: TmdbVideo) =>
+    (v.type === 'Trailer' ? 0 : v.type === 'Teaser' ? 2 : 4) + (v.official === false ? 1 : 0) + (v.iso_639_1 && v.iso_639_1 !== 'en' ? 1 : 0);
+  return videos
+    .filter((v) => v.site === 'YouTube' && v.key && ['Trailer', 'Teaser', 'Clip'].includes(v.type))
+    .sort((a, b) => rank(a) - rank(b))[0]?.key;
+}
+
+type ProvidersByType = Record<string, { provider_name: string }[] | string>;
+
+function offersFor(byType: ProvidersByType | undefined, country: string): ProviderOffer[] {
+  if (!byType) return [];
+  const offers: ProviderOffer[] = [];
+  for (const [key, offer] of OFFER_KEYS) {
+    const list = byType[key];
+    if (!Array.isArray(list)) continue;
+    for (const p of list) offers.push({ service: p.provider_name, offer, country: country.toUpperCase() });
+  }
+  return offers;
+}
+
+export class TmdbProvider implements MetadataProvider, AvailabilityProvider, DiscoveryProvider {
   readonly name = 'tmdb';
   private readonly token: string;
   private readonly fetchFn: FetchFn;
@@ -94,16 +129,46 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider {
     const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/watch/providers`)) as {
       results?: Record<string, Record<string, { provider_name: string }[] | string>>;
     };
-    const byType = data.results?.[country.toUpperCase()];
-    if (!byType) return [];
-    const offers: ProviderOffer[] = [];
-    for (const [key, offer] of OFFER_KEYS) {
-      const list = byType[key];
-      if (!Array.isArray(list)) continue;
-      for (const p of list) {
-        offers.push({ service: p.provider_name, offer, country: country.toUpperCase() });
-      }
-    }
-    return offers;
+    return offersFor(data.results?.[country.toUpperCase()], country);
+  }
+
+  async recommendations(kind: TitleKind, externalId: string): Promise<ProviderTitle[]> {
+    const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/recommendations`)) as { results?: TmdbResult[] };
+    return (data.results ?? [])
+      .filter((r) => !r.media_type || r.media_type === 'movie' || r.media_type === 'tv')
+      .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : r.media_type === 'tv' ? 'show' : kind));
+  }
+
+  async searchKeywords(query: string): Promise<Keyword[]> {
+    const q = encodeURIComponent(query.trim());
+    if (!q) return [];
+    const data = (await this.get(`/search/keyword?query=${q}`)) as { results?: Keyword[] };
+    return (data.results ?? []).map((k) => ({ id: k.id, name: k.name }));
+  }
+
+  async discoverByKeywords(kind: TitleKind, keywordIds: number[]): Promise<ProviderTitle[]> {
+    if (!keywordIds.length) return [];
+    // A pipe means "any of these keywords".
+    const ids = keywordIds.map(String).join('|');
+    const data = (await this.get(
+      `/discover/${path(kind)}?with_keywords=${encodeURIComponent(ids)}&sort_by=popularity.desc&include_adult=false&vote_count.gte=20`,
+    )) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
+  async getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails> {
+    const data = (await this.get(
+      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers`,
+    )) as TmdbResult & {
+      videos?: { results?: TmdbVideo[] };
+      'watch/providers'?: { results?: Record<string, ProvidersByType> };
+    };
+    const local = data['watch/providers']?.results?.[country.toUpperCase()];
+    return {
+      ...normalizeTmdbTitle(data, kind),
+      trailerKey: pickTrailer(data.videos?.results ?? []),
+      watchLink: typeof local?.link === 'string' ? local.link : undefined,
+      offers: offersFor(local, country),
+    };
   }
 }

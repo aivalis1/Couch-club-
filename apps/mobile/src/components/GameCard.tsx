@@ -1,0 +1,55 @@
+import { Image } from 'expo-image';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+
+import { kickoffLabel, scoreLine, type Fixture } from '@/lib/sportsApi';
+import { colors, spacing } from '@/lib/theme';
+
+const isTV = Platform.isTV;
+
+export function TeamBadge({ url, name, size = 32 }: { url?: string; name: string; size?: number }) {
+  if (url) return <Image source={url} style={{ width: size, height: size }} contentFit="contain" accessibilityLabel={name} />;
+  return (
+    <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Text style={[styles.fallbackText, { fontSize: size * 0.4 }]}>{name.slice(0, 1)}</Text>
+    </View>
+  );
+}
+
+/** One game: both teams, the score or kick-off time, and LIVE when it's on. */
+export function GameCard({ game, live, width }: { game: Fixture; live?: boolean; width?: number }) {
+  const score = scoreLine(game);
+  return (
+    <View style={[styles.card, live && styles.liveCard, width ? { width } : null]}>
+      <View style={styles.top}>
+        {live ? <Text style={styles.live}>● LIVE</Text> : <Text style={styles.when}>{game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt)}</Text>}
+        {game.leagueName ? <Text style={styles.league} numberOfLines={1}>{game.leagueName}</Text> : null}
+      </View>
+      <View style={styles.teams}>
+        <View style={styles.team}>
+          <TeamBadge url={game.homeBadge} name={game.homeTeamName} />
+          <Text style={styles.teamName} numberOfLines={1}>{game.homeTeamName}</Text>
+        </View>
+        <Text style={styles.score}>{score ?? 'v'}</Text>
+        <View style={styles.team}>
+          <TeamBadge url={game.awayBadge} name={game.awayTeamName} />
+          <Text style={styles.teamName} numberOfLines={1}>{game.awayTeamName}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: spacing.sm },
+  liveCard: { borderWidth: 1.5, borderColor: '#FF5A5A' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  live: { color: '#FF5A5A', fontWeight: '900', fontSize: isTV ? 18 : 12, letterSpacing: 1 },
+  when: { color: colors.accent, fontWeight: '800', fontSize: isTV ? 18 : 12 },
+  league: { color: colors.textMuted, fontSize: isTV ? 16 : 11, flexShrink: 1 },
+  teams: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  team: { flex: 1, alignItems: 'center', gap: 4 },
+  teamName: { color: colors.text, fontWeight: '700', fontSize: isTV ? 20 : 13, textAlign: 'center' },
+  score: { color: colors.text, fontWeight: '900', fontSize: isTV ? 32 : 20, minWidth: 54, textAlign: 'center' },
+  fallback: { backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  fallbackText: { color: colors.text, fontWeight: '800' },
+});

@@ -30,6 +30,41 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 - Adding a title saves it to the shared catalog through the `catalog-import` function, which fetches the details from TMDB itself, so the app can never write catalog data directly.
 - Without Supabase keys the app still runs in demo mode with the sample board.
 
+## New design: stage 1 (Watch)
+
+The app now follows the design preview. The phone has four tabs, **Friends**, **Watch**, **Search** and **Saved**, and opens on Friends.
+
+- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Tune a row any time to change what it learns from, rename it or delete it. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
+- **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**.
+- **Saved**: what you saved, and what you loved.
+- **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
+- New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
+
+## New design: stage 2 (Friends)
+
+- **Feed**: friends' posts about what they're **watching now**, what they **recommend**, or both, with an optional title and description. Like, save or reshare any post.
+- **Share**: from any show, tick Watching now and/or I recommend this, add a title and description if you like, and send it to the feed, to any of your groups, or outside the app.
+- **Reels**: full-screen trailers you swipe through. **For you** comes from your Watch rows; **Friends** is what friends posted. They play a 30-second slice of the official trailer through YouTube's embedded player, with Love, Save, Share and Watch.
+- **Groups**: private groups with chat (with quick replies), the shows dropped in so far, and members. Members can add their friends.
+- **Find friends**: search by name, accept or decline requests, and invite people who aren't on Couch Club.
+- Migration `20261208000002_friends.sql` adds friendships (request then accept), posts and likes, and group chat, all behind row-level security.
+
+## New design: stage 3 (Sports)
+
+- **Your teams** from any league: browse the big leagues (Premier League, La Liga, Greek Super League, NFL, NBA and more) or search for any team, like Olympiacos.
+- **Team pages** with games on now, coming up and recent results, and a Follow button.
+- On **Watch**, the All view shows your teams' games that are on now and your teams; the Sports chip adds what's coming up in the next two weeks.
+- The `sports` Edge Function talks to TheSportsDB (the free key works; set `THESPORTSDB_KEY` for the paid one, which adds live scores). Migration `20261208000003_team_follows.sql` stores the teams each person follows.
+
+## New design: stage 4 (TV)
+
+- **Sign in with your phone**: the TV shows a QR code and an 8-letter code. Scan it, or open Profile > Link a TV on the phone and type it, and the TV signs in. Email sign-in is still there as a fallback.
+- The TV opens on **Home** (the Watch rows), with **Friends**, **Search** and **Saved** in a rail on the left. The feed and group chats are there, just not first.
+- **Send to TV** on any title on the phone opens it on your signed-in TV a few seconds later.
+- On a title, the TV asks **Tell your friends you're watching?** and posts it in one press.
+- Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
+- The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
+
 ## Run the app
 
 ```sh
@@ -57,7 +92,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then `supabase functions deploy title-search` and `supabase functions deploy catalog-import`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests
