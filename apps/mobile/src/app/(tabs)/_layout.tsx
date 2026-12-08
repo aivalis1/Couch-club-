@@ -8,6 +8,7 @@ import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { TopNav } from '@/components/TopNav';
 import { GradientBackground } from '@/components/GradientBackground';
 import { useTvCasts } from '@/lib/tvApi';
+import { useUnreadGroups } from '@/lib/friendsApi';
 import { colors } from '@/lib/theme';
 import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
@@ -32,6 +33,7 @@ if (Platform.OS === 'web') enableScreens(true);
  */
 export default function TabsLayout() {
   useTvCasts();
+  const unread = useUnreadGroups();
   return (
     <GradientBackground>
       <Tabs
@@ -53,7 +55,7 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: 'transparent' },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people') }} />
+        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people'), tabBarBadge: unread.total || undefined }} />
         <Tabs.Screen
           name="watch"
           options={{

@@ -11,7 +11,8 @@ import { Notice, errorText } from '@/components/Notice';
 import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriends, useGroups, type Person } from '@/lib/friendsApi';
+import { useFeed, useFriends, useGroups, useUnreadGroups, type Person } from '@/lib/friendsApi';
+import { UnreadBadge } from '@/components/UnreadBadge';
 import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -27,6 +28,7 @@ type Segment = 'feed' | 'groups';
 export default function Friends() {
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
+  const unread = useUnreadGroups();
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
   // An effect, not <Redirect>: a Redirect would fire again every time Friends is opened.
@@ -49,7 +51,7 @@ export default function Friends() {
       <View style={styles.segments}>
         <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
         {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
-        <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} />
+        <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} badge={unread.total} />
       </View>
       {!configured ? (
         <View style={styles.pad}>
@@ -64,11 +66,12 @@ export default function Friends() {
   );
 }
 
-function SegmentButton({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: 'play' }) {
+function SegmentButton({ label, on, onPress, icon, badge = 0 }: { label: string; on: boolean; onPress: () => void; icon?: 'play'; badge?: number }) {
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.segment, on && styles.segmentOn]}>
       {icon ? <Ionicons name={icon} size={14} color={on ? colors.background : colors.textMuted} /> : null}
       <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label}</Text>
+      <UnreadBadge count={badge} />
     </Pressable>
   );
 }
@@ -217,6 +220,7 @@ function Feed() {
 
 function Groups() {
   const groups = useGroups();
+  const unread = useUnreadGroups();
   return (
     <FlatList
       data={groups.data ?? []}
@@ -241,6 +245,7 @@ function Groups() {
               {item.members.length} {item.members.length === 1 ? 'member' : 'members'}
             </Text>
           </View>
+          <UnreadBadge count={unread.byGroup[item.id] ?? 0} />
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </Pressable>
       )}

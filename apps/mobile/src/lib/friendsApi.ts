@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { useAuth } from './auth';
 import { importTitle } from './boardApi';
@@ -443,4 +444,36 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Unread chat messages from other people, per group, and in all. Checked every 20 seconds. */
+export function useUnreadGroups() {
+  const me = useMe();
+  const query = useQuery({
+    queryKey: ['group-unread', me],
+    enabled: !!supabase && !!me,
+    refetchInterval: 20000,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const { data, error } = await requireSupabase().rpc('my_unread_groups');
+      if (error) throw error;
+      const out: Record<string, number> = {};
+      for (const r of (data ?? []) as { group_id: string; unread: number }[]) out[r.group_id] = Number(r.unread);
+      return out;
+    },
+  });
+  const byGroup = query.data ?? {};
+  const total = Object.values(byGroup).reduce((a, b) => a + b, 0);
+  return { byGroup, total };
+}
+
+/** Marks a group's chat read while it is open, each time new messages load. */
+export function useMarkGroupRead(groupId: string | undefined, latest: string | undefined) {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  useEffect(() => {
+    if (!supabase || !groupId || !me) return;
+    void requireSupabase()
+      .rpc('mark_group_read', { p_group: groupId })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['group-unread'] }));
+  }, [groupId, latest, me, queryClient]);
 }

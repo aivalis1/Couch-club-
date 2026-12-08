@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { UnreadBadge } from '@/components/UnreadBadge';
 import { LogoMark } from '@/components/Logo';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -21,9 +22,13 @@ type Hoverable = { hovered?: boolean };
  * The website's navigation on a computer: one slim bar across the top, like
  * a streaming site. Logo, then the pages, then search and your photo.
  */
-export function TopNav({ state, emitter, navigateToTab }: BottomTabBarProps) {
+export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const profile = useProfile();
   const current = state.routes[state.index]?.name;
+  const badgeFor = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    return route ? Number(descriptors[route.key]?.options.tabBarBadge) || 0 : 0;
+  };
   const go = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
@@ -54,7 +59,10 @@ export function TopNav({ state, emitter, navigateToTab }: BottomTabBarProps) {
             >
               {(state) => (
                 <>
-                  <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
+                  <View style={styles.linkRow}>
+                    <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
+                    <UnreadBadge count={badgeFor(name)} />
+                  </View>
                   <View style={[styles.underline, !on && styles.hidden]} />
                 </>
               )}
@@ -97,6 +105,7 @@ const styles = themed(() => ({
   brandAccent: { color: colors.accent },
   links: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   link: { paddingVertical: 8, alignItems: 'center' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkText: { color: colors.textMuted, fontSize: 17, fontWeight: '500' },
   linkOn: { color: colors.text, fontWeight: '700' },
   underline: { marginTop: 6, width: 22, height: 2, borderRadius: 1, backgroundColor: colors.accent },

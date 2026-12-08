@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { UnreadBadge } from '@/components/UnreadBadge';
 
 import { colors, depth, spacing, themed } from '@/lib/theme';
 
@@ -41,7 +42,10 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
               onPress={onPress}
               style={[styles.tab, focused && styles.tabOn]}
             >
-              <Ionicons name={focused ? on : off} size={23} color={tint} />
+              <View>
+                <Ionicons name={focused ? on : off} size={23} color={tint} />
+                <UnreadBadge count={Number(options.tabBarBadge) || 0} style={styles.badge} />
+              </View>
               <Text style={[styles.label, { color: tint }, focused && styles.labelOn]} numberOfLines={1}>
                 {label}
               </Text>
@@ -70,4 +74,5 @@ const styles = themed(() => ({
   tabOn: { backgroundColor: colors.glass },
   label: { fontSize: 12, fontWeight: '600' },
   labelOn: { fontWeight: '800' },
+  badge: { position: 'absolute', top: -5, right: -12 },
 }));

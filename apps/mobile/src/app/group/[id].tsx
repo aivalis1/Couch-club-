@@ -11,7 +11,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, type ChatMessage } from '@/lib/friendsApi';
+import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, useMarkGroupRead, type ChatMessage } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
@@ -28,6 +28,7 @@ export default function GroupPage() {
   const group = groups.data?.find((g) => g.id === id);
   const chat = useGroupChat(id);
   const [tab, setTab] = useState<Tab>('chat');
+  useMarkGroupRead(id, chat.data?.[0]?.id);
 
   const shows: PickTitle[] = [];
   const seen = new Set<string>();
