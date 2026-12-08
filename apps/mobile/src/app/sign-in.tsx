@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Wordmark } from '@/components/Logo';
 import { FocusButton } from '@/components/FocusButton';
 import { QrCode } from '@/components/QrCode';
 import { Notice, errorText } from '@/components/Notice';
@@ -70,7 +71,7 @@ export default function SignIn() {
       <SafeAreaView style={styles.screen}>
         <View style={styles.tvRow}>
           <View style={styles.tvText}>
-            <Text style={styles.brand}>COUCH CLUB</Text>
+            <Wordmark height={isTV ? 64 : 36} style={styles.brand} />
             <Text style={styles.title}>Sign in with your phone</Text>
             <Text style={styles.step}>1  Open Couch Club on your phone</Text>
             <Text style={styles.step}>2  Point your phone's camera at the code, or go to Profile, then Link a TV</Text>
@@ -89,7 +90,7 @@ export default function SignIn() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.brand}>COUCH CLUB</Text>
+          <Wordmark height={isTV ? 64 : 36} style={styles.brand} />
           <Text style={styles.title}>Your shows, your shelves, your friends.</Text>
           <Text style={styles.lead}>
             Free for everyone. Sign in to keep your shelves on every phone and TV you use.
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  brand: { color: colors.accent, fontWeight: '800', letterSpacing: 3, fontSize: isTV ? 24 : 14 },
+  brand: { alignSelf: 'flex-start', marginBottom: isTV ? 8 : 4 },
   title: { color: colors.text, fontWeight: '800', fontSize: isTV ? 52 : 30, marginTop: spacing.sm },
   lead: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, marginBottom: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, marginBottom: spacing.md },

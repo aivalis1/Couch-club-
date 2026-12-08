@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
 import { Chip } from '@/components/Chip';
@@ -13,9 +14,11 @@ import { SportsSection } from '@/components/SportsSection';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
+import { openFirst } from '@/lib/openWatch';
+import { useProfile } from '@/lib/profileApi';
 import { colors, spacing } from '@/lib/theme';
-import { backdropUrl, rowWhy, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useRowPicks, useWatchRows } from '@/lib/watchApi';
+import { backdropUrl, bestWatchOption, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
+import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
 const isTV = Platform.isTV;
 const SPORTS = 'sports';
@@ -33,13 +36,19 @@ export default function Watch() {
   const inSports = active === sportsChip;
   const visible = watch.rows.filter((r) => active === 'all' || r.categoryId === active);
 
+  const insets = useSafeAreaInsets();
+  const header = (
+    <TabHeader
+      title="Watch"
+      right={configured ? <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} /> : null}
+    />
+  );
+  const heroRow = !inSports ? visible[0] : undefined;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <TabHeader
-        title="Watch"
-        right={configured ? <FocusButton label="+ Row" size="small" variant="secondary" onPress={() => router.push('/row')} /> : null}
-      />
+    <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
+        {heroRow ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
         {!configured ? (
           <View style={styles.pad}>
             <Notice text="Demo mode. Add your Supabase keys to apps/mobile/.env.local to sign in and get real picks." />
@@ -74,39 +83,69 @@ export default function Watch() {
           </View>
         ) : null}
 
-        {!inSports && visible[0] ? <Hero row={visible[0]} /> : null}
         {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
         {visible.map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
         ))}
         {watch.rows.length ? <Attribution /> : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
-/** The big card: the first pick of the first row. */
-function Hero({ row }: { row: WatchRow }) {
+/**
+ * The top pick, full width: its backdrop runs under the header and fades into the page,
+ * with the title and a Watch button that opens the streaming app.
+ */
+function Hero({ row, header, topInset }: { row: WatchRow; header: ReactNode; topInset: number }) {
   const picks = useRowPicks(row);
   const title = picks.data?.find((p) => p.backdropPath) ?? picks.data?.[0];
-  if (!title) return null;
-  const art = backdropUrl(title.backdropPath);
+  const profile = useProfile();
+  const info = useTitleInfo(title, profile.data?.country);
+  const marks = useMarks(title);
+  const actions = useTitleActions();
+  const art = backdropUrl(title?.backdropPath);
+  const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
+  const links = title ? watchUrls(watch, title.name, info.data?.watchLink) : [];
+  const meta = title
+    ? [title.year, title.kind === 'movie' ? 'Film' : 'Series', info.data?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')
+    : '';
+
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title.name}, top pick`} onPress={() => openTitle(title, row.id)} style={styles.hero}>
-      {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
-      <View style={styles.heroShade} />
-      <View style={styles.heroText}>
-        <Text style={styles.heroKicker}>TOP PICK · {row.name.toUpperCase()}</Text>
-        <Text style={styles.heroTitle} numberOfLines={2}>
-          {title.name}
-        </Text>
-        {title.overview ? (
-          <Text style={styles.heroOverview} numberOfLines={2}>
-            {title.overview}
+    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }]}>
+      {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : <View style={[StyleSheet.absoluteFill, styles.heroBlank]} />}
+      {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
+      <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} />
+      <LinearGradient colors={['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background]} locations={[0, 0.6, 1]} style={styles.heroBottomFade} />
+      {isTV ? <LinearGradient colors={['rgba(11,13,17,0.9)', 'rgba(11,13,17,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
+      <View style={{ paddingTop: topInset }}>{header}</View>
+      <View style={styles.heroSpacer} />
+      {title ? (
+        <View style={styles.heroText}>
+          <Text style={styles.heroKicker}>TOP PICK · {row.name.toUpperCase()}</Text>
+          <Text style={styles.heroTitle} numberOfLines={2} accessibilityRole="header">
+            {title.name}
           </Text>
-        ) : null}
-      </View>
-    </Pressable>
+          {meta ? <Text style={styles.heroMeta}>{meta}</Text> : null}
+          <View style={styles.heroButtons}>
+            <FocusButton
+              label={watch?.label ?? 'Details'}
+              variant="light"
+              preferFocus
+              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              style={styles.heroWatch}
+            />
+            <FocusButton
+              label={marks.saved ? 'Saved ✓' : '+ Save'}
+              variant="glass"
+              busy={actions.setSaved.isPending}
+              onPress={() => actions.setSaved.mutate({ title, saved: !marks.saved })}
+            />
+            <FocusButton label="More" variant="glass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -153,6 +192,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
 }
 
 const pad = isTV ? spacing.xl : spacing.md;
+const HERO_HEIGHT = isTV ? 620 : 500;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
@@ -164,20 +204,27 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: isTV ? 44 : 26, fontWeight: '800' },
   emptyText: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, lineHeight: isTV ? 34 : 22 },
   emptyButton: { marginTop: spacing.lg, alignSelf: 'flex-start' },
-  hero: {
-    marginHorizontal: pad,
-    marginTop: spacing.sm,
-    height: isTV ? 420 : 210,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    justifyContent: 'flex-end',
-  },
-  heroShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,8,20,0.45)' },
-  heroText: { padding: spacing.md },
+  hero: { width: '100%', backgroundColor: colors.background, justifyContent: 'flex-end' },
+  heroBlank: { backgroundColor: colors.surface },
+  heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
+  heroBottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
+  heroSpacer: { flex: 1 },
+  heroText: { paddingHorizontal: pad, paddingBottom: spacing.md, maxWidth: isTV ? 900 : undefined },
   heroKicker: { color: colors.accent, fontSize: isTV ? 18 : 11, fontWeight: '800', letterSpacing: 1.5 },
-  heroTitle: { color: colors.text, fontSize: isTV ? 44 : 24, fontWeight: '800', marginTop: 4 },
-  heroOverview: { color: '#E2DFF5', fontSize: isTV ? 20 : 13, marginTop: 4 },
+  heroTitle: {
+    color: colors.text,
+    fontSize: isTV ? 72 : 42,
+    lineHeight: isTV ? 76 : 44,
+    fontWeight: '900',
+    letterSpacing: -1,
+    marginTop: 6,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 18,
+    textShadowOffset: { width: 0, height: 4 },
+  },
+  heroMeta: { color: 'rgba(244,241,236,0.8)', fontSize: isTV ? 22 : 14, fontWeight: '500', marginTop: 6 },
+  heroButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  heroWatch: { flexGrow: isTV ? 0 : 1 },
   row: { marginTop: spacing.lg },
   rowHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: pad, paddingRight: spacing.xs, marginBottom: spacing.sm },
   rowTitles: { flex: 1 },

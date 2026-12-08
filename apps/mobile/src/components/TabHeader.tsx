@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing } from '@/lib/theme';
 import { Avatar } from './Avatar';
+import { LogoMark } from './Logo';
 
 const isTV = Platform.isTV;
 
@@ -13,9 +14,12 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   const profile = useProfile();
   return (
     <View style={styles.bar}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.left}>
+        <LogoMark size={isTV ? 52 : 30} />
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
       <View style={styles.right}>
         {right}
         <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} hitSlop={8}>
@@ -36,5 +40,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   title: { color: colors.text, fontSize: isTV ? 44 : 28, fontWeight: '800' },
+  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

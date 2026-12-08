@@ -15,7 +15,7 @@
     "android": {
       "package": "app.couchclub",
       "adaptiveIcon": {
-        "backgroundColor": "#14121F",
+        "backgroundColor": "#111418",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,6 +27,15 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#111418"
+        }
+      ],
       "expo-apple-authentication",
       "@react-native-tvos/config-tv"
     ],
