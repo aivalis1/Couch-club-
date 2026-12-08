@@ -35,3 +35,9 @@ export function useScreen() {
   const { width, height } = useWindowDimensions();
   return { width: width / zoom, height: height / zoom };
 }
+
+/**
+ * Big screens open on Home (Watch). Friends sends you there the first time
+ * only, so once you have seen Home, the Friends tab opens normally.
+ */
+export const landing = { onHome: false };

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,13 +16,12 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
-import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
 
-// The TV opens on Home (Watch); Friends is one press away in the rail.
-let tvLanded = false;
+// TVs and computers open on Home (Watch); Friends is one press away.
 
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
@@ -30,10 +29,10 @@ export default function Friends() {
   const [segment, setSegment] = useState<Segment>('feed');
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
-  if (realTV && !tvLanded) {
-    tvLanded = true;
-    return <Redirect href="/watch" />;
-  }
+  // An effect, not <Redirect>: a Redirect would fire again every time Friends is opened.
+  useEffect(() => {
+    if (bigScreen && !landing.onHome) router.replace('/watch');
+  }, []);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>

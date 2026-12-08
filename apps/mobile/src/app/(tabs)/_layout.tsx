@@ -5,7 +5,7 @@ import { Platform, type ColorValue } from 'react-native';
 import { enableScreens } from 'react-native-screens';
 
 import { FloatingTabBar } from '@/components/FloatingTabBar';
-import { SideRail } from '@/components/SideRail';
+import { TopNav } from '@/components/TopNav';
 import { GradientBackground } from '@/components/GradientBackground';
 import { useTvCasts } from '@/lib/tvApi';
 import { colors } from '@/lib/theme';
@@ -35,10 +35,10 @@ export default function TabsLayout() {
   return (
     <GradientBackground>
       <Tabs
-        tabBar={wideWeb ? (props) => <SideRail {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
+        tabBar={wideWeb ? (props) => <TopNav {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarPosition: isTV ? 'left' : 'bottom',
+          tabBarPosition: wideWeb ? 'top' : isTV ? 'left' : 'bottom',
           tabBarLabelStyle: isTV ? { fontSize: 22, fontWeight: '700' } : undefined,
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,

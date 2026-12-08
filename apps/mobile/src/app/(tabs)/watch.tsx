@@ -20,13 +20,14 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
-import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
 export default function Watch() {
+  landing.onHome = true;
   const { configured } = useAuth();
   const watch = useWatchRows();
   const [filter, setFilter] = useState<string>('all');
