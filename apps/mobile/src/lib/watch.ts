@@ -95,7 +95,7 @@ export const SERVICES: Service[] = [
   { id: 'peacock', name: 'Peacock', matches: ['peacock'], search: 'https://www.peacocktv.com/search?q={q}' },
   { id: 'paramount', name: 'Paramount+', matches: ['paramountplus', 'paramount+'], search: 'https://www.paramountplus.com/search/?q={q}' },
   { id: 'youtube', name: 'YouTube', matches: ['youtube'], search: 'https://www.youtube.com/results?search_query={q}' },
-  { id: 'espn', name: 'ESPN+', matches: ['espnplus', 'espn+'], search: 'https://www.espn.com/watch/' },
+  { id: 'espn', name: 'ESPN', matches: ['espnplus', 'espn+', 'espn'], app: 'sportscenter://', search: 'https://www.espn.com/watch/' },
   { id: 'starz', name: 'Starz', matches: ['starz'], search: 'https://www.starz.com/' },
   { id: 'mgm', name: 'MGM+', matches: ['mgmplus', 'mgm+'], search: 'https://www.mgmplus.com/' },
   { id: 'amc', name: 'AMC+', matches: ['amcplus', 'amc+'], search: 'https://www.amcplus.com/' },
@@ -106,6 +106,14 @@ export const SERVICES: Service[] = [
   { id: 'fubo', name: 'Fubo', matches: ['fubotv', 'fubo'], search: 'https://www.fubo.tv/' },
   { id: 'sling', name: 'Sling TV', matches: ['slingtv'], search: 'https://www.sling.com/' },
   { id: 'dazn', name: 'DAZN', matches: ['dazn'], search: 'https://www.dazn.com/' },
+  // Live sports. Listed so people can tick them as theirs and games can point at them.
+  { id: 'foxone', name: 'Fox One', matches: ['foxone'], search: 'https://www.foxone.com/' },
+  { id: 'youtubetv', name: 'YouTube TV', matches: ['youtubetv'], search: 'https://tv.youtube.com/' },
+  { id: 'nflplus', name: 'NFL+', matches: ['nfl+', 'nflplus'], search: 'https://www.nfl.com/plus/' },
+  { id: 'nbaleaguepass', name: 'NBA League Pass', matches: ['nbaleaguepass'], search: 'https://www.nba.com/watch/league-pass-stream' },
+  { id: 'mlbtv', name: 'MLB.TV', matches: ['mlbtv', 'mlb.tv'], search: 'https://www.mlb.com/live-stream-games' },
+  { id: 'bein', name: 'beIN Sports', matches: ['beinsports', 'bein'], search: 'https://www.beinsports.com/us/' },
+  { id: 'usa', name: 'USA Network', matches: ['usanetwork'], search: 'https://www.usanetwork.com/' },
 ];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, '');

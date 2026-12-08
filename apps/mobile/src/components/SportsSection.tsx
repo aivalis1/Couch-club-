@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { openTeam } from '@/lib/openTeam';
 import { useFollows, useMyGames } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { GameCard, TeamBadge } from './GameCard';
+import { GameCard, TeamBadge, openGame } from './GameCard';
 import { bigScreen, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
@@ -35,7 +35,7 @@ export function SportsSection({ showUpcoming }: { showUpcoming: boolean }) {
           <Text style={styles.title}>Live now</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
             {live.map((g) => (
-              <GameCard key={g.externalId} game={g} live width={isTV ? 420 : 260} />
+              <GameCard key={g.externalId} game={g} live width={isTV ? 420 : 260} onPress={() => openGame(g)} />
             ))}
           </ScrollView>
         </>
@@ -60,7 +60,7 @@ export function SportsSection({ showUpcoming }: { showUpcoming: boolean }) {
           {games.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
           <View style={styles.vList}>
             {next.slice(0, 6).map((g) => (
-              <GameCard key={g.externalId} game={g} />
+              <GameCard key={g.externalId} game={g} onPress={() => openGame(g)} />
             ))}
           </View>
           {games.isSuccess && !next.length ? <Text style={[styles.muted, styles.padded]}>No games in the next two weeks.</Text> : null}

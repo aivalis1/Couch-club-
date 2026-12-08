@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
 import { kickoffLabel, scoreLine, type Fixture } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -17,10 +18,19 @@ export function TeamBadge({ url, name, size = 32 }: { url?: string; name: string
 }
 
 /** One game: both teams, the score or kick-off time, and LIVE when it's on. */
-export function GameCard({ game, live, width }: { game: Fixture; live?: boolean; width?: number }) {
+/** Opens a game's page, with where to watch it. */
+export function openGame(game: Fixture) {
+  router.push({ pathname: '/game', params: { g: JSON.stringify(game) } });
+}
+
+export function GameCard({ game, live, width, onPress }: { game: Fixture; live?: boolean; width?: number; onPress?: () => void }) {
   const score = scoreLine(game);
+  const Box = onPress ? Pressable : View;
   return (
-    <View style={[styles.card, live && styles.liveCard, width ? { width } : null]}>
+    <Box
+      {...(onPress ? { onPress, accessibilityRole: 'button' as const, accessibilityLabel: `${game.homeTeamName} versus ${game.awayTeamName}, where to watch` } : {})}
+      style={[styles.card, live && styles.liveCard, width ? { width } : null]}
+    >
       <View style={styles.top}>
         {live ? <Text style={styles.live}>● LIVE</Text> : <Text style={styles.when}>{game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt)}</Text>}
         {game.leagueName ? <Text style={styles.league} numberOfLines={1}>{game.leagueName}</Text> : null}
@@ -36,7 +46,8 @@ export function GameCard({ game, live, width }: { game: Fixture; live?: boolean;
           <Text style={styles.teamName} numberOfLines={1}>{game.awayTeamName}</Text>
         </View>
       </View>
-    </View>
+      {onPress ? <Text style={styles.cta}>{live ? 'Tap to watch' : 'Where to watch'}</Text> : null}
+    </Box>
   );
 }
 
@@ -51,6 +62,7 @@ const styles = themed(() => ({
   team: { flex: 1, alignItems: 'center', gap: 4 },
   teamName: { color: colors.text, fontWeight: '700', fontSize: isTV ? 20 : 13, textAlign: 'center' },
   score: { color: colors.text, fontWeight: '900', fontSize: isTV ? 32 : 20, minWidth: 54, textAlign: 'center' },
+  cta: { color: colors.accent, fontWeight: '800', fontSize: isTV ? 16 : 12, textAlign: 'center' },
   fallback: { backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   fallbackText: { color: colors.text, fontWeight: '800' },
 }));
