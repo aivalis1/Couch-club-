@@ -9,7 +9,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, serviceNames, type PickTitle } from '@/lib/watch';
+import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useSendToTv } from '@/lib/tvApi';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
@@ -43,6 +43,7 @@ export default function TitlePage() {
   };
   const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
   const also = info.data ? serviceNames(info.data.offers) : [];
+  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
     .join(' · ');
@@ -75,8 +76,8 @@ export default function TitlePage() {
               label={watch?.label ?? 'Where to watch'}
               variant="primary"
               preferFocus
-              disabled={!info.data?.watchLink}
-              onPress={() => info.data?.watchLink && Linking.openURL(info.data.watchLink)}
+              disabled={!watchLinks.length}
+              onPress={() => openFirst(watchLinks)}
               style={styles.grow}
             /> : null}
             {!isTV && info.data?.trailerKey ? (
@@ -171,6 +172,18 @@ export default function TitlePage() {
 }
 
 const pad = isTV ? spacing.xl : spacing.md;
+
+/** Opens the first link that works: the app's own link fails when the app isn't installed, so the next one (its site) opens instead. */
+async function openFirst(urls: string[]) {
+  for (const url of urls) {
+    try {
+      await Linking.openURL(url);
+      return;
+    } catch {
+      // Try the next one.
+    }
+  }
+}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
