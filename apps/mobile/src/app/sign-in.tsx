@@ -32,6 +32,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPasswordText] = useState('');
+  const [name, setName] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   // Phones and the website use a password; a TV (typing with a remote) uses an emailed code.
   // Making an account and resetting a password both confirm the email with a code first.
@@ -71,11 +72,12 @@ export default function SignIn() {
   const sendCode = () =>
     run('email', async () => {
       if (!looksLikeEmail(email)) throw new Error('Enter your email address.');
+      if (mode === 'create' && !name.trim()) throw new Error('Enter your name, so friends can find you.');
       if (mode === 'create' || mode === 'reset') {
         const problem = passwordProblem(password);
         if (problem) throw new Error(problem);
       }
-      await sendEmailCode(email);
+      await sendEmailCode(email, mode === 'create' ? name : undefined);
       setStep('code');
       setCode('');
     });
@@ -157,6 +159,22 @@ export default function SignIn() {
             {step === 'email' && mode === 'reset' ? <Text style={styles.label}>Choose a new password. We will email you a code to check it is you.</Text> : null}
             {step === 'email' ? (
               <>
+                {mode === 'create' ? (
+                  <>
+                    <Text style={styles.label}>Your name</Text>
+                    <TextField
+                      value={name}
+                      onChangeText={setName}
+                      placeholder="e.g. Jenna Smith"
+                      autoComplete="name"
+                      textContentType="name"
+                      maxLength={50}
+                      returnKeyType="next"
+                      accessibilityLabel="Your name"
+                    />
+                    <View style={styles.gap} />
+                  </>
+                ) : null}
                 <Text style={styles.label}>Email</Text>
                 <TextField
                   value={email}

@@ -19,10 +19,11 @@ export function cleanCode(code: string): string {
  * Emails a one-time code. Works the same on phones and TVs, where typing a
  * password with a remote is painful. New emails get an account.
  */
-export async function sendEmailCode(email: string) {
+export async function sendEmailCode(email: string, name?: string) {
   const { error } = await requireSupabase().auth.signInWithOtp({
     email: email.trim(),
-    options: { shouldCreateUser: true },
+    // A new account keeps the name; the profile picks it up on first load.
+    options: { shouldCreateUser: true, data: name?.trim() ? { full_name: name.trim().slice(0, 50) } : undefined },
   });
   if (error) throw error;
 }
