@@ -1,7 +1,7 @@
 name: Website
 
 # Builds the web version of the app and publishes it on GitHub Pages:
-# https://aivalis1.github.io/Couch-club-/
+# https://couchclubtv.com
 on:
   push:
     branches: [main, claude/project-thread-z4ivrx]
@@ -24,7 +24,6 @@ jobs:
       run:
         working-directory: apps/mobile
     env:
-      WEB_BASE_URL: /Couch-club-
       # Public values: the publishable key ships in every copy of the app.
       EXPO_PUBLIC_SUPABASE_URL: https://slegoyrcqcrnvrvtpdhd.supabase.co
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_4tjjoY97Gcu8XGw89xrAKw_Unmd2R5H
@@ -39,7 +38,7 @@ jobs:
       - run: npx expo export --platform web
       # GitHub Pages has no rewrites, so unknown paths (like /title or
       # /auth-callback) serve the app too, and the router takes it from there.
-      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll && echo couchclubtv.com > dist/CNAME
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/mobile/dist
