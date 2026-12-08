@@ -147,3 +147,16 @@ test('TMDB recommendations, keywords and discover', async () => {
   assert.ok(calls.some((c) => c.includes('with_keywords=9%7C10')));
   assert.deepEqual(await tmdb.discoverByKeywords('show', []), []);
 });
+
+test('TheSportsDB team search covers any league, with league and sport', async () => {
+  const sdb = new TheSportsDbProvider('123', fakeFetch({
+    'searchteams.php?t=Olympiacos': { teams: [{ idTeam: '133775', strTeam: 'Olympiacos', strBadge: 'https://b.test/o.png', idLeague: '4336', strLeague: 'Greek Superleague', strSport: 'Soccer' }] },
+    'eventslast.php?id=133775': { results: [{ idEvent: '9', idLeague: '4336', strLeague: 'Greek Superleague', strHomeTeam: 'Olympiacos', strAwayTeam: 'AEK', strTimestamp: '2026-12-01T18:00:00', strStatus: 'FT', intHomeScore: '2', intAwayScore: '1' }] },
+  }));
+  const [team] = await sdb.searchTeams('Olympiacos');
+  assert.deepEqual([team.name, team.leagueId, team.leagueName, team.sport], ['Olympiacos', '4336', 'Greek Superleague', 'Soccer']);
+  const [last] = await sdb.lastFixtures('133775');
+  assert.deepEqual([last.status, last.homeScore, last.leagueName], ['final', 2, 'Greek Superleague']);
+  assert.deepEqual(await sdb.searchTeams('o'), []);
+  assert.deepEqual(await sdb.teamsInLeague('../x'), []);
+});

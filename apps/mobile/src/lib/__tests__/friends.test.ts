@@ -10,3 +10,19 @@ describe('timeAgo', () => {
     expect(timeAgo('2026-11-01T12:00:00Z', now)).toMatch(/Nov/);
   });
 });
+
+import { kickoffLabel, scoreLine } from '../sportsApi';
+
+describe('sports labels', () => {
+  const now = new Date(2026, 11, 8, 12, 0);
+  it('says today, tonight and tomorrow', () => {
+    expect(kickoffLabel(new Date(2026, 11, 8, 20, 0).toISOString(), now)).toMatch(/^Tonight/);
+    expect(kickoffLabel(new Date(2026, 11, 8, 13, 0).toISOString(), now)).toMatch(/^Today/);
+    expect(kickoffLabel(new Date(2026, 11, 9, 15, 0).toISOString(), now)).toMatch(/^Tomorrow/);
+    expect(kickoffLabel(new Date(2026, 11, 12, 15, 0).toISOString(), now)).toMatch(/Dec/);
+  });
+  it('shows a score only once there is one', () => {
+    expect(scoreLine({})).toBeUndefined();
+    expect(scoreLine({ homeScore: 2, awayScore: 0 })).toBe('2 - 0');
+  });
+});

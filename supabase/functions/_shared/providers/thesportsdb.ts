@@ -5,6 +5,7 @@ import {
   type ProviderFixture,
   type ProviderTeam,
   type SportsProvider,
+  type TeamDirectory,
 } from './types.ts';
 
 // TheSportsDB v1 JSON API. The free key ("123") is enough for development;
@@ -21,11 +22,32 @@ export const THESPORTSDB_LEAGUES: Record<string, string> = {
   epl: '4328',
 };
 
+/** Leagues the team picker offers to browse, by TheSportsDB league ID. */
+export const BROWSE_LEAGUES: { id: string; name: string; sport: string }[] = [
+  { id: '4328', name: 'Premier League', sport: 'Soccer' },
+  { id: '4335', name: 'La Liga', sport: 'Soccer' },
+  { id: '4332', name: 'Serie A', sport: 'Soccer' },
+  { id: '4331', name: 'Bundesliga', sport: 'Soccer' },
+  { id: '4334', name: 'Ligue 1', sport: 'Soccer' },
+  { id: '4336', name: 'Greek Super League', sport: 'Soccer' },
+  { id: '4337', name: 'Eredivisie', sport: 'Soccer' },
+  { id: '4344', name: 'Primeira Liga', sport: 'Soccer' },
+  { id: '4330', name: 'Scottish Premiership', sport: 'Soccer' },
+  { id: '4346', name: 'MLS', sport: 'Soccer' },
+  { id: '4391', name: 'NFL', sport: 'American Football' },
+  { id: '4387', name: 'NBA', sport: 'Basketball' },
+  { id: '4424', name: 'MLB', sport: 'Baseball' },
+  { id: '4380', name: 'NHL', sport: 'Ice Hockey' },
+];
+
 interface SdbTeam {
   idTeam: string;
   strTeam: string;
   strTeamShort?: string | null;
   strBadge?: string | null;
+  idLeague?: string | null;
+  strLeague?: string | null;
+  strSport?: string | null;
 }
 
 interface SdbEvent {
@@ -41,6 +63,10 @@ interface SdbEvent {
   intHomeScore?: string | null;
   intAwayScore?: string | null;
   idLeague?: string | null;
+  strLeague?: string | null;
+  strHomeTeamBadge?: string | null;
+  strAwayTeamBadge?: string | null;
+  strVenue?: string | null;
 }
 
 function toIsoUtc(e: SdbEvent): string {
@@ -73,10 +99,25 @@ export function normalizeEvent(e: SdbEvent, leagueId: string): ProviderFixture {
     status: statusOf(e),
     homeScore: score(e.intHomeScore),
     awayScore: score(e.intAwayScore),
+    leagueName: e.strLeague ?? undefined,
+    homeBadge: e.strHomeTeamBadge ?? undefined,
+    awayBadge: e.strAwayTeamBadge ?? undefined,
+    venue: e.strVenue ?? undefined,
   };
 }
 
-export class TheSportsDbProvider implements SportsProvider {
+const toTeam = (t: SdbTeam, leagueId?: string): ProviderTeam => ({
+  provider: 'thesportsdb',
+  externalId: t.idTeam,
+  leagueId: leagueId ?? t.idLeague ?? '',
+  name: t.strTeam,
+  shortName: t.strTeamShort ?? undefined,
+  badgeUrl: t.strBadge ?? undefined,
+  leagueName: t.strLeague ?? undefined,
+  sport: t.strSport ?? undefined,
+});
+
+export class TheSportsDbProvider implements SportsProvider, TeamDirectory {
   readonly name = 'thesportsdb';
   private readonly key: string;
   private readonly fetchFn: FetchFn;
@@ -94,14 +135,28 @@ export class TheSportsDbProvider implements SportsProvider {
     const sdbLeague = THESPORTSDB_LEAGUES[leagueId];
     if (!sdbLeague) throw new Error(`Unknown league: ${leagueId}`);
     const data = (await this.get(`lookup_all_teams.php?id=${sdbLeague}`)) as { teams?: SdbTeam[] | null };
-    return (data.teams ?? []).map((t) => ({
-      provider: this.name,
-      externalId: t.idTeam,
-      leagueId,
-      name: t.strTeam,
-      shortName: t.strTeamShort ?? undefined,
-      badgeUrl: t.strBadge ?? undefined,
-    }));
+    return (data.teams ?? []).map((t) => {
+      const { leagueName: _l, sport: _s, ...team } = toTeam(t, leagueId);
+      return team;
+    });
+  }
+
+  async searchTeams(query: string): Promise<ProviderTeam[]> {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const data = (await this.get(`searchteams.php?t=${encodeURIComponent(q)}`)) as { teams?: SdbTeam[] | null };
+    return (data.teams ?? []).map((t) => toTeam(t));
+  }
+
+  async teamsInLeague(providerLeagueId: string): Promise<ProviderTeam[]> {
+    if (!/^\d{1,8}$/.test(providerLeagueId)) return [];
+    const data = (await this.get(`lookup_all_teams.php?id=${providerLeagueId}`)) as { teams?: SdbTeam[] | null };
+    return (data.teams ?? []).map((t) => toTeam(t));
+  }
+
+  async lastFixtures(teamExternalId: string): Promise<ProviderFixture[]> {
+    const data = (await this.get(`eventslast.php?id=${encodeURIComponent(teamExternalId)}`)) as { results?: SdbEvent[] | null };
+    return (data.results ?? []).map((e) => normalizeEvent(e, e.idLeague ?? 'unknown'));
   }
 
   async nextFixtures(teamExternalId: string): Promise<ProviderFixture[]> {
@@ -109,6 +164,6 @@ export class TheSportsDbProvider implements SportsProvider {
       events?: SdbEvent[] | null;
     };
     const byLeague = Object.fromEntries(Object.entries(THESPORTSDB_LEAGUES).map(([ours, theirs]) => [theirs, ours]));
-    return (data.events ?? []).map((e) => normalizeEvent(e, byLeague[e.idLeague ?? ''] ?? 'unknown'));
+    return (data.events ?? []).map((e) => normalizeEvent(e, byLeague[e.idLeague ?? ''] ?? e.idLeague ?? 'unknown'));
   }
 }

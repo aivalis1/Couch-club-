@@ -49,6 +49,13 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Find friends**: search by name, accept or decline requests, and invite people who aren't on Couch Club.
 - Migration `20261208000002_friends.sql` adds friendships (request then accept), posts and likes, and group chat, all behind row-level security.
 
+## New design: stage 3 (Sports)
+
+- **Your teams** from any league: browse the big leagues (Premier League, La Liga, Greek Super League, NFL, NBA and more) or search for any team, like Olympiacos.
+- **Team pages** with games on now, coming up and recent results, and a Follow button.
+- On **Watch**, the All view shows your teams' games that are on now and your teams; the Sports chip adds what's coming up in the next two weeks.
+- The `sports` Edge Function talks to TheSportsDB (the free key works; set `THESPORTSDB_KEY` for the paid one, which adds live scores). Migration `20261208000003_team_follows.sql` stores the teams each person follows.
+
 ## Run the app
 
 ```sh
@@ -76,7 +83,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters` and `title-info`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests

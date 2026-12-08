@@ -69,6 +69,8 @@ export interface ProviderTeam {
   name: string;
   shortName?: string;
   badgeUrl?: string;
+  leagueName?: string;
+  sport?: string;
 }
 
 export type FixtureStatus = 'scheduled' | 'live' | 'final' | 'postponed';
@@ -85,11 +87,23 @@ export interface ProviderFixture {
   status: FixtureStatus;
   homeScore?: number;
   awayScore?: number;
+  leagueName?: string;
+  homeBadge?: string;
+  awayBadge?: string;
+  venue?: string;
 }
 
 export interface SportsProvider {
   readonly name: string;
   listTeams(leagueId: string): Promise<ProviderTeam[]>;
+  nextFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
+}
+
+/** Any team in any league, for the team picker and team pages. */
+export interface TeamDirectory {
+  searchTeams(query: string): Promise<ProviderTeam[]>;
+  teamsInLeague(providerLeagueId: string): Promise<ProviderTeam[]>;
+  lastFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
   nextFixtures(teamExternalId: string): Promise<ProviderFixture[]>;
 }
 

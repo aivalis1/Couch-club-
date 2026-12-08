@@ -150,4 +150,14 @@ select pg_temp.expect_eq((select count(*) from group_messages), 0, 'outsiders ca
 select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, body) values (%L, auth.uid(), 'hi')$$, :'gid'), 'outsiders cannot write in the chat');
 reset role;
 
+-- Sports: following teams from any league.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into team_follows (user_id, team_external_id, name, league_name) values (auth.uid(), '133775', 'Olympiacos', 'Greek Superleague');
+select pg_temp.expect_eq((select count(*) from team_follows), 1, 'follow a team from any league');
+select pg_temp.expect_error($$insert into team_follows (user_id, team_external_id, name) values ('00000000-0000-0000-0000-000000000001', '1', 'X')$$, 'cannot follow for someone else');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from team_follows), 0, 'follows are private');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

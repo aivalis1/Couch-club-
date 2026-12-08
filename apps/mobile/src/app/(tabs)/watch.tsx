@@ -9,6 +9,7 @@ import { Chip } from '@/components/Chip';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { PICK_WIDTH, PickPoster } from '@/components/PickPoster';
+import { SportsSection } from '@/components/SportsSection';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
@@ -17,6 +18,7 @@ import { backdropUrl, rowWhy, type PickTitle, type WatchRow } from '@/lib/watch'
 import { useRowPicks, useWatchRows } from '@/lib/watchApi';
 
 const isTV = Platform.isTV;
+const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
 export default function Watch() {
@@ -25,7 +27,10 @@ export default function Watch() {
   const [filter, setFilter] = useState<string>('all');
 
   const categories = [...new Map(watch.rows.map((r) => [r.categoryId, r.categoryName])).entries()];
-  const active = categories.some(([id]) => id === filter) ? filter : 'all';
+  // A chip the person named "Sports" doubles as the sports chip; otherwise there's a built-in one.
+  const sportsChip = categories.find(([, name]) => name.trim().toLowerCase() === 'sports')?.[0] ?? SPORTS;
+  const active = filter === SPORTS || categories.some(([id]) => id === filter) ? filter : 'all';
+  const inSports = active === sportsChip;
   const visible = watch.rows.filter((r) => active === 'all' || r.categoryId === active);
 
   return (
@@ -41,12 +46,13 @@ export default function Watch() {
           </View>
         ) : null}
 
-        {categories.length > 1 ? (
+        {categories.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="All" on={active === 'all'} onPress={() => setFilter('all')} />
             {categories.map(([id, name]) => (
               <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
             ))}
+            {configured && sportsChip === SPORTS ? <Chip label="Sports" on={active === SPORTS} onPress={() => setFilter(SPORTS)} /> : null}
           </ScrollView>
         ) : null}
 
@@ -68,7 +74,8 @@ export default function Watch() {
           </View>
         ) : null}
 
-        {visible[0] ? <Hero row={visible[0]} /> : null}
+        {!inSports && visible[0] ? <Hero row={visible[0]} /> : null}
+        {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
         {visible.map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
         ))}
