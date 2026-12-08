@@ -40,7 +40,8 @@ export default function Friends() {
         title="Friends"
         right={
           <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} hitSlop={8} style={styles.findButton}>
-            <Ionicons name={wideWeb ? 'person-add-outline' : 'person-add'} size={22} color={colors.text} />
+            <Ionicons name="person-add-outline" size={16} color={colors.text} />
+            <Text style={styles.findText}>Add friends</Text>
             {incoming ? <Text style={styles.badge}>{incoming}</Text> : null}
           </Pressable>
         }
@@ -254,7 +255,18 @@ const styles = themed(() => ({
   screen: { flex: 1 },
   pad: { paddingHorizontal: pad },
   grow: { flex: 1 },
-  findButton: { padding: 4 },
+  findButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: isTV ? 44 : 34,
+    paddingHorizontal: isTV ? 16 : 10,
+    borderRadius: isTV ? 22 : 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  findText: { color: colors.text, fontSize: isTV ? 17 : 13, fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: -4,

@@ -46,11 +46,11 @@ export default function Watch() {
       title="Watch"
       right={
         !configured ? null : isTV ? (
-          <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
         ) : (
           <>
-            <IconButton icon="tv-outline" label="Link a TV" onPress={() => router.push('/link-tv')} />
-            <IconButton icon="add" label="New row" onPress={() => router.push('/row')} />
+            <IconButton icon="tv-outline" text="Link TV" label="Link a TV" onPress={() => router.push('/link-tv')} />
+            <IconButton icon="add" text="New row" label="New row" onPress={() => router.push('/row')} />
           </>
         )
       }
@@ -234,10 +234,12 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-function IconButton({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+/** A small pill with an icon and a word, so it says what it does. */
+function IconButton({ icon, text, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; text: string; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={styles.iconButton}>
-      <Ionicons name={icon} size={24} color={colors.text} />
+      <Ionicons name={icon} size={16} color={colors.text} />
+      <Text style={styles.iconButtonText}>{text}</Text>
     </Pressable>
   );
 }
@@ -371,7 +373,18 @@ const styles = themed(() => ({
   cardButtons: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   cardButton: { flex: 1, minHeight: 50 },
   greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  iconButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   heroBlank: { backgroundColor: '#1E1C1B' },
   heroBanner: { width: 'auto', marginTop: spacing.md, borderRadius: 28 },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
