@@ -12,14 +12,14 @@ export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >
  */
 export const bigScreen = realTV || wideWeb;
 
-/** The TV layout is drawn at 1920 wide; a browser window scales it to fit. */
-const DESIGN_WIDTH = 1920;
+/** The TV layout is drawn for 1920 wide; a browser sits closer, so 1600 wide fills the window. */
+const DESIGN_WIDTH = 1600;
 let zoom = 1;
 
 function applyZoom() {
   const root = document.getElementById('root');
   if (!root) return;
-  zoom = Math.min(1.25, Math.max(0.5, window.innerWidth / DESIGN_WIDTH));
+  zoom = Math.min(1.25, Math.max(0.6, window.innerWidth / DESIGN_WIDTH));
   root.style.setProperty('zoom', String(zoom));
   root.style.width = `${window.innerWidth / zoom}px`;
   root.style.height = `${window.innerHeight / zoom}px`;
