@@ -94,7 +94,6 @@ select pg_temp.expect_error(format($$select add_to_shelf(%L, %L)$$, :'shelf', :'
 select pg_temp.expect_eq((select count(*) from shelf_items), 0, 'cannot see someone else''s shelf items');
 
 reset role;
-\echo ALL ACCESS-RULE TESTS PASSED
 
 -- Watch tab: saving without a watch status, and profile photos.
 set role authenticated;
@@ -109,3 +108,46 @@ select pg_temp.expect_eq((select count(*) from profiles where id = auth.uid() an
 update profiles set avatar_url = 'x' where id = '00000000-0000-0000-0000-000000000001';
 reset role;
 select pg_temp.expect_eq((select count(*) from profiles where id = '00000000-0000-0000-0000-000000000001' and avatar_url is not null), 0, 'cannot change someone else''s photo');
+
+-- Friends, feed and group chat. User 1 blocked user 2 above, so use users 1 and 3,
+-- plus a fresh user 4.
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-000000000004');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into posts (author_id, title_id, watching) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
+select pg_temp.expect_error($$insert into posts (author_id, title_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001')$$, 'a post is watching, recommend or both');
+select pg_temp.expect_error($$insert into posts (author_id, title_id, recommend) values ('00000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', true)$$, 'cannot post as someone else');
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id, status) values (auth.uid(), '00000000-0000-0000-0000-000000000004', 'accepted')$$, 'cannot skip the request');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from posts), 0, 'a pending request does not show posts');
+select pg_temp.expect_eq((select count(*) from friendships), 1, 'the person asked sees the request');
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000001')$$, 'one friendship per pair');
+select accept_friend('00000000-0000-0000-0000-000000000001');
+select pg_temp.expect_eq((select count(*) from posts), 1, 'friends see each other''s posts');
+insert into post_likes (post_id, user_id) select id, auth.uid() from posts;
+select pg_temp.expect_eq((select count(*) from post_likes), 1, 'friends like posts');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from posts), 0, 'strangers see no posts');
+select pg_temp.expect_error($$select accept_friend('00000000-0000-0000-0000-000000000001')$$, 'cannot accept a request meant for someone else');
+select pg_temp.expect_error($$insert into post_likes (post_id, user_id) select id, auth.uid() from posts$$ || $$ union all select gen_random_uuid(), auth.uid()$$, 'cannot like a post you cannot see');
+
+-- User 1 adds friend 3 to the Pals group; user 4 is not a friend.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select add_group_member(:'gid', '00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_error(format($$select add_group_member(%L, '00000000-0000-0000-0000-000000000004')$$, :'gid'), 'only friends can be added to a group');
+insert into group_messages (group_id, sender_id, body) values (:'gid', auth.uid(), 'Movie night?');
+insert into group_messages (group_id, sender_id, title_id) values (:'gid', auth.uid(), '10000000-0000-0000-0000-000000000001');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id) values (%L, auth.uid())$$, :'gid'), 'a message needs text or a show');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from group_messages), 2, 'a new member reads the chat');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from group_messages), 0, 'outsiders cannot read the chat');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, body) values (%L, auth.uid(), 'hi')$$, :'gid'), 'outsiders cannot write in the chat');
+reset role;
+
+\echo ALL ACCESS-RULE TESTS PASSED

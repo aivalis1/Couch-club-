@@ -40,6 +40,15 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
 - New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
 
+## New design: stage 2 (Friends)
+
+- **Feed**: friends' posts about what they're **watching now**, what they **recommend**, or both, with an optional title and description. Like, save or reshare any post.
+- **Share**: from any show, tick Watching now and/or I recommend this, add a title and description if you like, and send it to the feed, to any of your groups, or outside the app.
+- **Reels**: full-screen trailers you swipe through. **For you** comes from your Watch rows; **Friends** is what friends posted. They play a 30-second slice of the official trailer through YouTube's embedded player, with Love, Save, Share and Watch.
+- **Groups**: private groups with chat (with quick replies), the shows dropped in so far, and members. Members can add their friends.
+- **Find friends**: search by name, accept or decline requests, and invite people who aren't on Couch Club.
+- Migration `20261208000002_friends.sql` adds friendships (request then accept), posts and likes, and group chat, all behind row-level security.
+
 ## Run the app
 
 ```sh

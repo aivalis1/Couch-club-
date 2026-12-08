@@ -1,0 +1,150 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { FocusButton } from '@/components/FocusButton';
+import { Notice, errorText } from '@/components/Notice';
+import { PickPoster } from '@/components/PickPoster';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { SearchResultRow } from '@/components/SearchResultRow';
+import { TextField } from '@/components/TextField';
+import { searchResultKey } from '@/lib/catalog';
+import { useGroups, useShare } from '@/lib/friendsApi';
+import { isSearchable, useTitleSearch } from '@/lib/search';
+import { colors, spacing } from '@/lib/theme';
+import { fromSearchResult, type PickTitle } from '@/lib/watch';
+
+const isTV = Platform.isTV;
+
+/**
+ * Share a show: tick "Watching now", "I recommend this" or both to post it
+ * on the feed, add an optional title and description, and send it to any of
+ * your groups too.
+ */
+export default function ShareScreen() {
+  const p = useLocalSearchParams<{ kind?: string; id?: string; name?: string; poster?: string; year?: string; group?: string }>();
+  const [title, setTitle] = useState<PickTitle | undefined>(
+    p.id && p.kind ? { kind: p.kind === 'movie' ? 'movie' : 'show', externalId: p.id, name: p.name ?? '', posterPath: p.poster || undefined, year: p.year ? Number(p.year) : undefined } : undefined,
+  );
+  const [watching, setWatching] = useState(true);
+  const [recommend, setRecommend] = useState(false);
+  const [headline, setHeadline] = useState('');
+  const [body, setBody] = useState('');
+  const [groupIds, setGroupIds] = useState<string[]>(p.group ? [p.group] : []);
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const groups = useGroups();
+  const share = useShare();
+  const search = useTitleSearch(title ? '' : query);
+
+  const toggleGroup = (id: string) => setGroupIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const posting = watching || recommend;
+  const canSend = !!title && (posting || groupIds.length > 0);
+  const sendLabel = posting && groupIds.length ? 'Post and send' : posting ? 'Post to feed' : groupIds.length ? `Send to ${groupIds.length === 1 ? 'group' : `${groupIds.length} groups`}` : 'Pick where to share';
+
+  if (!title) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <ScreenHeader title="Share a show" subtitle="What are you watching?" />
+        <View style={styles.body}>
+          <TextField value={query} onChangeText={setQuery} placeholder="Search shows and films" autoFocus={!isTV} autoCorrect={false} returnKeyType="search" />
+          {search.isFetching ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.md }} /> : null}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: spacing.sm }}>
+            {(isSearchable(query) ? (search.data ?? []) : []).map((r) => (
+              <SearchResultRow key={searchResultKey(r)} result={r} action="Pick" onPress={() => setTitle(fromSearchResult(r))} />
+            ))}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScreenHeader title="Share" subtitle={title.name} />
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <View style={styles.titleRow}>
+            <PickPoster title={title} width={64} onPress={() => setTitle(undefined)} />
+            <View style={styles.grow}>
+              <Text style={styles.titleName}>{title.name}</Text>
+              <Pressable onPress={() => setTitle(undefined)} hitSlop={8}>
+                <Text style={styles.link}>Change</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <Text style={styles.label}>On your feed</Text>
+          <Tick label="Watching now" on={watching} onPress={() => setWatching(!watching)} />
+          <Tick label="I recommend this" on={recommend} onPress={() => setRecommend(!recommend)} />
+
+          <TextField value={headline} onChangeText={setHeadline} placeholder="Title (optional)" maxLength={80} />
+          <TextField value={body} onChangeText={setBody} placeholder="Say something about it (optional)" maxLength={1000} multiline style={styles.multiline} />
+
+          <Text style={styles.label}>Send to a group</Text>
+          {groups.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
+          {(groups.data ?? []).map((g) => (
+            <Tick key={g.id} label={g.name} on={groupIds.includes(g.id)} onPress={() => toggleGroup(g.id)} />
+          ))}
+          {groups.isSuccess && !groups.data.length ? <Text style={styles.muted}>No groups yet. Make one on the Friends tab.</Text> : null}
+
+          {error ? <Notice text={error} tone="error" /> : null}
+          <FocusButton
+            label={sendLabel}
+            variant="primary"
+            disabled={!canSend}
+            busy={share.isPending}
+            onPress={() => {
+              setError(null);
+              share.mutate(
+                { title, watching, recommend, headline, body, groupIds },
+                { onSuccess: () => router.back(), onError: (err) => setError(errorText(err, 'Could not share that.')) },
+              );
+            }}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              Share.share({
+                message: `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
+              })
+            }
+            style={styles.outside}
+          >
+            <Ionicons name="share-outline" size={18} color={colors.textMuted} />
+            <Text style={styles.muted}>Send outside Couch Club</Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[styles.tick, on && styles.tickOn]}>
+      <View style={[styles.box, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={colors.background} /> : null}</View>
+      <Text style={styles.tickLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
+  grow: { flex: 1 },
+  titleRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
+  titleName: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  link: { color: colors.accent, fontWeight: '700', marginTop: 4 },
+  label: { color: colors.textMuted, fontSize: 13, fontWeight: '800', marginTop: spacing.md, letterSpacing: 0.5 },
+  muted: { color: colors.textMuted, fontSize: 14 },
+  multiline: { minHeight: 90, textAlignVertical: 'top' },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  tickOn: { borderColor: colors.accent },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  tickLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  outside: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center', padding: spacing.md },
+});

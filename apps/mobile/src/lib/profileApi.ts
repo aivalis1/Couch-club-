@@ -32,6 +32,12 @@ export function useProfile() {
         .single();
       if (error) throw error;
       const fallbackName = session?.user.user_metadata?.full_name ?? session?.user.email?.split('@')[0] ?? 'You';
+      // Give new people a name friends can find them by; they can change it on Profile.
+      // Only a name from the sign-in provider is used, never the email address.
+      const providerName = session?.user.user_metadata?.full_name;
+      if (!data.display_name && typeof providerName === 'string' && providerName.trim()) {
+        await requireSupabase().from('profiles').update({ display_name: providerName.trim().slice(0, 50) }).eq('id', userId);
+      }
       return {
         id: data.id,
         displayName: data.display_name || fallbackName,

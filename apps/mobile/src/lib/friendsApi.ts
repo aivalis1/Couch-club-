@@ -1,0 +1,377 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { useAuth } from './auth';
+import { importTitle } from './boardApi';
+import { toBoardTitle, type TitleRow } from './catalog';
+import { requireSupabase, supabase } from './supabase';
+import { fromBoardTitle, type PickTitle } from './watch';
+
+const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, external_ids ( provider, external_id ) )';
+
+export interface Person {
+  id: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+}
+
+interface ProfileRow {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+}
+
+const toPerson = (p: ProfileRow): Person => ({
+  id: p.id,
+  name: p.display_name || (p.username ? `@${p.username}` : 'Couch Club member'),
+  username: p.username,
+  avatarUrl: p.avatar_url,
+});
+
+async function people(ids: string[]): Promise<Map<string, Person>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Map();
+  const { data, error } = await requireSupabase().from('profiles').select('id, display_name, username, avatar_url').in('id', unique);
+  if (error) throw error;
+  return new Map((data as ProfileRow[]).map((p) => [p.id, toPerson(p)]));
+}
+
+const pick = (row: TitleRow | null): PickTitle | undefined => (row ? fromBoardTitle(toBoardTitle(row)) : undefined);
+
+function useMe() {
+  const { session } = useAuth();
+  return session?.user.id;
+}
+
+// ---------- Friends ----------
+
+export interface Friends {
+  friends: Person[];
+  incoming: Person[];
+  sent: Person[];
+}
+
+export const friendsKey = ['friends'] as const;
+
+export function useFriends() {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...friendsKey, me],
+    enabled: !!supabase && !!me,
+    queryFn: async (): Promise<Friends> => {
+      const { data, error } = await requireSupabase().from('friendships').select('requester_id, addressee_id, status');
+      if (error) throw error;
+      const rows = data as { requester_id: string; addressee_id: string; status: string }[];
+      const other = (r: (typeof rows)[number]) => (r.requester_id === me ? r.addressee_id : r.requester_id);
+      const byId = await people(rows.map(other));
+      const list = (f: (r: (typeof rows)[number]) => boolean) =>
+        rows.filter(f).map((r) => byId.get(other(r))).filter((p): p is Person => !!p);
+      return {
+        friends: list((r) => r.status === 'accepted').sort((a, b) => a.name.localeCompare(b.name)),
+        incoming: list((r) => r.status === 'pending' && r.addressee_id === me),
+        sent: list((r) => r.status === 'pending' && r.requester_id === me),
+      };
+    },
+  });
+}
+
+/** People search for Find friends: by name or @username. */
+export function usePeopleSearch(query: string) {
+  const me = useMe();
+  const q = query.trim().replace(/^@/, '').replace(/[%_,()]/g, '');
+  return useQuery({
+    queryKey: ['people', q.toLowerCase()],
+    enabled: !!supabase && q.length >= 2,
+    queryFn: async () => {
+      const { data, error } = await requireSupabase()
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .or(`display_name.ilike.%${q}%,username.ilike.%${q}%`)
+        .neq('id', me ?? '')
+        .limit(25);
+      if (error) throw error;
+      return (data as ProfileRow[]).map(toPerson);
+    },
+  });
+}
+
+export function useFriendActions() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const refresh = () =>
+    Promise.all([queryClient.invalidateQueries({ queryKey: friendsKey }), queryClient.invalidateQueries({ queryKey: feedKey })]);
+  const db = () => requireSupabase();
+  const check = async (op: PromiseLike<{ error: unknown }>) => {
+    const { error } = await op;
+    if (error) throw error;
+  };
+  return {
+    request: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().from('friendships').insert({ requester_id: me, addressee_id: id })) }),
+    accept: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().rpc('accept_friend', { p_from: id })) }),
+    /** Decline, cancel or unfriend: removes the friendship whichever way round it is. */
+    remove: useMutation({
+      onSettled: refresh,
+      mutationFn: (id: string) =>
+        check(db().from('friendships').delete().or(`and(requester_id.eq.${me},addressee_id.eq.${id}),and(requester_id.eq.${id},addressee_id.eq.${me})`)),
+    }),
+  };
+}
+
+// ---------- Feed ----------
+
+export interface Post {
+  id: string;
+  author: Person;
+  mine: boolean;
+  title: PickTitle;
+  watching: boolean;
+  recommend: boolean;
+  headline: string | null;
+  body: string | null;
+  createdAt: string;
+  likes: number;
+  likedByMe: boolean;
+}
+
+interface PostRow {
+  id: string;
+  author_id: string;
+  watching: boolean;
+  recommend: boolean;
+  headline: string | null;
+  body: string | null;
+  created_at: string;
+  titles: TitleRow | null;
+  post_likes: { user_id: string }[] | null;
+}
+
+export const feedKey = ['feed'] as const;
+
+/** Your friends' posts and your own, newest first. Row-level security decides who sees what. */
+export function useFeed() {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...feedKey, me],
+    enabled: !!supabase && !!me,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<Post[]> => {
+      const { data, error } = await requireSupabase()
+        .from('posts')
+        .select(`id, author_id, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id )`)
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (error) throw error;
+      const rows = data as unknown as PostRow[];
+      const authors = await people(rows.map((r) => r.author_id));
+      return rows.flatMap((r) => {
+        const title = pick(r.titles);
+        const author = authors.get(r.author_id);
+        if (!title || !author) return [];
+        const likes = r.post_likes ?? [];
+        return [{
+          id: r.id,
+          author,
+          mine: r.author_id === me,
+          title,
+          watching: r.watching,
+          recommend: r.recommend,
+          headline: r.headline,
+          body: r.body,
+          createdAt: r.created_at,
+          likes: likes.length,
+          likedByMe: likes.some((l) => l.user_id === me),
+        }];
+      });
+    },
+  });
+}
+
+export interface ShareDraft {
+  title: PickTitle;
+  watching: boolean;
+  recommend: boolean;
+  headline: string;
+  body: string;
+  groupIds: string[];
+}
+
+/** One way to share: a post on the feed (if watching or recommend is ticked) and a message in each picked group. */
+export function useShare() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  return useMutation({
+    onSettled: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: feedKey }), queryClient.invalidateQueries({ queryKey: ['group-chat'] }), queryClient.invalidateQueries({ queryKey: groupsKey })]),
+    mutationFn: async (d: ShareDraft) => {
+      if (!me) throw new Error('Sign in first');
+      const titleId = await importTitle(d.title);
+      const db = requireSupabase();
+      const headline = d.headline.trim() || null;
+      const body = d.body.trim() || null;
+      if (d.watching || d.recommend) {
+        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body });
+        if (error) throw error;
+      }
+      if (d.groupIds.length) {
+        const text = [headline, body].filter(Boolean).join('\n') || null;
+        const { error } = await db.from('group_messages').insert(d.groupIds.map((g) => ({ group_id: g, sender_id: me, title_id: titleId, body: text })));
+        if (error) throw error;
+      }
+    },
+  });
+}
+
+export function usePostActions() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: feedKey });
+  return {
+    toggleLike: useMutation({
+      onSettled: refresh,
+      mutationFn: async (post: Post) => {
+        const db = requireSupabase().from('post_likes');
+        const { error } = post.likedByMe ? await db.delete().eq('post_id', post.id).eq('user_id', me!) : await db.insert({ post_id: post.id, user_id: me });
+        if (error) throw error;
+      },
+    }),
+    remove: useMutation({
+      onSettled: refresh,
+      mutationFn: async (post: Post) => {
+        const { error } = await requireSupabase().from('posts').delete().eq('id', post.id);
+        if (error) throw error;
+      },
+    }),
+  };
+}
+
+// ---------- Groups ----------
+
+export interface Group {
+  id: string;
+  name: string;
+  members: string[];
+  ownerId: string;
+}
+
+export const groupsKey = ['groups'] as const;
+
+export function useGroups() {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...groupsKey, me],
+    enabled: !!supabase && !!me,
+    queryFn: async (): Promise<Group[]> => {
+      const { data, error } = await requireSupabase().from('groups').select('id, name, owner_id, created_at, group_members ( user_id )').order('created_at');
+      if (error) throw error;
+      return (data as { id: string; name: string; owner_id: string; group_members: { user_id: string }[] | null }[]).map((g) => ({
+        id: g.id,
+        name: g.name,
+        ownerId: g.owner_id,
+        members: (g.group_members ?? []).map((m) => m.user_id),
+      }));
+    },
+  });
+}
+
+export function useGroupMembers(group: Group | undefined) {
+  return useQuery({
+    queryKey: ['group-members', group?.id, group?.members.join(',')],
+    enabled: !!supabase && !!group,
+    queryFn: async () => [...(await people(group!.members)).values()],
+  });
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: Person;
+  mine: boolean;
+  body: string | null;
+  title?: PickTitle;
+  createdAt: string;
+}
+
+/** A group's chat, oldest first, refreshed every few seconds while open. */
+export function useGroupChat(groupId: string | undefined) {
+  const me = useMe();
+  return useQuery({
+    queryKey: ['group-chat', groupId],
+    enabled: !!supabase && !!groupId,
+    refetchInterval: 4000,
+    queryFn: async (): Promise<ChatMessage[]> => {
+      const { data, error } = await requireSupabase()
+        .from('group_messages')
+        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}`)
+        .eq('group_id', groupId!)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const rows = data as unknown as { id: string; sender_id: string; body: string | null; created_at: string; titles: TitleRow | null }[];
+      const senders = await people(rows.map((r) => r.sender_id));
+      return rows
+        .map((r) => ({
+          id: r.id,
+          sender: senders.get(r.sender_id) ?? { id: r.sender_id, name: 'Member', username: null, avatarUrl: null },
+          mine: r.sender_id === me,
+          body: r.body,
+          title: pick(r.titles),
+          createdAt: r.created_at,
+        }))
+        .reverse();
+    },
+  });
+}
+
+export function useGroupActions() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const refreshGroups = () => queryClient.invalidateQueries({ queryKey: groupsKey });
+  const db = () => requireSupabase();
+  return {
+    create: useMutation({
+      onSettled: refreshGroups,
+      mutationFn: async ({ name, memberIds }: { name: string; memberIds: string[] }) => {
+        const { data, error } = await db().rpc('create_group', { group_name: name.trim() });
+        if (error) throw error;
+        const gid = data as string;
+        for (const id of memberIds) {
+          const { error: addError } = await db().rpc('add_group_member', { p_group: gid, p_user: id });
+          if (addError) throw addError;
+        }
+        return gid;
+      },
+    }),
+    addMember: useMutation({
+      onSettled: refreshGroups,
+      mutationFn: async ({ groupId, userId }: { groupId: string; userId: string }) => {
+        const { error } = await db().rpc('add_group_member', { p_group: groupId, p_user: userId });
+        if (error) throw error;
+      },
+    }),
+    leave: useMutation({
+      onSettled: refreshGroups,
+      mutationFn: async (groupId: string) => {
+        const { error } = await db().from('group_members').delete().eq('group_id', groupId).eq('user_id', me!);
+        if (error) throw error;
+      },
+    }),
+    send: useMutation({
+      onSettled: (_d, _e, v) => queryClient.invalidateQueries({ queryKey: ['group-chat', v.groupId] }),
+      mutationFn: async ({ groupId, body, title }: { groupId: string; body?: string; title?: PickTitle }) => {
+        const titleId = title ? await importTitle(title) : null;
+        const { error } = await db().from('group_messages').insert({ group_id: groupId, sender_id: me, body: body?.trim() || null, title_id: titleId });
+        if (error) throw error;
+      },
+    }),
+  };
+}
+
+/** "2m", "3h", "Tue" style times for the feed and chat. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}

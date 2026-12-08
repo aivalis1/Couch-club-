@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
@@ -116,8 +116,9 @@ export default function TitlePage() {
               label="Share"
               size="small"
               onPress={() =>
-                Share.share({
-                  message: `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${kind === 'movie' ? 'movie' : 'tv'}/${ref.externalId}`,
+                router.push({
+                  pathname: '/share',
+                  params: { kind, id: ref.externalId, name: title.name, poster: title.posterPath ?? '', year: title.year ? String(title.year) : '' },
                 })
               }
               style={styles.mark}
