@@ -36,6 +36,30 @@ export async function verifyEmailCode(email: string, code: string) {
   if (error) throw error;
 }
 
+/** Email and password sign-in, for phones and the website. */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await requireSupabase().auth.signInWithPassword({ email: email.trim(), password });
+  if (error) {
+    if (/invalid login credentials/i.test(error.message)) {
+      throw new Error('That email and password do not match. New here, or never set a password? Use "Create account" or "Forgot password".');
+    }
+    throw error;
+  }
+}
+
+export const PASSWORD_MIN = 8;
+
+export function passwordProblem(password: string): string | null {
+  if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters for your password.`;
+  return null;
+}
+
+/** Sets the signed-in person's password. Setting the same one again is fine. */
+export async function setPassword(password: string) {
+  const { error } = await requireSupabase().auth.updateUser({ password });
+  if (error && !/different from the old password/i.test(error.message)) throw error;
+}
+
 /** Sign in with Apple is offered on iPhone and iPad only. */
 export async function appleSignInAvailable(): Promise<boolean> {
   if (Platform.OS !== 'ios' || Platform.isTV) return false;

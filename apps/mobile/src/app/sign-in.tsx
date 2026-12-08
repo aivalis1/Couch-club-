@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Wordmark } from '@/components/Logo';
+import { LogoMark } from '@/components/Logo';
 import { FocusButton } from '@/components/FocusButton';
 import { QrCode } from '@/components/QrCode';
 import { Notice, errorText } from '@/components/Notice';
@@ -13,7 +13,10 @@ import {
   cleanCode,
   googleSignInAvailable,
   looksLikeEmail,
+  passwordProblem,
   sendEmailCode,
+  setPassword,
+  signInWithPassword,
   signInWithApple,
   signInWithGoogle,
   verifyEmailCode,
@@ -23,12 +26,17 @@ import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 import { bigScreen, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
+type Mode = 'password' | 'create' | 'reset' | 'code';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPasswordText] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
-  const [busy, setBusy] = useState<'email' | 'code' | 'apple' | 'google' | null>(null);
+  // Phones and the website use a password; a TV (typing with a remote) uses an emailed code.
+  // Making an account and resetting a password both confirm the email with a code first.
+  const [mode, setMode] = useState<Mode>(realTV ? 'code' : 'password');
+  const [busy, setBusy] = useState<'email' | 'code' | 'password' | 'apple' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showApple, setShowApple] = useState(false);
   // On a TV, sign in with your phone first; email stays as a fallback.
@@ -53,9 +61,20 @@ export default function SignIn() {
     }
   };
 
+  const signIn = () =>
+    run('password', async () => {
+      if (!looksLikeEmail(email)) throw new Error('Enter your email address.');
+      if (!password) throw new Error('Enter your password.');
+      await signInWithPassword(email, password);
+    });
+
   const sendCode = () =>
     run('email', async () => {
       if (!looksLikeEmail(email)) throw new Error('Enter your email address.');
+      if (mode === 'create' || mode === 'reset') {
+        const problem = passwordProblem(password);
+        if (problem) throw new Error(problem);
+      }
       await sendEmailCode(email);
       setStep('code');
       setCode('');
@@ -65,14 +84,42 @@ export default function SignIn() {
     run('code', async () => {
       if (cleanCode(code).length < 6) throw new Error('Enter the code from the email.');
       await verifyEmailCode(email, code);
+      if (mode === 'create' || mode === 'reset') await setPassword(password);
     });
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setStep('email');
+    setError(null);
+  };
+  const passwordField = (label: string, isNew: boolean, onSubmit: () => void) => (
+    <>
+      <Text style={[styles.label, styles.gap]}>{label}</Text>
+      <TextField
+        value={password}
+        onChangeText={setPasswordText}
+        placeholder={isNew ? 'At least 8 characters' : 'Your password'}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete={isNew ? 'new-password' : 'current-password'}
+        textContentType={isNew ? 'newPassword' : 'password'}
+        returnKeyType="go"
+        onSubmitEditing={onSubmit}
+        accessibilityLabel={label}
+      />
+    </>
+  );
 
   if (realTV && usePhone) {
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.tvRow}>
           <View style={styles.tvText}>
-            <Wordmark height={isTV ? 64 : 36} style={styles.brand} />
+            <View style={styles.brand}>
+            <LogoMark size={isTV ? 64 : 36} />
+            <Text style={styles.brandText}>Couch Club</Text>
+          </View>
             <Text style={styles.title}>Sign in with your phone</Text>
             <Text style={styles.step}>1  Open Couch Club on your phone</Text>
             <Text style={styles.step}>2  Point your phone's camera at the code, or go to Profile, then Link a TV</Text>
@@ -91,13 +138,23 @@ export default function SignIn() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Wordmark height={isTV ? 64 : 36} style={styles.brand} />
+          <View style={styles.brand}>
+            <LogoMark size={isTV ? 64 : 36} />
+            <Text style={styles.brandText}>Couch Club</Text>
+          </View>
           <Text style={styles.title}>Your shows, your shelves, your friends.</Text>
           <Text style={styles.lead}>
             Free for everyone. Sign in to keep your shelves on every phone and TV you use.
           </Text>
 
           <View style={styles.card}>
+            {step === 'email' && !realTV ? (
+              <View style={styles.modes}>
+                <FocusButton label="Sign in" size="small" variant={mode === 'password' || mode === 'code' ? 'primary' : 'ghost'} onPress={() => switchMode('password')} />
+                <FocusButton label="Create account" size="small" variant={mode === 'create' ? 'primary' : 'ghost'} onPress={() => switchMode('create')} />
+              </View>
+            ) : null}
+            {step === 'email' && mode === 'reset' ? <Text style={styles.label}>Choose a new password. We will email you a code to check it is you.</Text> : null}
             {step === 'email' ? (
               <>
                 <Text style={styles.label}>Email</Text>
@@ -110,18 +167,28 @@ export default function SignIn() {
                   autoComplete="email"
                   keyboardType="email-address"
                   textContentType="emailAddress"
-                  returnKeyType="send"
-                  onSubmitEditing={sendCode}
+                  returnKeyType={mode === 'code' ? 'send' : 'next'}
+                  onSubmitEditing={mode === 'code' ? sendCode : undefined}
                   accessibilityLabel="Email"
                 />
+                {mode === 'password' ? passwordField('Password', false, signIn) : null}
+                {mode === 'create' ? passwordField('Choose a password', true, sendCode) : null}
+                {mode === 'reset' ? passwordField('New password', true, sendCode) : null}
                 <FocusButton
-                  label="Email me a sign-in code"
+                  label={mode === 'password' ? 'Sign in' : mode === 'create' ? 'Create account' : mode === 'reset' ? 'Email me a code' : 'Email me a sign-in code'}
                   variant="primary"
-                  onPress={sendCode}
-                  busy={busy === 'email'}
+                  onPress={mode === 'password' ? signIn : sendCode}
+                  busy={busy === 'password' || busy === 'email'}
                   disabled={!!busy}
                   style={styles.gap}
                 />
+                {!realTV ? (
+                  <View style={styles.row}>
+                    {mode === 'password' ? <FocusButton label="Forgot password?" size="small" variant="ghost" onPress={() => switchMode('reset')} /> : null}
+                    {mode !== 'password' ? <FocusButton label="Back to sign in" size="small" variant="ghost" onPress={() => switchMode('password')} /> : null}
+                    {mode !== 'code' ? <FocusButton label="Email me a code instead" size="small" variant="ghost" onPress={() => switchMode('code')} /> : null}
+                  </View>
+                ) : null}
               </>
             ) : (
               <>
@@ -139,7 +206,7 @@ export default function SignIn() {
                   style={styles.code}
                 />
                 <FocusButton
-                  label="Sign in"
+                  label={mode === 'create' ? 'Confirm and create account' : mode === 'reset' ? 'Confirm and save password' : 'Sign in'}
                   variant="primary"
                   onPress={verify}
                   busy={busy === 'code'}
@@ -206,14 +273,17 @@ const styles = themed(() => ({
     width: '100%',
     alignSelf: 'center',
   },
-  brand: { alignSelf: 'flex-start', marginBottom: isTV ? 8 : 4 },
+  // The logo's own wordmark is white; text in the theme color reads in light mode too.
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: isTV ? 8 : 4 },
+  brandText: { color: colors.text, fontSize: isTV ? 40 : 24, fontWeight: '900', letterSpacing: -0.3 },
   title: { color: colors.text, fontWeight: '800', fontSize: isTV ? 52 : 30, marginTop: spacing.sm },
   lead: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, marginBottom: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: 26, padding: spacing.lg, marginBottom: spacing.md },
   label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, marginBottom: spacing.sm },
   code: { letterSpacing: 8, fontSize: isTV ? 36 : 24, textAlign: 'center' },
   gap: { marginTop: spacing.md },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: spacing.sm },
+  modes: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   or: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.sm },
   apple: { height: 46, width: '100%' },
   hint: { color: colors.textMuted, fontSize: 22, textAlign: 'center' },
