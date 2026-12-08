@@ -11,7 +11,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriends, useGroups, useUnreadGroups, type Person } from '@/lib/friendsApi';
+import { useFeed, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
 import { UnreadBadge } from '@/components/UnreadBadge';
 import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
@@ -175,7 +175,8 @@ function ReelStrip() {
 }
 
 function Feed() {
-  const feed = useFeed();
+  const [scope, setScope] = useState<FeedScope>('friends');
+  const feed = useFeed(scope);
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
   return (
@@ -196,6 +197,10 @@ function Feed() {
             </View>
           </Pressable>
           {!realTV ? <ReelStrip /> : null}
+          <View style={styles.scopes}>
+            <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
+            <FocusButton label="Everyone" size="small" variant={scope === 'everyone' ? 'primary' : 'ghost'} onPress={() => setScope('everyone')} />
+          </View>
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>
@@ -204,13 +209,15 @@ function Feed() {
       ListEmptyComponent={
         feed.isSuccess ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{noFriends ? 'Add your friends' : 'Nothing here yet'}</Text>
+            <Text style={styles.emptyTitle}>{scope === 'everyone' ? 'No public posts yet' : noFriends ? 'Add your friends' : 'Nothing here yet'}</Text>
             <Text style={styles.emptyText}>
-              {noFriends
+              {scope === 'everyone'
+                ? 'Posts shared with everyone on Couch Club show up here. Be the first: pick "Everyone on Couch Club" when you post.'
+                : noFriends
                 ? 'Find friends to see what they are watching and what they recommend.'
                 : 'Share what you are watching, or wait for your friends to post.'}
             </Text>
-            {noFriends ? <FocusButton label="Find friends" variant="primary" onPress={() => router.push('/find')} style={styles.emptyButton} /> : null}
+            {noFriends && scope === 'friends' ? <FocusButton label="Find friends" variant="primary" onPress={() => router.push('/find')} style={styles.emptyButton} /> : null}
           </View>
         ) : undefined
       }
@@ -257,6 +264,7 @@ function Groups() {
 const pad = isTV ? spacing.xl : spacing.md;
 
 const styles = themed(() => ({
+  scopes: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xs },
   screen: { flex: 1 },
   pad: { paddingHorizontal: pad },
   grow: { flex: 1 },

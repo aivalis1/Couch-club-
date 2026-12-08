@@ -7,7 +7,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
-import { useFriendActions, useFriends, usePeopleSearch, type Person } from '@/lib/friendsApi';
+import { useFriendActions, useFriends, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
 import { appLink, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -19,6 +19,7 @@ export default function FindFriends() {
   const [query, setQuery] = useState('');
   const friends = useFriends();
   const search = usePeopleSearch(query);
+  const suggestions = usePeopleSuggestions();
   const actions = useFriendActions();
   const [error, setError] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -41,7 +42,7 @@ export default function FindFriends() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Find friends" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <TextField value={query} onChangeText={setQuery} placeholder="Search by name" autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
+        <TextField value={query} onChangeText={setQuery} placeholder="Search everyone on Couch Club by name" autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
         {error ? <Notice text={error} tone="error" /> : null}
 
         {query.trim().length >= 2 ? (
@@ -70,6 +71,18 @@ export default function FindFriends() {
                 }
               />
             ))}
+          </>
+        ) : null}
+
+        {query.trim().length < 2 && suggestions.data?.some((p) => status(p) === 'none') ? (
+          <>
+            <Text style={styles.label}>PEOPLE ON COUCH CLUB</Text>
+            {suggestions.data
+              .filter((p) => status(p) === 'none')
+              .slice(0, 20)
+              .map((p) => (
+                <PersonRow key={p.id} person={p} right={actionFor(p)} />
+              ))}
           </>
         ) : null}
 

@@ -45,6 +45,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
           </Text>
           <Text style={styles.muted} numberOfLines={1}>
             {verb} · {timeAgo(post.createdAt)}
+            {post.isPublic ? ' · Public' : ''}
           </Text>
         </View>
         {post.mine ? (

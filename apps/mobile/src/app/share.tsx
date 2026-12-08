@@ -35,6 +35,7 @@ export default function ShareScreen() {
   const [recommend, setRecommend] = useState(false);
   const [headline, setHeadline] = useState('');
   const [body, setBody] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [groupIds, setGroupIds] = useState<string[]>(p.group ? [p.group] : []);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +84,16 @@ export default function ShareScreen() {
           <Tick label="Watching now" on={watching} onPress={() => setWatching(!watching)} />
           <Tick label="I recommend this" on={recommend} onPress={() => setRecommend(!recommend)} />
 
+          {posting ? (
+            <>
+              <Text style={styles.label}>Who sees the post</Text>
+              <View style={styles.audience}>
+                <FocusButton label="Friends" size="small" variant={!isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(false)} />
+                <FocusButton label="Everyone on Couch Club" size="small" variant={isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(true)} />
+              </View>
+            </>
+          ) : null}
+
           <TextField value={headline} onChangeText={setHeadline} placeholder="Title (optional)" maxLength={80} />
           <TextField value={body} onChangeText={setBody} placeholder="Say something about it (optional)" maxLength={1000} multiline style={styles.multiline} />
 
@@ -102,7 +113,7 @@ export default function ShareScreen() {
             onPress={() => {
               setError(null);
               share.mutate(
-                { title, watching, recommend, headline, body, groupIds },
+                { title, watching, recommend, headline, body, groupIds, isPublic },
                 { onSuccess: () => router.back(), onError: (err) => setError(errorText(err, 'Could not share that.')) },
               );
             }}
@@ -136,6 +147,7 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const styles = themed(() => ({
+  audience: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
   grow: { flex: 1 },

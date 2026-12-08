@@ -97,6 +97,25 @@ export function usePeopleSearch(query: string) {
   });
 }
 
+/** Newest people on Couch Club, to find without knowing their name. */
+export function usePeopleSuggestions() {
+  const me = useMe();
+  return useQuery({
+    queryKey: ['people-suggestions', me],
+    enabled: !!supabase && !!me,
+    queryFn: async () => {
+      const { data, error } = await requireSupabase()
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .neq('id', me ?? '')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      return (data as ProfileRow[]).map(toPerson);
+    },
+  });
+}
+
 export function useFriendActions() {
   const queryClient = useQueryClient();
   const me = useMe();
@@ -134,11 +153,14 @@ export interface Post {
   likes: number;
   likedByMe: boolean;
   comments: number;
+  /** Everyone on Couch Club can see it, not just friends. */
+  isPublic: boolean;
 }
 
 interface PostRow {
   id: string;
   author_id: string;
+  visibility?: string;
   watching: boolean;
   recommend: boolean;
   headline: string | null;
@@ -152,20 +174,30 @@ interface PostRow {
 export const feedKey = ['feed'] as const;
 
 /** Your friends' posts and your own, newest first. Row-level security decides who sees what. */
-export function useFeed() {
+export type FeedScope = 'friends' | 'everyone';
+
+/**
+ * The feed. Friends: your posts and your friends' (public or not).
+ * Everyone: public posts from anyone on Couch Club.
+ */
+export function useFeed(scope: FeedScope = 'friends') {
   const me = useMe();
+  const friends = useFriends();
+  const friendIds = new Set((friends.data?.friends ?? []).map((f) => f.id));
   return useQuery({
-    queryKey: [...feedKey, me],
-    enabled: !!supabase && !!me,
+    queryKey: [...feedKey, me, scope, scope === 'friends' ? [...friendIds].sort().join(',') : ''],
+    enabled: !!supabase && !!me && (scope === 'everyone' || friends.isSuccess),
     refetchInterval: 60_000,
     queryFn: async (): Promise<Post[]> => {
-      const { data, error } = await requireSupabase()
+      let query = requireSupabase()
         .from('posts')
-        .select(`id, author_id, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
+        .select(`id, author_id, visibility, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
         .order('created_at', { ascending: false })
         .limit(60);
+      if (scope === 'everyone') query = query.eq('visibility', 'public');
+      const { data, error } = await query;
       if (error) throw error;
-      const rows = data as unknown as PostRow[];
+      const rows = (data as unknown as PostRow[]).filter((r) => scope === 'everyone' || r.author_id === me || friendIds.has(r.author_id));
       const authors = await people(rows.map((r) => r.author_id));
       return rows.flatMap((r) => {
         const title = pick(r.titles);
@@ -185,6 +217,7 @@ export function useFeed() {
           likes: likes.length,
           likedByMe: likes.some((l) => l.user_id === me),
           comments: r.post_comments?.length ?? 0,
+          isPublic: r.visibility === 'public',
         }];
       });
     },
@@ -198,6 +231,8 @@ export interface ShareDraft {
   headline: string;
   body: string;
   groupIds: string[];
+  /** Post for everyone on Couch Club, not just friends. */
+  isPublic?: boolean;
 }
 
 /** One way to share: a post on the feed (if watching or recommend is ticked) and a message in each picked group. */
@@ -214,7 +249,7 @@ export function useShare() {
       const headline = d.headline.trim() || null;
       const body = d.body.trim() || null;
       if (d.watching || d.recommend) {
-        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body });
+        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body, visibility: d.isPublic ? 'public' : 'friends' });
         if (error) throw error;
       }
       if (d.groupIds.length) {
