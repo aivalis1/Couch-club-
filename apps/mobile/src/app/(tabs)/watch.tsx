@@ -65,6 +65,10 @@ export default function Watch() {
           <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
         ))}
         {configured && sportsChip === SPORTS ? <Chip label="Sports" on={active === SPORTS} onPress={() => setFilter(SPORTS)} /> : null}
+        {/* Inside a chip, add another row under it. */}
+        {configured && active !== 'all' && active !== SPORTS ? (
+          <Chip label="+ Subcategory" on={false} onPress={() => router.push({ pathname: '/row', params: { category: active } })} />
+        ) : null}
       </ScrollView>
     ) : null;
   const firstName = profile.data?.displayName?.split(/\s+/)[0];
