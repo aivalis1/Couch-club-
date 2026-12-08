@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { TmdbProvider } from './tmdb.ts';
+import { pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -107,4 +107,43 @@ test('TheSportsDB status mapping', () => {
   assert.equal(statusOf(ev('NS')), 'scheduled');
   const done = normalizeEvent({ ...ev('FT'), intHomeScore: '2', intAwayScore: '0', dateEvent: '2026-11-22', strTime: '15:00:00' }, 'epl');
   assert.deepEqual([done.homeScore, done.awayScore, done.startsAt], [2, 0, '2026-11-22T15:00:00.000Z']);
+});
+
+test('TMDB details bring trailer, offers and watch link in one call', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/5': {
+      id: 5, name: 'Only Murders in the Building', first_air_date: '2021-08-31', backdrop_path: '/b.jpg',
+      videos: { results: [
+        { key: 'teaser', site: 'YouTube', type: 'Teaser', official: true },
+        { key: 'fan', site: 'YouTube', type: 'Trailer', official: false },
+        { key: 'main', site: 'YouTube', type: 'Trailer', official: true },
+      ] },
+      'watch/providers': { results: { US: { link: 'https://tmdb.test/watch', flatrate: [{ provider_name: 'Hulu' }] } } },
+    },
+  }, calls));
+  const d = await tmdb.getDetails('show', '5', 'us');
+  assert.equal(d.trailerKey, 'main');
+  assert.equal(d.backdropPath, '/b.jpg');
+  assert.equal(d.watchLink, 'https://tmdb.test/watch');
+  assert.deepEqual(d.offers, [{ service: 'Hulu', offer: 'subscription', country: 'US' }]);
+  assert.ok(calls[0].includes('append_to_response=videos,watch/providers'));
+});
+
+test('trailer picker ignores non-YouTube videos and featurettes', () => {
+  assert.equal(pickTrailer([{ key: 'v', site: 'Vimeo', type: 'Trailer' }, { key: 'f', site: 'YouTube', type: 'Featurette' }]), undefined);
+});
+
+test('TMDB recommendations, keywords and discover', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/movie/1/recommendations': { results: [{ id: 2, media_type: 'movie', title: 'Knives Out' }] },
+    '/search/keyword': { results: [{ id: 9, name: 'whodunit' }] },
+    '/discover/tv': { results: [{ id: 3, name: 'Poker Face' }] },
+  }, calls));
+  assert.deepEqual((await tmdb.recommendations('movie', '1')).map((x) => [x.kind, x.name]), [['movie', 'Knives Out']]);
+  assert.deepEqual(await tmdb.searchKeywords('whodunit'), [{ id: 9, name: 'whodunit' }]);
+  assert.deepEqual((await tmdb.discoverByKeywords('show', [9, 10])).map((x) => [x.kind, x.name]), [['show', 'Poker Face']]);
+  assert.ok(calls.some((c) => c.includes('with_keywords=9%7C10')));
+  assert.deepEqual(await tmdb.discoverByKeywords('show', []), []);
 });

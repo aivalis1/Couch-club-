@@ -1,0 +1,88 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
+
+import { useAuth } from './auth';
+import { requireSupabase, supabase } from './supabase';
+
+export interface Profile {
+  id: string;
+  displayName: string;
+  username: string | null;
+  avatarUrl: string | null;
+  country: string;
+  myServices: string[];
+}
+
+export const profileKey = ['profile'] as const;
+
+const DEMO: Profile = { id: 'demo', displayName: 'You', username: null, avatarUrl: null, country: 'US', myServices: ['netflix'] };
+
+/** The signed-in person's profile. */
+export function useProfile() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: [...profileKey, userId ?? 'demo'],
+    queryFn: async (): Promise<Profile> => {
+      if (!supabase || !userId) return DEMO;
+      const { data, error } = await requireSupabase()
+        .from('profiles')
+        .select('id, display_name, username, avatar_url, country, my_services')
+        .eq('id', userId)
+        .single();
+      if (error) throw error;
+      const fallbackName = session?.user.user_metadata?.full_name ?? session?.user.email?.split('@')[0] ?? 'You';
+      return {
+        id: data.id,
+        displayName: data.display_name || fallbackName,
+        username: data.username,
+        avatarUrl: data.avatar_url,
+        country: data.country ?? 'US',
+        myServices: data.my_services ?? [],
+      };
+    },
+  });
+}
+
+export function useProfileActions() {
+  const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: profileKey });
+
+  const update = async (patch: Record<string, unknown>) => {
+    const id = session?.user.id;
+    if (!id) throw new Error('Sign in first');
+    const { error } = await requireSupabase().from('profiles').update(patch).eq('id', id);
+    if (error) throw error;
+  };
+
+  return {
+    setName: useMutation({ onSettled: refresh, mutationFn: (name: string) => update({ display_name: name.trim().slice(0, 50) || null }) }),
+    setServices: useMutation({ onSettled: refresh, mutationFn: (ids: string[]) => update({ my_services: ids }) }),
+    /** Picks a photo from the library, crops it square, uploads it and puts it on the profile. */
+    pickPhoto: useMutation({
+      onSettled: refresh,
+      mutationFn: async (): Promise<boolean> => {
+        const id = session?.user.id;
+        if (!id) throw new Error('Sign in first');
+        const picked = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.7,
+        });
+        if (picked.canceled || !picked.assets[0]) return false;
+        const asset = picked.assets[0];
+        const type = asset.mimeType ?? 'image/jpeg';
+        const ext = type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
+        const body = await (await fetch(asset.uri)).arrayBuffer();
+        const path = `${id}/avatar-${Date.now()}.${ext}`;
+        const storage = requireSupabase().storage.from('avatars');
+        const { error } = await storage.upload(path, body, { contentType: type, upsert: true });
+        if (error) throw error;
+        await update({ avatar_url: storage.getPublicUrl(path).data.publicUrl });
+        return true;
+      },
+    }),
+  };
+}

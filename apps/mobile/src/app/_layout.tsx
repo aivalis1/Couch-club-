@@ -39,7 +39,9 @@ function AuthGate() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="add-to-shelf" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="title" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="row" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

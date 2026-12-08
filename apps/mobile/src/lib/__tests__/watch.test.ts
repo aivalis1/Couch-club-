@@ -1,0 +1,87 @@
+import type { Category } from '../board';
+import { bestWatchOption, fromBoardTitle, rowWhy, serviceFor, serviceNames, toWatchRows } from '../watch';
+
+const board: Category[] = [
+  {
+    id: 'b',
+    name: 'Comfort',
+    position: 1,
+    shelves: [{ id: 's3', name: 'Sitcoms', position: 0, items: [{ id: 't9', name: 'Parks and Recreation', kind: 'show', externalId: '8592' }] }],
+  },
+  {
+    id: 'a',
+    name: 'Nerdy docs',
+    position: 0,
+    shelves: [
+      { id: 's1', name: 'Architecture', position: 1, items: [] },
+      {
+        id: 's0',
+        name: 'WW2 docs',
+        position: 0,
+        items: [
+          { id: 't1', name: 'The World at War', kind: 'show', year: 1973, externalId: '1', posterPath: '/w.jpg' },
+          { id: 't2', name: 'Not from TMDB', kind: 'show' },
+        ],
+      },
+    ],
+  },
+];
+
+describe('toWatchRows', () => {
+  const rows = toWatchRows(board);
+  it('lists every shelf as a row, in category then shelf order, empty rows included', () => {
+    expect(rows.map((r) => r.id)).toEqual(['s0', 's1', 's3']);
+    expect(rows[0].categoryName).toBe('Nerdy docs');
+  });
+  it('learns only from titles it can ask TMDB about', () => {
+    expect(rows[0].seeds).toEqual([{ kind: 'show', externalId: '1', name: 'The World at War', year: 1973, posterPath: '/w.jpg' }]);
+  });
+  it('skips sports titles', () => {
+    expect(fromBoardTitle({ id: 'x', name: 'Game', kind: 'sport', externalId: '5' })).toBeUndefined();
+  });
+});
+
+describe('rowWhy', () => {
+  it('names up to two loved titles', () => {
+    expect(rowWhy([])).toMatch(/Tell this row/);
+    expect(rowWhy([{ name: 'A' }])).toBe('Because you loved A');
+    expect(rowWhy([{ name: 'A' }, { name: 'B' }])).toBe('Because you loved A and B');
+    expect(rowWhy([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }])).toBe('Because you loved A, B and 2 more');
+  });
+});
+
+describe('services', () => {
+  it('recognises the names TMDB uses', () => {
+    expect(serviceFor('Amazon Prime Video')?.id).toBe('prime');
+    expect(serviceFor('Max Amazon Channel')?.id).toBe('max');
+    expect(serviceFor('Disney Plus')?.id).toBe('disney');
+    expect(serviceFor('Apple TV Plus')?.id).toBe('apple');
+    expect(serviceFor('Peacock Premium')?.id).toBe('peacock');
+    expect(serviceFor('Paramount+ with Showtime')?.id).toBe('paramount');
+    expect(serviceFor('Kanopy')).toBeUndefined();
+  });
+
+  it('puts a service you have first', () => {
+    const offers = [
+      { service: 'Hulu', offer: 'subscription' as const },
+      { service: 'Netflix', offer: 'subscription' as const },
+      { service: 'Apple TV', offer: 'rent' as const },
+    ];
+    expect(bestWatchOption(offers, ['netflix'])).toEqual({ label: 'Watch on Netflix', mine: true });
+    expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false });
+    expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false });
+    expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
+    expect(bestWatchOption([], ['netflix'])).toBeUndefined();
+  });
+
+  it('lists streaming services once, leaving out rent and buy', () => {
+    expect(
+      serviceNames([
+        { service: 'Max', offer: 'subscription' },
+        { service: 'Max Amazon Channel', offer: 'subscription' },
+        { service: 'Apple TV', offer: 'rent' },
+        { service: 'Kanopy', offer: 'free' },
+      ]),
+    ).toEqual(['Max', 'Kanopy']);
+  });
+});

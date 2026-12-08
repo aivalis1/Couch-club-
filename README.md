@@ -30,6 +30,16 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 - Adding a title saves it to the shared catalog through the `catalog-import` function, which fetches the details from TMDB itself, so the app can never write catalog data directly.
 - Without Supabase keys the app still runs in demo mode with the sample board.
 
+## New design: stage 1 (Watch)
+
+The app now follows the design preview. The phone has four tabs, **Friends**, **Watch**, **Search** and **Saved**, and opens on Friends.
+
+- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Tune a row any time to change what it learns from, rename it or delete it. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
+- **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**.
+- **Saved**: what you saved, and what you loved.
+- **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
+- New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
+
 ## Run the app
 
 ```sh
@@ -57,7 +67,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then `supabase functions deploy title-search` and `supabase functions deploy catalog-import`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters` and `title-info`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests

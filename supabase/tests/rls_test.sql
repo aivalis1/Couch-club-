@@ -95,3 +95,17 @@ select pg_temp.expect_eq((select count(*) from shelf_items), 0, 'cannot see some
 
 reset role;
 \echo ALL ACCESS-RULE TESTS PASSED
+
+-- Watch tab: saving without a watch status, and profile photos.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into library_entries (user_id, title_id, saved) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
+select pg_temp.expect_eq((select count(*) from library_entries where saved and status is null), 1, 'a title can be saved with no watch status');
+update library_entries set favorite = true, status = 'watched' where title_id = '10000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from library_entries where saved and favorite), 1, 'loved and saved together');
+select pg_temp.expect_error($$insert into library_entries (user_id, title_id, saved) values ('00000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', true)$$, 'cannot save for someone else');
+update profiles set avatar_url = 'https://example.test/a.jpg', display_name = 'Three' where id = auth.uid();
+select pg_temp.expect_eq((select count(*) from profiles where id = auth.uid() and avatar_url is not null), 1, 'owner sets a profile photo');
+update profiles set avatar_url = 'x' where id = '00000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.expect_eq((select count(*) from profiles where id = '00000000-0000-0000-0000-000000000001' and avatar_url is not null), 0, 'cannot change someone else''s photo');
