@@ -68,8 +68,10 @@ export default function GameScreen() {
         ) : null}
 
         <Text style={styles.help}>
-          {options.length
+          {options.length > 1
             ? `Each ${game.leagueName ?? 'league'} game airs on one of these, and it changes week to week. Not sure which? Look it up:`
+            : options.length
+            ? 'Not showing there? Look up who has this game:'
             : 'Find out which channel or app has this game:'}
         </Text>
         <FocusButton label="Find where this game is on" variant="ghost" onPress={() => open([gameSearchUrl(game!.homeTeamName, game!.awayTeamName)])} />
