@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
+import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
 import { pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
@@ -159,4 +159,25 @@ test('TheSportsDB team search covers any league, with league and sport', async (
   assert.deepEqual([last.status, last.homeScore, last.leagueName], ['final', 2, 'Greek Superleague']);
   assert.deepEqual(await sdb.searchTeams('o'), []);
   assert.deepEqual(await sdb.teamsInLeague('../x'), []);
+});
+
+test('team search finds other spellings in the browse leagues and drops non-matches', async () => {
+  const sdb = new TheSportsDbProvider('spell-test', fakeFetch({
+    // The free key answers every search with Arsenal.
+    'searchteams.php': { teams: [{ idTeam: '133604', strTeam: 'Arsenal', idLeague: '4328' }] },
+    'lookup_all_teams.php?id=4336': { teams: [
+      { idTeam: '133775', strTeam: 'Olympiakos', strAlternate: 'Olympiacos Piraeus, Ολυμπιακός', idLeague: '4336', strLeague: 'Greek Superleague', strSport: 'Soccer' },
+      { idTeam: '133776', strTeam: 'PAOK', strAlternate: 'PAOK FC', idLeague: '4336' },
+    ] },
+  }));
+  assert.deepEqual((await sdb.searchTeams('Olympiacos')).map((t) => t.name), ['Olympiakos']);
+  assert.deepEqual((await sdb.searchTeams('olympiakós')).map((t) => t.name), ['Olympiakos']);
+  assert.deepEqual((await sdb.searchTeams('Arsenal')).map((t) => t.name), ['Arsenal']);
+  assert.deepEqual(await sdb.searchTeams('Real Madrid'), []);
+});
+
+test('loose names ignore accents, club suffixes and k/c spellings', () => {
+  assert.equal(looseName('Olympiakós FC'), looseName('Olympiacos'));
+  assert.equal(looseName('Panathinaikos'), looseName('Panathinaicos'));
+  assert.notEqual(looseName('PAOK'), looseName('AEK'));
 });
