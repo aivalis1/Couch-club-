@@ -67,7 +67,7 @@ export default function Friends() {
 function SegmentButton({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: 'play' }) {
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.segment, on && styles.segmentOn]}>
-      {icon ? <Ionicons name={icon} size={14} color={on ? colors.onAccent : colors.textMuted} /> : null}
+      {icon ? <Ionicons name={icon} size={14} color={on ? colors.background : colors.textMuted} /> : null}
       <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label}</Text>
     </Pressable>
   );
@@ -273,7 +273,9 @@ const styles = themed(() => ({
   segments: {
     flexDirection: 'row',
     marginHorizontal: pad,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glass,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
     borderRadius: 999,
     padding: 4,
     marginBottom: spacing.sm,
@@ -287,9 +289,9 @@ const styles = themed(() => ({
     flexDirection: 'row',
     gap: 6,
   },
-  segmentOn: { backgroundColor: colors.accent },
+  segmentOn: { backgroundColor: colors.text },
   segmentText: { color: colors.textMuted, fontWeight: '700', fontSize: 14 },
-  segmentTextOn: { color: colors.onAccent },
+  segmentTextOn: { color: colors.background },
   strip: { marginBottom: spacing.md },
   stripHead: {
     flexDirection: 'row',
@@ -457,7 +459,7 @@ const styles = themed(() => ({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#5B4BC4',
+    backgroundColor: '#1F6B5E',
     alignItems: 'center',
     justifyContent: 'center',
   },

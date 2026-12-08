@@ -27,35 +27,45 @@ export interface Palette {
   shadow: string;
   /** For the + button and other gradient fills. */
   brandGradient: [string, string, string];
+  /** Frosted see-through fill for chips, pills and secondary buttons. */
+  glass: string;
+  glassBorder: string;
+  /** The floating tab bar. */
+  tabBar: string;
 }
 
 const dark: Palette = {
   scheme: 'dark',
-  background: '#12151C',
-  backgroundGradient: ['#1B1530', '#12151C', '#0F1B1C'],
-  surface: '#1E2430',
-  surfaceRaised: '#283040',
-  border: '#2E3542',
+  // Warm charcoal, with a soft glow at the top of the page.
+  background: '#121212',
+  backgroundGradient: ['#3A2E28', '#1A1716', '#121212'],
+  surface: '#1E1C1B',
+  surfaceRaised: '#2A2725',
+  border: '#33302D',
   text: '#F4F1EC',
-  textMuted: '#A3A6B4',
+  textMuted: '#A9A39C',
   accent: '#FF6B5E',
   onAccent: '#14161C',
   teal: '#3FD6B2',
   focus: '#FFFFFF',
-  danger: '#FF8A8A',
-  dangerSurface: '#3A1F2A',
+  danger: '#FF8A7E',
+  dangerSurface: '#3A2320',
   successSurface: '#1D3A33',
   shadow: '#000000',
   brandGradient: ['#FF6B5E', '#FF9A6B', '#3FD6B2'],
+  glass: 'rgba(255,255,255,0.10)',
+  glassBorder: 'rgba(255,255,255,0.16)',
+  tabBar: 'rgba(40,36,33,0.94)',
 };
 
 const light: Palette = {
   scheme: 'light',
-  background: '#F5EEF7',
-  backgroundGradient: ['#FCE4EC', '#EFE6FB', '#DDF6EF'],
+  // Clean white and light grey, with a faint warm cream at the top.
+  background: '#F4F4F3',
+  backgroundGradient: ['#F7F1EA', '#F6F6F5', '#F2F3F4'],
   surface: '#FFFFFF',
-  surfaceRaised: '#F3EEF7',
-  border: '#E6E1EE',
+  surfaceRaised: '#EFEFEE',
+  border: '#E3E3E1',
   text: '#14161C',
   textMuted: '#5F6372',
   // A deeper coral, so coral text stays readable on white.
@@ -63,11 +73,14 @@ const light: Palette = {
   onAccent: '#FFFFFF',
   teal: '#0F8C70',
   focus: '#14161C',
-  danger: '#C62828',
-  dangerSurface: '#FDE3E3',
-  successSurface: '#DDF6EF',
-  shadow: '#7A5A8C',
+  danger: '#B3261E',
+  dangerSurface: '#FBEAE6',
+  successSurface: '#DDF3EC',
+  shadow: '#1E2430',
   brandGradient: ['#FF6B5E', '#FF9A6B', '#3FD6B2'],
+  glass: 'rgba(20,22,28,0.06)',
+  glassBorder: 'rgba(20,22,28,0.10)',
+  tabBar: 'rgba(255,255,255,0.96)',
 };
 
 let current: Palette = dark;
