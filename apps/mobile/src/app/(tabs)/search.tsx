@@ -69,7 +69,7 @@ export default function Search() {
 }
 
 const styles = themed(() => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1 },
   body: { flex: 1, paddingHorizontal: isTV ? spacing.xl : spacing.md },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
   spinner: { marginVertical: spacing.md },

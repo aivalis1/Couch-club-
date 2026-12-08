@@ -8,7 +8,7 @@ const isTV = Platform.isTV;
 interface Props {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'light' | 'glass';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'light' | 'glass' | 'photoGlass';
   size?: 'normal' | 'small';
   disabled?: boolean;
   busy?: boolean;
@@ -19,17 +19,7 @@ interface Props {
 }
 
 /** A button that works with touch and with a TV remote (white outline when focused). */
-export function FocusButton({
-  label,
-  onPress,
-  variant = 'secondary',
-  size = 'normal',
-  disabled,
-  busy,
-  accessibilityLabel,
-  preferFocus,
-  style,
-}: Props) {
+export function FocusButton({ label, onPress, variant = 'secondary', size = 'normal', disabled, busy, accessibilityLabel, preferFocus, style }: Props) {
   const [focused, setFocused] = useState(false);
   const inactive = disabled || busy;
 
@@ -53,13 +43,17 @@ export function FocusButton({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={variant === 'primary' || variant === 'light' ? colors.onAccent : colors.text} />
+        <ActivityIndicator
+          color={variant === 'primary' ? colors.onAccent : variant === 'light' ? PHOTO_DARK : variant === 'photoGlass' ? '#FFFFFF' : colors.text}
+        />
       ) : (
         <Text
           style={[
             styles.label,
             size === 'small' && styles.smallLabel,
-            (variant === 'primary' || variant === 'light') && styles.primaryLabel,
+            variant === 'primary' && styles.primaryLabel,
+            variant === 'light' && styles.lightLabel,
+            variant === 'photoGlass' && styles.photoLabel,
             variant === 'danger' && styles.dangerLabel,
           ]}
           numberOfLines={1}
@@ -71,9 +65,12 @@ export function FocusButton({
   );
 }
 
+// Buttons over pictures look the same in light and dark.
+const PHOTO_DARK = '#14161C';
+
 const styles = themed(() => ({
   base: {
-    borderRadius: isTV ? 14 : 10,
+    borderRadius: isTV ? 14 : 999,
     borderWidth: 3,
     borderColor: 'transparent',
     paddingHorizontal: isTV ? spacing.lg : spacing.md,
@@ -91,13 +88,21 @@ const styles = themed(() => ({
   secondary: { backgroundColor: colors.surfaceRaised },
   danger: { backgroundColor: colors.dangerSurface },
   ghost: { backgroundColor: 'transparent' },
+  glass: {
+    backgroundColor: colors.scheme === 'dark' ? 'rgba(244,241,236,0.16)' : 'rgba(255,255,255,0.7)',
+  },
   // For buttons over pictures: solid cream, and see-through.
-  light: { backgroundColor: colors.text, ...depth.button },
-  glass: { backgroundColor: colors.scheme === 'dark' ? 'rgba(244,241,236,0.16)' : 'rgba(255,255,255,0.7)' },
-  focused: { borderColor: colors.focus, transform: [{ scale: isTV ? 1.05 : 0.98 }] },
+  light: { backgroundColor: '#F4F1EC', ...depth.button },
+  photoGlass: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  focused: {
+    borderColor: colors.focus,
+    transform: [{ scale: isTV ? 1.05 : 0.98 }],
+  },
   disabled: { opacity: 0.45 },
   label: { color: colors.text, fontSize: isTV ? 24 : 16, fontWeight: '700' },
   smallLabel: { fontSize: isTV ? 20 : 14 },
   primaryLabel: { color: colors.onAccent },
+  lightLabel: { color: PHOTO_DARK },
+  photoLabel: { color: '#FFFFFF' },
   dangerLabel: { color: colors.danger },
 }));

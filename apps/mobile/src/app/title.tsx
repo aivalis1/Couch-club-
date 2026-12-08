@@ -188,7 +188,7 @@ const styles = themed(() => ({
   grow: { flex: 1 },
   tvWatch: { color: colors.accent, fontSize: 26, fontWeight: '800' },
   toTv: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  tvPrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, marginTop: spacing.md },
+  tvPrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 22, padding: spacing.md, marginTop: spacing.md },
   tvPromptText: { color: colors.text, fontSize: 22, flex: 1 },
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },

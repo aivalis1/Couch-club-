@@ -234,6 +234,6 @@ const styles = themed(() => ({
   note: { color: '#fff', fontSize: 14, fontStyle: 'italic' },
   name: { color: '#fff', fontSize: 26, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
   meta: { color: '#E2DFF5', fontSize: 13 },
-  watch: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 18, height: 42, borderRadius: 12, marginTop: spacing.sm },
+  watch: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 18, height: 42, borderRadius: 21, marginTop: spacing.sm },
   watchText: { color: colors.onAccent, fontWeight: '800', fontSize: 15 },
 }));

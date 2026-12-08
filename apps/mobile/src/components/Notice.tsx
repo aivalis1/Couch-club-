@@ -26,7 +26,7 @@ export function errorText(err: unknown, fallback = 'Something went wrong. Try ag
 const styles = themed(() => ({
   box: {
     backgroundColor: colors.surface,
-    borderRadius: 10,
+    borderRadius: 16,
     padding: spacing.md,
     marginVertical: spacing.sm,
   },

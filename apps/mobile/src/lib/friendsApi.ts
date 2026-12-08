@@ -6,7 +6,7 @@ import { toBoardTitle, type TitleRow } from './catalog';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
 
-const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, external_ids ( provider, external_id ) )';
+const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id ) )';
 
 export interface Person {
   id: string;

@@ -68,7 +68,7 @@ export default function Saved() {
 }
 
 const styles = themed(() => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1 },
   chips: { flexDirection: 'row', paddingBottom: spacing.sm },
   spinner: { marginTop: spacing.xl },
   empty: { paddingTop: spacing.xl, alignItems: 'flex-start' },

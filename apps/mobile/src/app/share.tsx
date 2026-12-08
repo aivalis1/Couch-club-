@@ -141,7 +141,7 @@ const styles = themed(() => ({
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '800', marginTop: spacing.md, letterSpacing: 0.5 },
   muted: { color: colors.textMuted, fontSize: 14 },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
-  tick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
   tickOn: { borderColor: colors.accent },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },

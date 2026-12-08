@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -16,7 +17,7 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
-import { colors, spacing, themed } from '@/lib/theme';
+import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 
@@ -38,21 +39,27 @@ export default function Watch() {
 
   const insets = useSafeAreaInsets();
   const header = (
-    <TabHeader
-      title="Watch"
-      right={configured ? <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} /> : null}
-    />
+    <TabHeader title="Watch" right={configured ? <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} /> : null} />
   );
   const heroRow = !inSports ? visible[0] : undefined;
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
-        {heroRow ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
+        {heroRow && isTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {heroRow && !isTV ? <Hero row={heroRow} topInset={0} /> : null}
         {!configured ? (
           <View style={styles.pad}>
             <Notice text="Demo mode. Add your Supabase keys to apps/mobile/.env.local to sign in and get real picks." />
           </View>
+        ) : null}
+
+        {!isTV ? (
+          <Pressable accessibilityRole="search" onPress={() => router.navigate('/search')} style={[styles.search, depth.card]}>
+            <Ionicons name="search" size={18} color={colors.textMuted} />
+            <Text style={styles.searchText}>Search shows and films</Text>
+          </Pressable>
         ) : null}
 
         {categories.length > 0 ? (
@@ -76,9 +83,7 @@ export default function Watch() {
         {watch.isSuccess && watch.rows.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Make your first row</Text>
-            <Text style={styles.emptyText}>
-              Name a row like "Murder mysteries", tick a few you loved, and Couch Club fills it with what to watch next.
-            </Text>
+            <Text style={styles.emptyText}>Name a row like "Murder mysteries", tick a few you loved, and Couch Club fills it with what to watch next.</Text>
             <FocusButton label="Make a row" variant="primary" preferFocus onPress={() => router.push('/row')} style={styles.emptyButton} />
           </View>
         ) : null}
@@ -97,7 +102,7 @@ export default function Watch() {
  * The top pick, full width: its backdrop runs under the header and fades into the page,
  * with the title and a Watch button that opens the streaming app.
  */
-function Hero({ row, header, topInset }: { row: WatchRow; header: ReactNode; topInset: number }) {
+function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; topInset: number }) {
   const picks = useRowPicks(row);
   const title = picks.data?.find((p) => p.backdropPath) ?? picks.data?.[0];
   const profile = useProfile();
@@ -107,18 +112,26 @@ function Hero({ row, header, topInset }: { row: WatchRow; header: ReactNode; top
   const art = backdropUrl(title?.backdropPath);
   const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
   const links = title ? watchUrls(watch, title.name, info.data?.watchLink) : [];
-  const meta = title
-    ? [title.year, title.kind === 'movie' ? 'Film' : 'Series', info.data?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')
-    : '';
+  const meta = title ? [title.year, title.kind === 'movie' ? 'Film' : 'Series', info.data?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : '';
 
   return (
-    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }]}>
-      {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : <View style={[StyleSheet.absoluteFill, styles.heroBlank]} />}
+    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster]]}>
+      {art ? (
+        <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.heroBlank]} />
+      )}
       {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
-      <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} />
-      <LinearGradient colors={['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background]} locations={[0, 0.6, 1]} style={styles.heroBottomFade} />
-      {isTV ? <LinearGradient colors={['rgba(11,13,17,0.9)', 'rgba(11,13,17,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
-      <View style={{ paddingTop: topInset }}>{header}</View>
+      {header ? <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} /> : null}
+      <LinearGradient
+        colors={isTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
+        locations={[0, 0.6, 1]}
+        style={styles.heroBottomFade}
+      />
+      {isTV ? (
+        <LinearGradient colors={['rgba(11,13,17,0.9)', 'rgba(11,13,17,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0 }} style={StyleSheet.absoluteFill} />
+      ) : null}
+      {header ? <View style={{ paddingTop: topInset }}>{header}</View> : null}
       <View style={styles.heroSpacer} />
       {title ? (
         <View style={styles.heroText}>
@@ -137,11 +150,11 @@ function Hero({ row, header, topInset }: { row: WatchRow; header: ReactNode; top
             />
             <FocusButton
               label={marks.saved ? 'Saved ✓' : '+ Save'}
-              variant="glass"
+              variant="photoGlass"
               busy={actions.setSaved.isPending}
               onPress={() => actions.setSaved.mutate({ title, saved: !marks.saved })}
             />
-            <FocusButton label="More" variant="glass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} />
+            <FocusButton label="More" variant="photoGlass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} />
           </View>
         </View>
       ) : null}
@@ -184,7 +197,11 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
           renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item, row.id)} />}
           ListEmptyComponent={<Text style={styles.rowEmptyText}>No new picks right now. Love a few more to widen it.</Text>}
-          getItemLayout={(_, index) => ({ length: PICK_WIDTH + spacing.sm, offset: (PICK_WIDTH + spacing.sm) * index, index })}
+          getItemLayout={(_, index) => ({
+            length: PICK_WIDTH + spacing.sm,
+            offset: (PICK_WIDTH + spacing.sm) * index,
+            index,
+          })}
         />
       )}
     </View>
@@ -192,27 +209,76 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
 }
 
 const pad = isTV ? spacing.xl : spacing.md;
-const HERO_HEIGHT = isTV ? 620 : 500;
+const HERO_HEIGHT = isTV ? 620 : 440;
 
 const styles = themed(() => ({
-  screen: { flex: 1, backgroundColor: colors.background },
-  body: { paddingBottom: spacing.xl },
+  screen: { flex: 1 },
+  body: { paddingBottom: spacing.xl * 2 },
   pad: { paddingHorizontal: pad },
   chips: { paddingHorizontal: pad, paddingTop: spacing.xs },
   spinner: { marginTop: spacing.xl },
   empty: { padding: pad, paddingTop: spacing.xl, maxWidth: 640 },
-  emptyTitle: { color: colors.text, fontSize: isTV ? 44 : 26, fontWeight: '800' },
-  emptyText: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, lineHeight: isTV ? 34 : 22 },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: isTV ? 44 : 26,
+    fontWeight: '800',
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: isTV ? 24 : 16,
+    marginTop: spacing.sm,
+    lineHeight: isTV ? 34 : 22,
+  },
   emptyButton: { marginTop: spacing.lg, alignSelf: 'flex-start' },
-  hero: { width: '100%', backgroundColor: colors.background, justifyContent: 'flex-end' },
+  hero: {
+    width: '100%',
+    backgroundColor: colors.background,
+    justifyContent: 'flex-end',
+  },
+  heroCard: {
+    width: undefined,
+    marginHorizontal: pad,
+    marginTop: spacing.xs,
+    borderRadius: 28,
+    overflow: 'hidden',
+    backgroundColor: '#1E2430',
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: pad,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    height: 48,
+    borderRadius: 24,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  searchText: { color: colors.textMuted, fontSize: 15 },
   heroBlank: { backgroundColor: colors.surface },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
-  heroBottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
+  heroBottomFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '65%',
+  },
   heroSpacer: { flex: 1 },
-  heroText: { paddingHorizontal: pad, paddingBottom: spacing.md, maxWidth: isTV ? 900 : undefined },
-  heroKicker: { color: colors.accent, fontSize: isTV ? 18 : 11, fontWeight: '800', letterSpacing: 1.5 },
+  heroText: {
+    paddingHorizontal: pad,
+    paddingBottom: spacing.md,
+    maxWidth: isTV ? 900 : undefined,
+  },
+  heroKicker: {
+    color: '#FF8A7E',
+    fontSize: isTV ? 18 : 11,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
   heroTitle: {
-    color: colors.text,
+    color: '#F4F1EC',
     fontSize: isTV ? 72 : 42,
     lineHeight: isTV ? 76 : 44,
     fontWeight: '900',
@@ -222,18 +288,41 @@ const styles = themed(() => ({
     textShadowRadius: 18,
     textShadowOffset: { width: 0, height: 4 },
   },
-  heroMeta: { color: 'rgba(244,241,236,0.8)', fontSize: isTV ? 22 : 14, fontWeight: '500', marginTop: 6 },
+  heroMeta: {
+    color: 'rgba(244,241,236,0.8)',
+    fontSize: isTV ? 22 : 14,
+    fontWeight: '500',
+    marginTop: 6,
+  },
   heroButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroWatch: { flexGrow: isTV ? 0 : 1 },
   row: { marginTop: spacing.lg },
-  rowHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: pad, paddingRight: spacing.xs, marginBottom: spacing.sm },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: pad,
+    paddingRight: spacing.xs,
+    marginBottom: spacing.sm,
+  },
   rowTitles: { flex: 1 },
-  rowCategory: { color: colors.accent, fontSize: isTV ? 16 : 10, fontWeight: '800', letterSpacing: 1.5 },
+  rowCategory: {
+    color: colors.accent,
+    fontSize: isTV ? 16 : 10,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
   rowName: { color: colors.text, fontSize: isTV ? 30 : 19, fontWeight: '800' },
   rowWhy: { color: colors.textMuted, fontSize: isTV ? 18 : 12, marginTop: 2 },
   rowList: { paddingHorizontal: pad },
   rowSpinner: { marginVertical: spacing.lg },
   rowError: { color: colors.danger, paddingHorizontal: pad },
-  rowEmpty: { marginHorizontal: pad, padding: spacing.md, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, borderStyle: 'dashed' },
+  rowEmpty: {
+    marginHorizontal: pad,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
   rowEmptyText: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
 }));

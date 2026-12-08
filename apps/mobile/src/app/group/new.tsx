@@ -63,7 +63,7 @@ const styles = themed(() => ({
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
   muted: { color: colors.textMuted, fontSize: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.sm, borderWidth: 1.5, borderColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.sm, borderWidth: 1.5, borderColor: 'transparent' },
   rowOn: { borderColor: colors.accent },
   name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, textAlign: 'center', color: colors.onAccent, fontWeight: '900', overflow: 'hidden' },

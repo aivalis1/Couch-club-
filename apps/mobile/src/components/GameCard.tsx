@@ -40,7 +40,7 @@ export function GameCard({ game, live, width }: { game: Fixture; live?: boolean;
 }
 
 const styles = themed(() => ({
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: spacing.sm },
+  card: { backgroundColor: colors.surface, borderRadius: 22, padding: spacing.md, gap: spacing.sm },
   liveCard: { borderWidth: 1.5, borderColor: '#FF5A5A' },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   live: { color: '#FF5A5A', fontWeight: '900', fontSize: isTV ? 18 : 12, letterSpacing: 1 },

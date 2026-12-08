@@ -20,7 +20,7 @@ export function PersonRow({ person, right }: { person: Person; right?: ReactNode
 }
 
 const styles = themed(() => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.sm, paddingLeft: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 22, padding: spacing.sm, paddingLeft: spacing.md },
   grow: { flex: 1 },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   muted: { color: colors.textMuted, fontSize: 14 },

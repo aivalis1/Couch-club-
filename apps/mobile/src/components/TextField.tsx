@@ -30,7 +30,7 @@ const styles = themed(() => ({
   input: {
     backgroundColor: colors.surface,
     color: colors.text,
-    borderRadius: isTV ? 14 : 10,
+    borderRadius: isTV ? 14 : 16,
     borderWidth: 2,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,

@@ -78,7 +78,7 @@ const styles = themed(() => ({
   vList: { paddingHorizontal: pad, gap: spacing.sm },
   team: { alignItems: 'center', width: isTV ? 120 : 72, gap: 4 },
   teamName: { color: colors.textMuted, fontSize: isTV ? 16 : 11, fontWeight: '600' },
-  prompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
+  prompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
   promptTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   muted: { color: colors.textMuted, fontSize: 13 },
   padded: { paddingHorizontal: pad },

@@ -1,17 +1,18 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
-import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
-import { colors, spacing, themed } from '@/lib/theme';
+import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -21,6 +22,7 @@ export default function ProfileScreen() {
   const { session, configured } = useAuth();
   const profile = useProfile();
   const actions = useProfileActions();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -34,117 +36,192 @@ export default function ProfileScreen() {
   const services = (me?.myServices ?? []).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
   const report = { onError: (err: unknown) => setError(errorText(err)) };
 
+  const changePhoto = () => {
+    setError(null);
+    actions.pickPhoto.mutate(undefined, {
+      ...report,
+      onSuccess: (changed) => changed && setNotice('Photo updated.'),
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScreenHeader title="Profile" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <View style={styles.photoRow}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {/* A gradient cover with the photo sitting on its edge, like a social profile. */}
+        <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, { paddingTop: insets.top }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            style={styles.back}
+            hitSlop={8}
+          >
+            <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+          </Pressable>
+        </LinearGradient>
+        <View style={styles.identity}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change profile photo"
             disabled={!configured || isTV}
-            onPress={() => {
-              setError(null);
-              actions.pickPhoto.mutate(undefined, { ...report, onSuccess: (changed) => changed && setNotice('Photo updated.') });
-            }}
+            onPress={changePhoto}
+            style={styles.photoRing}
           >
-            <Avatar name={me?.displayName ?? 'You'} url={me?.avatarUrl} size={isTV ? 140 : 96} />
+            <Avatar name={me?.displayName ?? 'You'} url={me?.avatarUrl} size={isTV ? 140 : 104} />
           </Pressable>
-          <View style={styles.photoText}>
-            <Text style={styles.name}>{me?.displayName ?? ' '}</Text>
-            <Text style={styles.muted}>{session?.user.email ?? ''}</Text>
-            {!isTV ? (
-              <FocusButton
-                label={me?.avatarUrl ? 'Change photo' : 'Add a photo'}
-                size="small"
-                busy={actions.pickPhoto.isPending}
-                disabled={!configured}
-                onPress={() => actions.pickPhoto.mutate(undefined, { ...report, onSuccess: (changed) => changed && setNotice('Photo updated.') })}
-                style={styles.photoButton}
-              />
-            ) : null}
-          </View>
+          <Text style={styles.name} accessibilityRole="header">
+            {me?.displayName ?? ' '}
+          </Text>
+          <Text style={styles.muted}>{session?.user.email ?? ''}</Text>
+          {!isTV ? (
+            <FocusButton
+              label={me?.avatarUrl ? 'Change photo' : 'Add a photo'}
+              size="small"
+              busy={actions.pickPhoto.isPending}
+              disabled={!configured}
+              onPress={changePhoto}
+              style={styles.photoButton}
+            />
+          ) : null}
         </View>
-        <Text style={styles.muted}>Your photo and name show on your posts in the Friends feed.</Text>
+        <View style={styles.body}>
+          <Text style={[styles.muted, styles.center]}>Your photo and name show on your posts in the Friends feed.</Text>
 
-        <Text style={styles.label}>Name</Text>
-        <View style={styles.nameRow}>
-          <TextField value={name} onChangeText={setName} maxLength={50} style={styles.grow} placeholder="Your name" />
-          <FocusButton
-            label="Save"
-            busy={actions.setName.isPending}
-            disabled={!configured || !name.trim() || name.trim() === me?.displayName}
-            onPress={() => actions.setName.mutate(name, { ...report, onSuccess: () => setNotice('Name saved.') })}
-          />
-        </View>
-
-        <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={styles.card}>
-          <View style={styles.grow}>
-            <Text style={styles.cardTitle}>My services</Text>
-            <Text style={styles.muted} numberOfLines={2}>
-              {services.length ? services.join(', ') : 'Tell us what you pay for, so Watch puts those first'}
-            </Text>
+          <Text style={styles.label}>Name</Text>
+          <View style={styles.nameRow}>
+            <TextField value={name} onChangeText={setName} maxLength={50} style={styles.grow} placeholder="Your name" />
+            <FocusButton
+              label="Save"
+              busy={actions.setName.isPending}
+              disabled={!configured || !name.trim() || name.trim() === me?.displayName}
+              onPress={() =>
+                actions.setName.mutate(name, {
+                  ...report,
+                  onSuccess: () => setNotice('Name saved.'),
+                })
+              }
+            />
           </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
 
-        {!isTV ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={styles.card}>
             <View style={styles.grow}>
-              <Text style={styles.cardTitle}>Link a TV</Text>
-              <Text style={styles.muted}>Sign in on Apple TV or Google TV with the code on screen</Text>
+              <Text style={styles.cardTitle}>My services</Text>
+              <Text style={styles.muted} numberOfLines={2}>
+                {services.length ? services.join(', ') : 'Tell us what you pay for, so Watch puts those first'}
+              </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
           </Pressable>
-        ) : null}
 
-        {notice ? <Notice text={notice} tone="success" /> : null}
-        {error ? <Notice text={error} tone="error" /> : null}
+          {!isTV ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Link a TV</Text>
+                <Text style={styles.muted}>Sign in on Apple TV or Google TV with the code on screen</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
 
-        <Text style={styles.free}>Couch Club is free. Every feature is unlocked.</Text>
-        {configured ? (
-          <FocusButton
-            label="Sign out"
-            variant="danger"
-            busy={signingOut}
-            onPress={async () => {
-              setSigningOut(true);
-              try {
-                await signOut();
-              } catch (err) {
-                setError(errorText(err));
-                setSigningOut(false);
-              }
-            }}
-            style={styles.signOut}
-          />
-        ) : null}
+          {notice ? <Notice text={notice} tone="success" /> : null}
+          {error ? <Notice text={error} tone="error" /> : null}
+
+          <Text style={styles.free}>Couch Club is free. Every feature is unlocked.</Text>
+          {configured ? (
+            <FocusButton
+              label="Sign out"
+              variant="danger"
+              busy={signingOut}
+              onPress={async () => {
+                setSigningOut(true);
+                try {
+                  await signOut();
+                } catch (err) {
+                  setError(errorText(err));
+                  setSigningOut(false);
+                }
+              }}
+              style={styles.signOut}
+            />
+          ) : null}
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
-  body: { padding: isTV ? spacing.xl : spacing.lg, gap: spacing.sm, maxWidth: 720 },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  photoText: { flex: 1 },
-  photoButton: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  name: { color: colors.text, fontSize: isTV ? 36 : 22, fontWeight: '800' },
+  scroll: { paddingBottom: spacing.xl },
+  cover: {
+    height: isTV ? 260 : 190,
+    borderBottomLeftRadius: 36,
+    borderBottomRightRadius: 36,
+  },
+  back: {
+    marginLeft: spacing.md,
+    marginTop: spacing.sm,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  identity: {
+    alignItems: 'center',
+    marginTop: isTV ? -76 : -58,
+    paddingHorizontal: spacing.lg,
+  },
+  photoRing: {
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: colors.background,
+    ...depth.card,
+  },
+  center: { textAlign: 'center' },
+  body: {
+    padding: isTV ? spacing.xl : spacing.lg,
+    gap: spacing.sm,
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  photoButton: { marginTop: spacing.sm },
+  name: {
+    color: colors.text,
+    fontSize: isTV ? 36 : 24,
+    fontWeight: '900',
+    marginTop: spacing.sm,
+  },
   muted: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
-  label: { color: colors.textMuted, fontSize: isTV ? 20 : 13, fontWeight: '700', marginTop: spacing.md },
+  label: {
+    color: colors.textMuted,
+    fontSize: isTV ? 20 : 13,
+    fontWeight: '700',
+    marginTop: spacing.md,
+  },
   nameRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   grow: { flex: 1 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 22,
     padding: spacing.md,
     marginTop: spacing.md,
+    ...depth.card,
   },
-  cardTitle: { color: colors.text, fontSize: isTV ? 26 : 17, fontWeight: '700' },
+  cardTitle: {
+    color: colors.text,
+    fontSize: isTV ? 26 : 17,
+    fontWeight: '700',
+  },
   chevron: { color: colors.textMuted, fontSize: 28, marginLeft: spacing.sm },
-  free: { color: colors.textMuted, fontSize: isTV ? 20 : 14, marginTop: spacing.lg },
+  free: {
+    color: colors.textMuted,
+    fontSize: isTV ? 20 : 14,
+    marginTop: spacing.lg,
+  },
   signOut: { alignSelf: 'flex-start', marginTop: spacing.sm },
 }));

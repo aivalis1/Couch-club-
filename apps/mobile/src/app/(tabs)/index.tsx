@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,9 +12,10 @@ import { Notice, errorText } from '@/components/Notice';
 import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriends, useGroups } from '@/lib/friendsApi';
+import { useFeed, useFriends, useGroups, type Person } from '@/lib/friendsApi';
 import { useReels } from '@/lib/reels';
-import { colors, spacing, themed } from '@/lib/theme';
+import { useProfile } from '@/lib/profileApi';
+import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -71,6 +73,58 @@ function SegmentButton({ label, on, onPress, icon }: { label: string; on: boolea
   );
 }
 
+/** The row of friends along the top, each in a gradient ring, with you first to post. */
+function FriendsRow() {
+  const friends = useFriends();
+  const profile = useProfile();
+  const list = friends.data?.friends ?? [];
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendsRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Post what you're watching" onPress={() => router.push('/share')} style={styles.story}>
+        <View style={styles.storyRingPlain}>
+          <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={58} />
+          <View style={styles.storyPlus}>
+            <Ionicons name="add" size={14} color="#FFFFFF" />
+          </View>
+        </View>
+        <Text style={styles.storyName} numberOfLines={1}>
+          You
+        </Text>
+      </Pressable>
+      {list.map((f) => (
+        <FriendBubble key={f.id} person={f} />
+      ))}
+      <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} style={styles.story}>
+        <View style={[styles.storyRingPlain, styles.storyAdd]}>
+          <Ionicons name="person-add-outline" size={22} color={colors.textMuted} />
+        </View>
+        <Text style={styles.storyName}>Find</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+function FriendBubble({ person }: { person: Person }) {
+  const first = person.name.split(/\s+/)[0] ?? person.name;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${person.name}'s reels`}
+      onPress={() => router.push({ pathname: '/reels', params: { mode: 'friends' } })}
+      style={styles.story}
+    >
+      <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.storyRing}>
+        <View style={styles.storyGap}>
+          <Avatar name={person.name} url={person.avatarUrl} size={58} />
+        </View>
+      </LinearGradient>
+      <Text style={styles.storyName} numberOfLines={1}>
+        {first}
+      </Text>
+    </Pressable>
+  );
+}
+
 function ReelStrip() {
   const { reels } = useReels('you');
   const friendReels = useReels('friends').reels;
@@ -90,7 +144,15 @@ function ReelStrip() {
             key={`${r.title.kind}:${r.title.externalId}`}
             accessibilityRole="button"
             accessibilityLabel={`Play ${r.title.name} trailer`}
-            onPress={() => router.push({ pathname: '/reels', params: { mode: i < Math.min(3, friendReels.length) ? 'friends' : 'you', start: r.title.externalId } })}
+            onPress={() =>
+              router.push({
+                pathname: '/reels',
+                params: {
+                  mode: i < Math.min(3, friendReels.length) ? 'friends' : 'you',
+                  start: r.title.externalId,
+                },
+              })
+            }
             style={styles.reelTile}
           >
             {pickPoster(r.title, 'w185') ? <Image source={pickPoster(r.title, 'w185')} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
@@ -122,11 +184,15 @@ function Feed() {
       onRefresh={() => feed.refetch()}
       ListHeaderComponent={
         <View>
-          {!isTV ? <ReelStrip /> : null}
-          <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={styles.compose}>
+          {!isTV ? <FriendsRow /> : null}
+          <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={[styles.compose, depth.card]}>
+            <Ionicons name="sparkles" size={18} color={colors.accent} />
             <Text style={styles.composeText}>What are you watching?</Text>
-            <Text style={styles.composeButton}>Post</Text>
+            <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.composeButton}>
+              <Text style={styles.composeButtonText}>Post</Text>
+            </LinearGradient>
           </Pressable>
+          {!isTV ? <ReelStrip /> : null}
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>
@@ -186,7 +252,7 @@ function Groups() {
 const pad = isTV ? spacing.xl : spacing.md;
 
 const styles = themed(() => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1 },
   pad: { paddingHorizontal: pad },
   grow: { flex: 1 },
   findButton: { padding: 4 },
@@ -204,44 +270,196 @@ const styles = themed(() => ({
     overflow: 'hidden',
     paddingHorizontal: 4,
   },
-  segments: { flexDirection: 'row', marginHorizontal: pad, backgroundColor: colors.surface, borderRadius: 12, padding: 4, marginBottom: spacing.sm },
-  segment: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  segments: {
+    flexDirection: 'row',
+    marginHorizontal: pad,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    padding: 4,
+    marginBottom: spacing.sm,
+  },
+  segment: {
+    flex: 1,
+    height: 36,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
   segmentOn: { backgroundColor: colors.accent },
   segmentText: { color: colors.textMuted, fontWeight: '700', fontSize: 14 },
   segmentTextOn: { color: colors.onAccent },
   strip: { marginBottom: spacing.md },
-  stripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+  stripHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
   stripTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
   link: { color: colors.accent, fontWeight: '700', fontSize: 13 },
   stripList: { gap: spacing.sm },
-  reelTile: { width: 92, height: 150, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.accent },
-  reelPlay: { position: 'absolute', left: 6, bottom: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
-  reelFriend: { position: 'absolute', top: 6, left: 6, borderWidth: 2, borderColor: colors.background, borderRadius: 13 },
-  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.md },
-  compose: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm },
+  reelTile: {
+    width: 92,
+    height: 150,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.accent,
+  },
+  reelPlay: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reelFriend: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    borderWidth: 2,
+    borderColor: colors.background,
+    borderRadius: 13,
+  },
+  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg },
+  compose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    paddingLeft: spacing.md,
+    paddingRight: 6,
+    height: 54,
+    marginBottom: spacing.md,
+  },
   composeText: { flex: 1, color: colors.textMuted, fontSize: 15 },
-  composeButton: { color: colors.onAccent, backgroundColor: colors.accent, fontWeight: '800', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, overflow: 'hidden' },
+  composeButton: {
+    paddingHorizontal: 18,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composeButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  friendsRow: {
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  story: { alignItems: 'center', width: 70 },
+  storyRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyGap: {
+    padding: 2,
+    borderRadius: 32,
+    backgroundColor: colors.background,
+  },
+  storyRingPlain: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyAdd: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.textMuted,
+  },
+  storyPlus: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyName: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
+    maxWidth: 70,
+  },
   empty: { paddingTop: spacing.lg },
   emptyTitle: { color: colors.text, fontSize: 22, fontWeight: '800' },
-  emptyText: { color: colors.textMuted, fontSize: 15, marginTop: spacing.sm, lineHeight: 21 },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: 15,
+    marginTop: spacing.sm,
+    lineHeight: 21,
+  },
   emptyButton: { marginTop: spacing.md, alignSelf: 'flex-start' },
-  card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.md, gap: spacing.sm },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardLine: { color: colors.textMuted, fontSize: 14 },
   bold: { color: colors.text, fontWeight: '800' },
   muted: { color: colors.textMuted, fontSize: 13 },
   headline: { color: colors.text, fontSize: 17, fontWeight: '800' },
   body: { color: colors.text, fontSize: 15, lineHeight: 21 },
-  titleCard: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: spacing.sm, alignItems: 'center' },
+  titleCard: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
+    padding: spacing.sm,
+    alignItems: 'center',
+  },
   titleName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   tags: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
-  tag: { color: colors.teal, backgroundColor: colors.successSurface, fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  tag: {
+    color: colors.teal,
+    backgroundColor: colors.successSurface,
+    fontSize: 10,
+    fontWeight: '800',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
   tagRec: { color: colors.accent, backgroundColor: colors.dangerSurface },
   cardActions: { flexDirection: 'row', gap: spacing.lg, paddingTop: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   newGroup: { alignSelf: 'flex-start', marginVertical: spacing.md },
-  groupRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md },
-  groupIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
-  groupInitial: { color: colors.text, fontWeight: '900', fontSize: 18 },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: 22,
+    padding: spacing.md,
+  },
+  groupIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#5B4BC4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupInitial: { color: '#FFFFFF', fontWeight: '900', fontSize: 18 },
 }));

@@ -24,6 +24,10 @@ export function Avatar({ name, url, size = 36 }: { name: string; url?: string | 
 
 const styles = themed(() => ({
   base: { backgroundColor: colors.surfaceRaised },
-  fallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B4BC4' },
-  initials: { color: colors.text, fontWeight: '800' },
+  fallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#5B4BC4',
+  },
+  initials: { color: '#FFFFFF', fontWeight: '800' },
 }));

@@ -208,7 +208,7 @@ const styles = themed(() => ({
   brand: { alignSelf: 'flex-start', marginBottom: isTV ? 8 : 4 },
   title: { color: colors.text, fontWeight: '800', fontSize: isTV ? 52 : 30, marginTop: spacing.sm },
   lead: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, marginBottom: spacing.lg },
-  card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, marginBottom: spacing.md },
+  card: { backgroundColor: colors.surface, borderRadius: 26, padding: spacing.lg, marginBottom: spacing.md },
   label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, marginBottom: spacing.sm },
   code: { letterSpacing: 8, fontSize: isTV ? 36 : 24, textAlign: 'center' },
   gap: { marginTop: spacing.md },

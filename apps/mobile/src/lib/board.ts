@@ -8,6 +8,8 @@ export interface BoardTitle {
   posterUrl?: string;
   /** TMDB poster path, kept so a title can be opened or shared again. */
   posterPath?: string;
+  /** TMDB backdrop path: the wide still used for big feed cards. */
+  backdropPath?: string;
   /** The title's TMDB id, used to ask for picks based on it. */
   externalId?: string;
   /** ISO date of the newest unwatched episode, if any. */

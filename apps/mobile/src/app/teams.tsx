@@ -102,7 +102,7 @@ const styles = themed(() => ({
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
   muted: { color: colors.textMuted, fontSize: 13 },
   grow: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, padding: spacing.sm, paddingRight: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 22, padding: spacing.sm, paddingRight: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
   rowOn: { borderColor: colors.accent },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },

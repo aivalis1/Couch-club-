@@ -3,11 +3,11 @@ import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
-import { colors, themed } from '@/lib/theme';
+import { colors, setScheme, themed } from '@/lib/theme';
 
 // Closes the Google sign-in popup when the app runs on the web.
 WebBrowser.maybeCompleteAuthSession();
@@ -50,13 +50,17 @@ function AuthGate() {
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
+  // The phone's light or dark setting picks the palette; the TV stays dark.
+  // Styles are read when screens render, so a change re-mounts the screens.
+  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  setScheme(scheme);
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <SafeAreaProvider>
-          <StatusBar style="light" />
-          <AuthGate />
+          <StatusBar style={colors.scheme === 'dark' ? 'light' : 'dark'} />
+          <AuthGate key={colors.scheme} />
         </SafeAreaProvider>
       </AuthProvider>
     </QueryClientProvider>

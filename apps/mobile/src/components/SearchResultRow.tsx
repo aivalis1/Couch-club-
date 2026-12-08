@@ -64,7 +64,7 @@ const styles = themed(() => ({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 3,
     borderColor: 'transparent',
     marginBottom: spacing.xs,
