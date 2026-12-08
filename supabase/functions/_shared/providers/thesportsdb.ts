@@ -79,8 +79,9 @@ function toIsoUtc(e: SdbEvent): string {
 
 export function statusOf(e: SdbEvent): FixtureStatus {
   const s = (e.strStatus ?? '').toLowerCase();
-  if (['ft', 'aet', 'pen', 'match finished', 'final', 'finished'].some((x) => s === x || s.startsWith(x))) return 'final';
-  if (s.includes('postponed') || s.includes('cancel')) return 'postponed';
+  if (['ft', 'aet', 'pen', 'match finished', 'final', 'finished', 'awd', 'awarded', 'wo'].some((x) => s === x || s.startsWith(x))) return 'final';
+  // PST postponed, CANC cancelled, ABD abandoned, SUSP suspended: not being played now.
+  if (['pst', 'postp', 'canc', 'abd', 'aband', 'susp'].some((x) => s.startsWith(x)) || s.includes('postponed') || s.includes('cancel')) return 'postponed';
   if (s && !['ns', 'not started', 'scheduled', 'tbd'].includes(s)) return 'live';
   return 'scheduled';
 }

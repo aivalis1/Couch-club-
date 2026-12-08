@@ -37,10 +37,14 @@ export function parseSportsRequest(body: unknown): SportsRequest | undefined {
 // from kick-off until it is marked final, or for three hours at most.
 const ON_FOR_MS = 3 * 60 * 60 * 1000;
 
+// A game the feed still calls live long after kick-off is a stale status, not a game on now.
+const LIVE_AT_MOST_MS = 6 * 60 * 60 * 1000;
+
 export function isOnNow(f: ProviderFixture, now: number): boolean {
-  if (f.status === 'live') return true;
-  if (f.status !== 'scheduled' || !f.startsAt) return false;
+  if (f.status !== 'live' && f.status !== 'scheduled') return false;
+  if (!f.startsAt) return f.status === 'live';
   const start = Date.parse(f.startsAt);
+  if (f.status === 'live') return now - start < LIVE_AT_MOST_MS;
   return start <= now && now - start < ON_FOR_MS;
 }
 

@@ -103,6 +103,10 @@ test('TheSportsDB status mapping', () => {
   assert.equal(statusOf(ev('FT')), 'final');
   assert.equal(statusOf(ev('Match Finished')), 'final');
   assert.equal(statusOf(ev('Postponed')), 'postponed');
+  assert.equal(statusOf(ev('PST')), 'postponed');
+  assert.equal(statusOf(ev('CANC')), 'postponed');
+  assert.equal(statusOf(ev('ABD')), 'postponed');
+  assert.equal(statusOf(ev('AWD')), 'final');
   assert.equal(statusOf(ev('2H')), 'live');
   assert.equal(statusOf(ev('NS')), 'scheduled');
   const done = normalizeEvent({ ...ev('FT'), intHomeScore: '2', intAwayScore: '0', dateEvent: '2026-11-22', strTime: '15:00:00' }, 'epl');
