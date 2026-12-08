@@ -1,0 +1,13 @@
+{
+  "name": "couch-club",
+  "private": true,
+  "scripts": {
+    "test:providers": "node --test supabase/functions/_shared/providers/*.test.ts",
+    "typecheck:providers": "tsc -p supabase/functions/tsconfig.json",
+    "test:db": "supabase/tests/run.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "~6.0.3"
+  }
+}
