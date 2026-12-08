@@ -42,7 +42,7 @@ export function SportsSection({ showUpcoming }: { showUpcoming: boolean }) {
       <View style={styles.headRow}>
         <Text style={styles.title}>Your teams</Text>
         <Pressable onPress={() => router.push('/teams')} hitSlop={8}>
-          <Text style={styles.link}>Edit</Text>
+          <Text style={styles.link}>Add more teams</Text>
         </Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
