@@ -30,7 +30,7 @@ export function fromSearchResult(r: SearchResult): PickTitle {
 /** A catalog title as a pick; undefined for titles that did not come from TMDB. */
 export function fromBoardTitle(t: BoardTitle): PickTitle | undefined {
   if (!t.externalId || t.kind === 'sport') return undefined;
-  return { kind: t.kind, externalId: t.externalId, name: t.name, year: t.year, posterPath: t.posterPath };
+  return { kind: t.kind, externalId: t.externalId, name: t.name, year: t.year, posterPath: t.posterPath, backdropPath: t.backdropPath };
 }
 
 /** One row on the Watch tab: the shelf, the titles it learns from, and its chip. */

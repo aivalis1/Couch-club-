@@ -8,7 +8,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/lib/auth';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -64,10 +64,10 @@ export default function Services() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.lg, gap: spacing.md, maxWidth: 900 },
   help: { color: colors.textMuted, fontSize: isTV ? 22 : 15, lineHeight: isTV ? 30 : 21 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   save: { alignSelf: 'flex-start' },
-});
+}));

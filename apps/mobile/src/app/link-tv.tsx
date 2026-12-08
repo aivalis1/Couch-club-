@@ -8,7 +8,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useApproveTv } from '@/lib/tvApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 /** Phone: approve the code on the TV, so the TV signs in to this account. Opened by the TV's QR code too. */
 export default function LinkTv() {
@@ -47,9 +47,9 @@ export default function LinkTv() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: spacing.lg, gap: spacing.md },
   help: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
   code: { fontSize: 28, letterSpacing: 6, textAlign: 'center' },
-});
+}));

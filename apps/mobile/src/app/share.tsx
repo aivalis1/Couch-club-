@@ -13,7 +13,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 
 const isTV = Platform.isTV;
@@ -125,13 +125,13 @@ export default function ShareScreen() {
 function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[styles.tick, on && styles.tickOn]}>
-      <View style={[styles.box, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={colors.background} /> : null}</View>
+      <View style={[styles.box, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : null}</View>
       <Text style={styles.tickLabel}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
   grow: { flex: 1 },
@@ -141,10 +141,10 @@ const styles = StyleSheet.create({
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '800', marginTop: spacing.md, letterSpacing: 0.5 },
   muted: { color: colors.textMuted, fontSize: 14 },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
-  tick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
   tickOn: { borderColor: colors.accent },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   tickLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
   outside: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center', padding: spacing.md },
-});
+}));

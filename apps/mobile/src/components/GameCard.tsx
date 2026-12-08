@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { kickoffLabel, scoreLine, type Fixture } from '@/lib/sportsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -39,8 +39,8 @@ export function GameCard({ game, live, width }: { game: Fixture; live?: boolean;
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: spacing.sm },
+const styles = themed(() => ({
+  card: { backgroundColor: colors.surface, borderRadius: 22, padding: spacing.md, gap: spacing.sm },
   liveCard: { borderWidth: 1.5, borderColor: '#FF5A5A' },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   live: { color: '#FF5A5A', fontWeight: '900', fontSize: isTV ? 18 : 12, letterSpacing: 1 },
@@ -52,4 +52,4 @@ const styles = StyleSheet.create({
   score: { color: colors.text, fontWeight: '900', fontSize: isTV ? 32 : 20, minWidth: 54, textAlign: 'center' },
   fallback: { backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   fallbackText: { color: colors.text, fontWeight: '800' },
-});
+}));

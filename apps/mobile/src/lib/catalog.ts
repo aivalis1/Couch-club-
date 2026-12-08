@@ -30,6 +30,7 @@ export interface TitleRow {
   name: string;
   year: number | null;
   poster_path: string | null;
+  backdrop_path?: string | null;
   external_ids?: { provider: string; external_id: string }[] | null;
 }
 export interface ShelfItemRow {
@@ -62,6 +63,7 @@ export function toBoardTitle(row: TitleRow): BoardTitle {
     year: row.year ?? undefined,
     posterUrl: posterUrl(row.poster_path),
     posterPath: row.poster_path ?? undefined,
+    backdropPath: row.backdrop_path ?? undefined,
     externalId: tmdbId(row),
   };
 }

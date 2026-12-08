@@ -1,6 +1,6 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 /**
  * Data-source credit required by TMDB's free API terms. Where-to-watch data
@@ -17,7 +17,7 @@ export function Attribution() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   box: { paddingHorizontal: spacing.md, paddingVertical: spacing.lg },
   text: { color: colors.textMuted, fontSize: Platform.isTV ? 18 : 12, marginBottom: spacing.xs },
-});
+}));

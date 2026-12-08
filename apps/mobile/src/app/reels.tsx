@@ -9,7 +9,7 @@ import { WebView } from 'react-native-webview';
 import { Avatar } from '@/components/Avatar';
 import { useProfile } from '@/lib/profileApi';
 import { useReels, type Reel, type ReelMode } from '@/lib/reels';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { openTitle } from '@/lib/openTitle';
 import { pickPoster, refKey } from '@/lib/watch';
 import { useMarks, useTitleActions, useTitleInfo } from '@/lib/watchApi';
@@ -190,7 +190,7 @@ function ReelPage({ reel, active, height, width, bottom }: { reel: Reel; active:
         </Text>
         <Text style={styles.meta}>{[reel.title.year, reel.title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ')}</Text>
         <Pressable accessibilityRole="button" onPress={() => openTitle(reel.title)} style={styles.watch}>
-          <Ionicons name="play" size={18} color={colors.background} />
+          <Ionicons name="play" size={18} color={colors.onAccent} />
           <Text style={styles.watchText}>Watch</Text>
         </Pressable>
       </View>
@@ -209,7 +209,7 @@ function SideButton({ icon, label, onPress, color = '#fff' }: { icon: keyof type
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: '#000' },
   empty: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   emptyText: { color: colors.textMuted, fontSize: 16, textAlign: 'center', lineHeight: 22 },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   mode: { paddingHorizontal: 14, height: 32, borderRadius: 9, justifyContent: 'center' },
   modeOn: { backgroundColor: colors.accent },
   modeText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  modeTextOn: { color: colors.background },
+  modeTextOn: { color: colors.onAccent },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   video: { position: 'absolute', left: 0, right: 0, top: '22%', height: '40%', backgroundColor: 'transparent' },
   pausedIcon: { position: 'absolute', top: '45%', alignSelf: 'center', width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
@@ -234,6 +234,6 @@ const styles = StyleSheet.create({
   note: { color: '#fff', fontSize: 14, fontStyle: 'italic' },
   name: { color: '#fff', fontSize: 26, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
   meta: { color: '#E2DFF5', fontSize: 13 },
-  watch: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 18, height: 42, borderRadius: 12, marginTop: spacing.sm },
-  watchText: { color: colors.background, fontWeight: '800', fontSize: 15 },
-});
+  watch: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 18, height: 42, borderRadius: 21, marginTop: spacing.sm },
+  watchText: { color: colors.onAccent, fontWeight: '800', fontSize: 15 },
+}));

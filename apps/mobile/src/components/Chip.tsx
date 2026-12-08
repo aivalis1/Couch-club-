@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -24,7 +24,7 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   chip: {
     borderRadius: 999,
     borderWidth: 1.5,
@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   },
   on: { backgroundColor: colors.accent, borderColor: colors.accent },
   focused: { borderColor: colors.focus },
-  label: { color: '#CFCBE6', fontSize: isTV ? 22 : 14, fontWeight: '700' },
-  onLabel: { color: colors.background },
-});
+  label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, fontWeight: '700' },
+  onLabel: { color: colors.onAccent },
+}));

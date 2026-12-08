@@ -1,6 +1,6 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 /** A one-line message: errors in red, everything else muted. */
 export function Notice({ text, tone = 'info' }: { text: string; tone?: 'info' | 'error' | 'success' }) {
@@ -23,10 +23,10 @@ export function errorText(err: unknown, fallback = 'Something went wrong. Try ag
   return fallback;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   box: {
     backgroundColor: colors.surface,
-    borderRadius: 10,
+    borderRadius: 16,
     padding: spacing.md,
     marginVertical: spacing.sm,
   },
@@ -34,4 +34,4 @@ const styles = StyleSheet.create({
   success: { backgroundColor: colors.successSurface },
   text: { color: colors.text, fontSize: Platform.isTV ? 22 : 15 },
   errorText: { color: colors.danger },
-});
+}));

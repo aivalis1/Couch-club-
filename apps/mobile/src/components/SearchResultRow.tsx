@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { posterUrl, type SearchResult } from '@/lib/catalog';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 const THUMB_W = isTV ? 96 : 56;
@@ -58,13 +58,13 @@ export function SearchResultRow({ result, action, actionTone = 'accent', disable
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 3,
     borderColor: 'transparent',
     marginBottom: spacing.xs,
@@ -79,4 +79,4 @@ const styles = StyleSheet.create({
   action: { color: colors.accent, fontSize: isTV ? 22 : 15, fontWeight: '700' },
   muted: { color: colors.textMuted },
   error: { color: colors.danger },
-});
+}));

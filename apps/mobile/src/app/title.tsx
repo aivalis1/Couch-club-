@@ -8,7 +8,7 @@ import { Attribution } from '@/components/Attribution';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useSendToTv } from '@/lib/tvApi';
@@ -174,7 +174,7 @@ export default function TitlePage() {
 
 const pad = isTV ? spacing.xl : spacing.md;
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingBottom: spacing.xl },
   art: { height: isTV ? 480 : 240, backgroundColor: colors.surface },
@@ -188,10 +188,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   tvWatch: { color: colors.accent, fontSize: 26, fontWeight: '800' },
   toTv: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  tvPrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, marginTop: spacing.md },
+  tvPrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: 22, padding: spacing.md, marginTop: spacing.md },
   tvPromptText: { color: colors.text, fontSize: 22, flex: 1 },
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   mark: { flexGrow: 1 },
-  overview: { color: '#DCD9EE', fontSize: isTV ? 24 : 15, lineHeight: isTV ? 34 : 22, marginTop: spacing.lg },
-});
+  overview: { color: colors.text, fontSize: isTV ? 24 : 15, lineHeight: isTV ? 34 : 22, marginTop: spacing.lg },
+}));

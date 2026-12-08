@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { spacing } from '@/lib/theme';
+import { spacing, themed } from '@/lib/theme';
 import { FocusButton } from './FocusButton';
 import { TextField } from './TextField';
 
@@ -52,7 +52,7 @@ export function NameForm({ initial = '', placeholder, submitLabel, busy, autoFoc
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   field: { flex: 1, minWidth: 0 },
-});
+}));

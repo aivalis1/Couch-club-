@@ -9,7 +9,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { openTeam } from '@/lib/openTeam';
 import { useFollowActions, useFollows, useLeagues, useLeagueTeams, useTeamSearch, type Team } from '@/lib/sportsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
 
@@ -96,19 +96,19 @@ function TeamRow({ team, on, onToggle }: { team: Team; on: boolean; onToggle: ()
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: spacing.md },
   muted: { color: colors.textMuted, fontSize: 13 },
   grow: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, padding: spacing.sm, paddingRight: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 22, padding: spacing.sm, paddingRight: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
   rowOn: { borderColor: colors.accent },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   check: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   checkText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  checkTextOn: { color: colors.background },
+  checkTextOn: { color: colors.onAccent },
   credit: { color: colors.textMuted, fontSize: 11, marginTop: spacing.lg },
-});
+}));

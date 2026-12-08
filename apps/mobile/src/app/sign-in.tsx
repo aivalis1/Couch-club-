@@ -18,7 +18,7 @@ import {
   signInWithGoogle,
   verifyEmailCode,
 } from '@/lib/authActions';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 
 const isTV = Platform.isTV;
@@ -197,7 +197,7 @@ export default function SignIn() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     padding: isTV ? spacing.xl * 2 : spacing.lg,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   brand: { alignSelf: 'flex-start', marginBottom: isTV ? 8 : 4 },
   title: { color: colors.text, fontWeight: '800', fontSize: isTV ? 52 : 30, marginTop: spacing.sm },
   lead: { color: colors.textMuted, fontSize: isTV ? 24 : 16, marginTop: spacing.sm, marginBottom: spacing.lg },
-  card: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, marginBottom: spacing.md },
+  card: { backgroundColor: colors.surface, borderRadius: 26, padding: spacing.lg, marginBottom: spacing.md },
   label: { color: colors.textMuted, fontSize: isTV ? 22 : 14, marginBottom: spacing.sm },
   code: { letterSpacing: 8, fontSize: isTV ? 36 : 24, textAlign: 'center' },
   gap: { marginTop: spacing.md },
@@ -220,4 +220,4 @@ const styles = StyleSheet.create({
   tvText: { maxWidth: 820 },
   step: { color: colors.text, fontSize: 26, marginTop: spacing.md },
   tvCode: { color: colors.accent, fontSize: 56, fontWeight: '900', letterSpacing: 8, marginTop: spacing.xl },
-});
+}));

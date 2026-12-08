@@ -10,7 +10,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { openTitle } from '@/lib/openTitle';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
 
@@ -68,10 +68,10 @@ export default function Search() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const styles = themed(() => ({
+  screen: { flex: 1 },
   body: { flex: 1, paddingHorizontal: isTV ? spacing.xl : spacing.md },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
   spinner: { marginVertical: spacing.md },
   empty: { color: colors.textMuted, fontSize: isTV ? 24 : 15, textAlign: 'center', marginTop: spacing.lg },
-});
+}));

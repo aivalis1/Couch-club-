@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { themed } from '@/lib/theme';
 
 /** A QR code drawn with plain views, on a white card with a quiet zone. */
 export function QrCode({ value, size = 280 }: { value: string; size?: number }) {
@@ -26,7 +27,7 @@ export function QrCode({ value, size = 280 }: { value: string; size?: number }) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   card: { backgroundColor: '#fff', borderRadius: 16, alignSelf: 'flex-start' },
   row: { flexDirection: 'row' },
-});
+}));

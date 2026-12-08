@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 
 import { openTeam } from '@/lib/openTeam';
 import { useFollows, useMyGames } from '@/lib/sportsApi';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, themed } from '@/lib/theme';
 import { GameCard, TeamBadge } from './GameCard';
 
 const isTV = Platform.isTV;
@@ -69,7 +69,7 @@ export function SportsSection({ showUpcoming }: { showUpcoming: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   section: { marginTop: spacing.lg },
   title: { color: colors.text, fontSize: isTV ? 30 : 19, fontWeight: '800', paddingHorizontal: pad, marginBottom: spacing.sm, marginTop: spacing.sm },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: pad },
@@ -78,8 +78,8 @@ const styles = StyleSheet.create({
   vList: { paddingHorizontal: pad, gap: spacing.sm },
   team: { alignItems: 'center', width: isTV ? 120 : 72, gap: 4 },
   teamName: { color: colors.textMuted, fontSize: isTV ? 16 : 11, fontWeight: '600' },
-  prompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
+  prompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
   promptTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   muted: { color: colors.textMuted, fontSize: 13 },
   padded: { paddingHorizontal: pad },
-});
+}));
