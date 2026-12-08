@@ -109,3 +109,15 @@ CI runs all three on every push and pull request.
 
 - **TMDB**: free for non-commercial use with attribution, which is how Couch Club uses it today. The app shows TMDB's logo notice and credits JustWatch for where-to-watch data. If Couch Club ever charges money or shows ads, it needs a TMDB commercial license first.
 - **TheSportsDB**: free key for development; the paid tier adds full schedules and live scores.
+
+## Website
+
+The same app runs in a browser at **https://aivalis1.github.io/couch-club-/**, built with Expo's web support (react-native-web) and published to GitHub Pages by `.github/workflows/website.yml` on every push to `main`.
+
+- Sign in with an emailed code or Google. Sign in with Apple stays on iPhone.
+- On a wide screen the app keeps its phone layout, centered.
+- **Watch** opens the streaming service's website, since a browser can't open its app.
+- **Reels** play the trailer in the page, starting muted (browsers block sound until you tap); tap Sound to unmute.
+- **Share** uses the browser's share sheet where there is one, and otherwise copies the text.
+- Build it yourself: `cd apps/mobile && WEB_BASE_URL=/couch-club- npx expo export --platform web` (leave out `WEB_BASE_URL` to serve from a site root).
+- Google sign-in on the web needs `https://aivalis1.github.io/couch-club-/auth-callback` in Supabase under Authentication > URL Configuration > Redirect URLs.

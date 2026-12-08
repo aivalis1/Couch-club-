@@ -60,7 +60,16 @@ export default function RootLayout() {
       <AuthProvider>
         <SafeAreaProvider>
           <StatusBar style={colors.scheme === 'dark' ? 'light' : 'dark'} />
-          <AuthGate key={colors.scheme} />
+          {Platform.OS === 'web' ? (
+            // On a wide browser window the app stays phone-width, centered.
+            <View style={styles.webPage}>
+              <View style={styles.webColumn}>
+                <AuthGate key={colors.scheme} />
+              </View>
+            </View>
+          ) : (
+            <AuthGate key={colors.scheme} />
+          )}
         </SafeAreaProvider>
       </AuthProvider>
     </QueryClientProvider>
@@ -68,5 +77,7 @@ export default function RootLayout() {
 }
 
 const styles = themed(() => ({
+  webPage: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
+  webColumn: { flex: 1, width: '100%', maxWidth: 560, overflow: 'hidden' },
   loading: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
 }));

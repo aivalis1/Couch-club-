@@ -68,6 +68,16 @@ export const googleSignInAvailable = () => !Platform.isTV;
 
 export async function signInWithGoogle(): Promise<'done' | 'cancelled'> {
   const supabase = requireSupabase();
+  if (Platform.OS === 'web') {
+    // On the web the whole page goes to Google and comes back to /auth-callback,
+    // where the Supabase client picks up the code from the address bar.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: new URL('auth-callback', webBase()).toString() },
+    });
+    if (error) throw error;
+    return 'done';
+  }
   const redirectTo = Linking.createURL('auth-callback');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -91,4 +101,10 @@ export async function signInWithGoogle(): Promise<'done' | 'cancelled'> {
 export async function signOut() {
   const { error } = await requireSupabase().auth.signOut();
   if (error) throw error;
+}
+
+/** The site's root on the web, including the folder it is served from (like /couch-club-/). */
+function webBase(): string {
+  const base = process.env.EXPO_BASE_URL ?? '';
+  return `${window.location.origin}${base.replace(/\/$/, '')}/`;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
@@ -8,6 +8,7 @@ import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useFriendActions, useFriends, usePeopleSearch, type Person } from '@/lib/friendsApi';
+import { appLink, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = Platform.isTV;
@@ -19,6 +20,7 @@ export default function FindFriends() {
   const search = usePeopleSearch(query);
   const actions = useFriendActions();
   const [error, setError] = useState<string | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const report = { onError: (err: unknown) => setError(errorText(err)) };
 
   const f = friends.data;
@@ -72,8 +74,11 @@ export default function FindFriends() {
 
         <Text style={styles.label}>INVITE</Text>
         <FocusButton
-          label="Invite friends to Couch Club"
-          onPress={() => Share.share({ message: 'Join me on Couch Club so we can share what we are watching: https://couchclub.app' })}
+          label={inviteCopied ? 'Invite link copied' : 'Invite friends to Couch Club'}
+          onPress={async () => {
+            const result = await shareOut(`Join me on Couch Club so we can share what we are watching: ${appLink()}`);
+            setInviteCopied(result === 'copied');
+          }}
         />
 
         {f?.sent.length ? (

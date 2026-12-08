@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
@@ -13,6 +13,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
+import { shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 
@@ -29,6 +30,7 @@ export default function ShareScreen() {
     p.id && p.kind ? { kind: p.kind === 'movie' ? 'movie' : 'show', externalId: p.id, name: p.name ?? '', posterPath: p.poster || undefined, year: p.year ? Number(p.year) : undefined } : undefined,
   );
   const [watching, setWatching] = useState(true);
+  const [copied, setCopied] = useState(false);
   const [recommend, setRecommend] = useState(false);
   const [headline, setHeadline] = useState('');
   const [body, setBody] = useState('');
@@ -106,15 +108,16 @@ export default function ShareScreen() {
           />
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              Share.share({
-                message: `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
-              })
-            }
+            onPress={async () => {
+              const result = await shareOut(
+                `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
+              );
+              setCopied(result === 'copied');
+            }}
             style={styles.outside}
           >
             <Ionicons name="share-outline" size={18} color={colors.textMuted} />
-            <Text style={styles.muted}>Send outside Couch Club</Text>
+            <Text style={styles.muted}>{copied ? 'Copied, paste it anywhere' : 'Send outside Couch Club'}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
