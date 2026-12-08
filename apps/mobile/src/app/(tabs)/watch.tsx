@@ -19,7 +19,7 @@ import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
+import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
@@ -112,6 +112,7 @@ export default function Watch() {
           </View>
         ) : null}
 
+        {configured && active === 'all' ? <QueueRows /> : null}
         {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
         {visible.map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
@@ -185,7 +186,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
               label="Watch"
               icon={<Ionicons name="play" size={20} color="#14161C" />}
               variant="light"
-              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               accessibilityLabel={watch ? watch.label : `Open ${title.name}`}
               style={styles.cardButton}
             />
@@ -212,7 +213,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
               label={watch?.label ?? 'Details'}
               variant="light"
               preferFocus
-              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               style={styles.heroWatch}
             />
             <FocusButton
@@ -257,6 +258,55 @@ function AddTile({ onPress, label }: { onPress: () => void; label: string }) {
       <Ionicons name="add" size={isTV ? 40 : 30} color={colors.textMuted} />
       <Text style={styles.addTileText}>Add</Text>
     </Pressable>
+  );
+}
+
+/** Continue watching and Watch next, from what the person opened and saved. */
+function QueueRows() {
+  const queue = useMyQueue();
+  if (!queue.isSuccess) return null;
+  return (
+    <>
+      {queue.continueWatching.length ? (
+        <QueueRow name="Continue watching" why="What you started with Watch. Tap Done watching on a show to clear it." titles={queue.continueWatching} />
+      ) : null}
+      <QueueRow
+        name="Watch next"
+        why="What you saved, ready when you are"
+        titles={queue.watchNext}
+        empty="Tap Save on any show or film to line it up here."
+      />
+    </>
+  );
+}
+
+function QueueRow({ name, why, titles, empty }: { name: string; why: string; titles: PickTitle[]; empty?: string }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowHead}>
+        <View style={styles.rowTitles}>
+          <Text style={styles.rowName} numberOfLines={1} accessibilityRole="header">
+            {name}
+          </Text>
+          <Text style={styles.rowWhy} numberOfLines={1}>
+            {why}
+          </Text>
+        </View>
+      </View>
+      {titles.length === 0 ? (
+        <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
+      ) : (
+        <FlatList<PickTitle>
+          horizontal
+          data={titles}
+          keyExtractor={(t) => `${t.kind}:${t.externalId}`}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.rowList}
+          ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
+          renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item)} />}
+        />
+      )}
+    </View>
   );
 }
 

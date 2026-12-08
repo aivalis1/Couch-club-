@@ -22,6 +22,9 @@ export interface LibraryEntry {
   saved: boolean;
   loved: boolean;
   notForMe: boolean;
+  /** Tapped Watch and hasn't said they're done. */
+  watching: boolean;
+  watched: boolean;
 }
 
 interface LibraryRow {
@@ -44,7 +47,7 @@ async function fetchLibrary(): Promise<LibraryEntry[]> {
   return ((data ?? []) as unknown as LibraryRow[]).flatMap((r) => {
     const title = r.titles ? fromBoardTitle(toBoardTitle(r.titles)) : undefined;
     if (!title) return [];
-    return [{ titleId: r.title_id, title, saved: r.saved, loved: r.favorite, notForMe: r.status === 'gave_up' }];
+    return [{ titleId: r.title_id, title, saved: r.saved, loved: r.favorite, notForMe: r.status === 'gave_up', watching: r.status === 'watching', watched: r.status === 'watched' }];
   });
 }
 
@@ -57,7 +60,22 @@ export function useLibrary() {
 export function useMarks(ref: TitleRef | undefined) {
   const library = useLibrary();
   const entry = ref ? library.data?.find((e) => refKey(e.title) === refKey(ref)) : undefined;
-  return { saved: !!entry?.saved, loved: !!entry?.loved, notForMe: !!entry?.notForMe, entry };
+  return { saved: !!entry?.saved, loved: !!entry?.loved, notForMe: !!entry?.notForMe, watching: !!entry?.watching, entry };
+}
+
+/**
+ * The two rows at the top of Watch. The app can't see what plays inside a streaming app,
+ * so "Continue watching" is what you opened with Watch and haven't marked done,
+ * and "Watch next" is what you saved and haven't started.
+ */
+export function useMyQueue() {
+  const library = useLibrary();
+  const all = library.data ?? [];
+  return {
+    ...library,
+    continueWatching: all.filter((e) => e.watching).map((e) => e.title),
+    watchNext: all.filter((e) => e.saved && !e.watching && !e.watched && !e.notForMe).map((e) => e.title),
+  };
 }
 
 async function myId(): Promise<string> {
@@ -67,7 +85,7 @@ async function myId(): Promise<string> {
   return id;
 }
 
-type Mark = { saved?: boolean; favorite?: boolean; status?: 'watched' | 'gave_up' | null };
+type Mark = { saved?: boolean; favorite?: boolean; status?: 'watching' | 'watched' | 'gave_up' | null };
 
 async function setMark(title: TitleRef, mark: Mark): Promise<string> {
   const titleId = await importTitle(title);
@@ -98,6 +116,10 @@ export function useTitleActions() {
         if (error) throw error;
       }
     }),
+    /** Tapped Watch: goes on Continue watching until they say they're done. */
+    startWatching: mutation(({ title }: { title: PickTitle }) => setMark(title, { status: 'watching' })),
+    /** Done watching: off Continue watching (and off Watch next). */
+    finishWatching: mutation(({ title }: { title: PickTitle }) => setMark(title, { status: 'watched' })),
     /** "Not for me": never suggested again, anywhere. */
     setNotForMe: mutation(({ title, notForMe }: { title: PickTitle; notForMe: boolean }) =>
       setMark(title, notForMe ? { status: 'gave_up', favorite: false } : { status: null }),

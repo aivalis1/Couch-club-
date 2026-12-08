@@ -80,7 +80,10 @@ export default function TitlePage() {
               variant="primary"
               preferFocus
               disabled={!watchLinks.length}
-              onPress={() => openFirst(watchLinks)}
+              onPress={() => {
+                openFirst(watchLinks);
+                actions.startWatching.mutate({ title });
+              }}
               style={styles.grow}
             /> : null}
             {!realTV && info.data?.trailerKey ? (
@@ -97,6 +100,15 @@ export default function TitlePage() {
           {also.length ? <Text style={styles.note}>Streaming on {also.slice(0, 4).join(', ')}</Text> : null}
 
           <View style={styles.marks}>
+            {marks.watching ? (
+              <FocusButton
+                label="Done watching"
+                size="small"
+                busy={actions.finishWatching.isPending}
+                onPress={() => actions.finishWatching.mutate({ title }, report)}
+                style={styles.mark}
+              />
+            ) : null}
             <FocusButton
               label={marks.saved ? 'Saved ✓' : 'Save'}
               size="small"
