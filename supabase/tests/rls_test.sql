@@ -171,5 +171,24 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 select pg_temp.expect_eq((select count(*) from tv_casts), 0, 'no one else sees what you sent to your TV');
 select pg_temp.expect_error($$insert into tv_casts (user_id, kind, external_id, name) values ('00000000-0000-0000-0000-000000000003', 'show', '1', 'x')$$, 'cannot send to someone else''s TV');
 reset role;
+-- Comments on posts. User 1's post is visible to 1 and friend 3, not to stranger 4.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into post_comments (post_id, author_id, body) select id, auth.uid(), 'My own post, my own comment' from posts where author_id = auth.uid();
+select pg_temp.expect_eq((select count(*) from post_comments), 1, 'you can comment on your own post');
+select pg_temp.expect_error($$insert into post_comments (post_id, author_id, body) select id, auth.uid(), '   ' from posts where author_id = auth.uid()$$, 'a comment cannot be blank');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into post_comments (post_id, author_id, body) select id, auth.uid(), 'Great pick' from posts where author_id = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from post_comments), 2, 'friends comment and see all comments on the post');
+select pg_temp.expect_error($$insert into post_comments (post_id, author_id, body) select id, '00000000-0000-0000-0000-000000000001', 'x' from posts$$, 'cannot comment as someone else');
+delete from post_comments where author_id = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from post_comments), 2, 'cannot delete someone else''s comment on their post');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from post_comments), 0, 'strangers see no comments');
+select pg_temp.expect_error($$insert into post_comments (post_id, author_id, body) values ((select id from posts limit 1), auth.uid(), 'x')$$, 'strangers cannot comment');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+delete from post_comments where author_id = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from post_comments), 1, 'the post''s author can remove comments on it');
+reset role;
 
 \echo ALL ACCESS-RULE TESTS PASSED

@@ -132,6 +132,7 @@ export interface Post {
   createdAt: string;
   likes: number;
   likedByMe: boolean;
+  comments: number;
 }
 
 interface PostRow {
@@ -144,6 +145,7 @@ interface PostRow {
   created_at: string;
   titles: TitleRow | null;
   post_likes: { user_id: string }[] | null;
+  post_comments: { id: string }[] | null;
 }
 
 export const feedKey = ['feed'] as const;
@@ -158,7 +160,7 @@ export function useFeed() {
     queryFn: async (): Promise<Post[]> => {
       const { data, error } = await requireSupabase()
         .from('posts')
-        .select(`id, author_id, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id )`)
+        .select(`id, author_id, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
         .order('created_at', { ascending: false })
         .limit(60);
       if (error) throw error;
@@ -181,6 +183,7 @@ export function useFeed() {
           createdAt: r.created_at,
           likes: likes.length,
           likedByMe: likes.some((l) => l.user_id === me),
+          comments: r.post_comments?.length ?? 0,
         }];
       });
     },
@@ -239,6 +242,72 @@ export function usePostActions() {
       onSettled: refresh,
       mutationFn: async (post: Post) => {
         const { error } = await requireSupabase().from('posts').delete().eq('id', post.id);
+        if (error) throw error;
+      },
+    }),
+  };
+}
+
+// ---------- Comments ----------
+
+export interface Comment {
+  id: string;
+  author: Person;
+  mine: boolean;
+  body: string;
+  createdAt: string;
+}
+
+const commentsKey = (postId: string | undefined) => ['post-comments', postId] as const;
+
+/** A post's comments, oldest first, refreshed while the post is open. */
+export function usePostComments(postId: string | undefined) {
+  const me = useMe();
+  return useQuery({
+    queryKey: commentsKey(postId),
+    enabled: !!supabase && !!postId,
+    refetchInterval: 10_000,
+    queryFn: async (): Promise<Comment[]> => {
+      const { data, error } = await requireSupabase()
+        .from('post_comments')
+        .select('id, author_id, body, created_at')
+        .eq('post_id', postId!)
+        .order('created_at', { ascending: true })
+        .limit(200);
+      if (error) throw error;
+      const rows = data as { id: string; author_id: string; body: string; created_at: string }[];
+      const authors = await people(rows.map((r) => r.author_id));
+      return rows.map((r) => ({
+        id: r.id,
+        author: authors.get(r.author_id) ?? { id: r.author_id, name: 'Friend', username: null, avatarUrl: null },
+        mine: r.author_id === me,
+        body: r.body,
+        createdAt: r.created_at,
+      }));
+    },
+  });
+}
+
+export function useCommentActions(postId: string) {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const refresh = () =>
+    Promise.all([queryClient.invalidateQueries({ queryKey: commentsKey(postId) }), queryClient.invalidateQueries({ queryKey: feedKey })]);
+  return {
+    add: useMutation({
+      onSettled: refresh,
+      mutationFn: async (body: string) => {
+        if (!me) throw new Error('Sign in first');
+        const text = body.trim();
+        if (!text) return;
+        const { error } = await requireSupabase().from('post_comments').insert({ post_id: postId, author_id: me, body: text.slice(0, 500) });
+        if (error) throw error;
+      },
+    }),
+    remove: useMutation({
+      onSettled: refresh,
+      mutationFn: async (commentId: string) => {
+        const { error } = await requireSupabase().from('post_comments').delete().eq('id', commentId);
         if (error) throw error;
       },
     }),

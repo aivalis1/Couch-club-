@@ -8,11 +8,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
-import { PickPoster } from '@/components/PickPoster';
+import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { timeAgo, useFeed, useFriends, useGroups, usePostActions, type Post } from '@/lib/friendsApi';
-import { openTitle } from '@/lib/openTitle';
+import { useFeed, useFriends, useGroups } from '@/lib/friendsApi';
 import { useReels } from '@/lib/reels';
 import { colors, spacing } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
@@ -147,64 +146,6 @@ function Feed() {
         ) : undefined
       }
     />
-  );
-}
-
-function PostCard({ post }: { post: Post }) {
-  const actions = usePostActions();
-  const verb = post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends';
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardHead}>
-        <Avatar name={post.author.name} url={post.author.avatarUrl} size={38} />
-        <View style={styles.grow}>
-          <Text style={styles.cardLine} numberOfLines={2}>
-            <Text style={styles.bold}>{post.mine ? 'You' : post.author.name}</Text> {verb}
-          </Text>
-          <Text style={styles.muted}>{timeAgo(post.createdAt)}</Text>
-        </View>
-        {post.mine ? (
-          <Pressable accessibilityLabel="Delete post" hitSlop={8} onPress={() => actions.remove.mutate(post)}>
-            <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
-      </View>
-      {post.headline ? <Text style={styles.headline}>{post.headline}</Text> : null}
-      {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
-      <Pressable accessibilityRole="button" onPress={() => openTitle(post.title)} style={styles.titleCard}>
-        <PickPoster title={post.title} width={64} onPress={() => openTitle(post.title)} />
-        <View style={styles.grow}>
-          <Text style={styles.titleName} numberOfLines={2}>
-            {post.title.name}
-          </Text>
-          <Text style={styles.muted}>{[post.title.year, post.title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ')}</Text>
-          <View style={styles.tags}>
-            {post.watching ? <Text style={styles.tag}>WATCHING NOW</Text> : null}
-            {post.recommend ? <Text style={[styles.tag, styles.tagRec]}>RECOMMENDS</Text> : null}
-          </View>
-        </View>
-      </Pressable>
-      <View style={styles.cardActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'} onPress={() => actions.toggleLike.mutate(post)} style={styles.action}>
-          <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? '#FF6B8A' : colors.textMuted} />
-          <Text style={styles.muted}>{post.likes || ''}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => openTitle(post.title)} style={styles.action}>
-          <Ionicons name="bookmark-outline" size={19} color={colors.textMuted} />
-          <Text style={styles.muted}>Save</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: '/share', params: { kind: post.title.kind, id: post.title.externalId, name: post.title.name, poster: post.title.posterPath ?? '', year: post.title.year ? String(post.title.year) : '' } })
-          }
-          style={styles.action}
-        >
-          <Ionicons name="paper-plane-outline" size={19} color={colors.textMuted} />
-          <Text style={styles.muted}>Share</Text>
-        </Pressable>
-      </View>
-    </View>
   );
 }
 
