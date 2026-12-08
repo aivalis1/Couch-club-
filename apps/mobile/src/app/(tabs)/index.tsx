@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -113,11 +112,11 @@ function FriendBubble({ person }: { person: Person }) {
       onPress={() => router.push({ pathname: '/reels', params: { mode: 'friends' } })}
       style={styles.story}
     >
-      <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.storyRing}>
+      <View style={styles.storyRing}>
         <View style={styles.storyGap}>
           <Avatar name={person.name} url={person.avatarUrl} size={58} />
         </View>
-      </LinearGradient>
+      </View>
       <Text style={styles.storyName} numberOfLines={1}>
         {first}
       </Text>
@@ -188,9 +187,9 @@ function Feed() {
           <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={[styles.compose, depth.card]}>
             <Ionicons name="sparkles" size={18} color={colors.accent} />
             <Text style={styles.composeText}>What are you watching?</Text>
-            <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.composeButton}>
+            <View style={styles.composeButton}>
               <Text style={styles.composeButtonText}>Post</Text>
-            </LinearGradient>
+            </View>
           </Pressable>
           {!isTV ? <ReelStrip /> : null}
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
@@ -308,8 +307,6 @@ const styles = themed(() => ({
     borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.accent,
   },
   reelPlay: {
     position: 'absolute',
@@ -349,8 +346,9 @@ const styles = themed(() => ({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.text,
   },
-  composeButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  composeButtonText: { color: colors.background, fontWeight: '800', fontSize: 15 },
   friendsRow: {
     gap: spacing.md,
     paddingVertical: spacing.sm,
@@ -361,6 +359,8 @@ const styles = themed(() => ({
     width: 68,
     height: 68,
     borderRadius: 34,
+    borderWidth: 1.5,
+    borderColor: colors.glassBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },

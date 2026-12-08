@@ -14,8 +14,11 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   const profile = useProfile();
   return (
     <View style={styles.bar}>
-      <View style={styles.left}>
-        <LogoMark size={isTV ? 52 : 36} />
+      <View>
+        <View style={styles.left}>
+          <LogoMark size={isTV ? 36 : 22} />
+          <Text style={styles.brand}>Couch Club</Text>
+        </View>
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
@@ -39,7 +42,8 @@ const styles = themed(() => ({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
-  title: { color: colors.text, fontSize: isTV ? 44 : 31, fontWeight: '900', letterSpacing: -0.5 },
-  left: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { color: colors.text, fontSize: isTV ? 44 : 31, fontWeight: '900', letterSpacing: -0.5, marginTop: 2 },
+  left: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  brand: { color: colors.textMuted, fontSize: isTV ? 20 : 13, fontWeight: '800', letterSpacing: 0.3 },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 }));
