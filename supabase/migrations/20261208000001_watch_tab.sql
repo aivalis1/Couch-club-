@@ -36,6 +36,11 @@ begin
         using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
         with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
     $p$;
+    -- Uploading with upsert also needs to see your own files.
+    execute $p$
+      create policy "see own avatar" on storage.objects for select to authenticated
+        using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+    $p$;
     execute $p$
       create policy "delete own avatar" on storage.objects for delete to authenticated
         using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
