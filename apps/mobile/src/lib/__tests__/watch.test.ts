@@ -1,5 +1,5 @@
 import type { Category } from '../board';
-import { bestWatchOption, fromBoardTitle, rowWhy, serviceFor, serviceNames, toWatchRows } from '../watch';
+import { bestWatchOption, fromBoardTitle, rowWhy, serviceFor, serviceNames, toWatchRows, watchUrls } from '../watch';
 
 const board: Category[] = [
   {
@@ -67,11 +67,23 @@ describe('services', () => {
       { service: 'Netflix', offer: 'subscription' as const },
       { service: 'Apple TV', offer: 'rent' as const },
     ];
-    expect(bestWatchOption(offers, ['netflix'])).toEqual({ label: 'Watch on Netflix', mine: true });
-    expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false });
-    expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false });
+    expect(bestWatchOption(offers, ['netflix'])).toEqual({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' });
+    expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu' });
+    expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi' });
     expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
     expect(bestWatchOption([], ['netflix'])).toBeUndefined();
+  });
+
+  it('sends Watch to the streaming app, then its site, and TMDB only as a last resort', () => {
+    const tmdb = 'https://www.themoviedb.org/tv/1/watch';
+    expect(watchUrls({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' }, 'Stranger Things', tmdb)).toEqual([
+      'nflx://www.netflix.com/search?q=Stranger%20Things',
+      'https://www.netflix.com/search?q=Stranger%20Things',
+    ]);
+    expect(watchUrls({ label: 'On Hulu', mine: false, serviceId: 'hulu' }, 'Shōgun & Co', tmdb)).toEqual(['https://www.hulu.com/search?q=Sh%C5%8Dgun%20%26%20Co']);
+    expect(watchUrls({ label: 'On Kanopy', mine: false }, 'X', tmdb)).toEqual([tmdb]);
+    expect(watchUrls({ label: 'On Starz', mine: false, serviceId: 'starz' }, 'X', tmdb)).toEqual([tmdb]);
+    expect(watchUrls(undefined, 'X')).toEqual([]);
   });
 
   it('lists streaming services once, leaving out rent and buy', () => {
