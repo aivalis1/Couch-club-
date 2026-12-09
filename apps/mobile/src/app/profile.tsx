@@ -11,6 +11,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
+import { useIsOwner } from '@/lib/ownerApi';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
@@ -23,6 +24,7 @@ export default function ProfileScreen() {
   const { session, configured } = useAuth();
   const profile = useProfile();
   const actions = useProfileActions();
+  const isOwner = useIsOwner().data === true;
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +121,16 @@ export default function ProfileScreen() {
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>Link a TV</Text>
                 <Text style={styles.muted}>Sign in on Apple TV or Google TV with the code on screen</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
+
+          {isOwner ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/owner')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Owner</Text>
+                <Text style={styles.muted}>Income, expenses, sign-ups and activity. Only you see this.</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>

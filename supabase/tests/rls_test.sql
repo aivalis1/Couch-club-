@@ -191,4 +191,26 @@ delete from post_comments where author_id = '00000000-0000-0000-0000-00000000000
 select pg_temp.expect_eq((select count(*) from post_comments), 1, 'the post''s author can remove comments on it');
 reset role;
 
+-- Owner back office. User 1 is the owner; user 2 is not.
+insert into app_owners (user_id) values ('00000000-0000-0000-0000-000000000001');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into income (category, amount, payer) values ('Sponsorships', 250, 'Test sponsor');
+insert into expenses (category, vendor, amount) values ('AI tools', 'Anthropic', 20);
+select pg_temp.expect_eq((select count(*) from income) + (select count(*) from expenses), 2, 'the owner adds and sees income and expenses');
+select pg_temp.expect_eq((select (owner_stats() ->> 'people')::bigint), (select count(*) from profiles), 'the owner sees sign-up counts');
+select pg_temp.expect_eq((select jsonb_array_length(owner_stats() -> 'by_user')), (select count(*) - 1 from profiles), 'the by-person table lists everyone but the owner');
+select pg_temp.expect_eq((select count(*) from jsonb_array_elements(owner_stats() -> 'latest') e where e ->> 'kind' = 'Posted'), (select count(*) from posts where author_id <> auth.uid()), 'latest activity leaves out the owner''s own posts');
+select pg_temp.expect_eq((select count(*) from jsonb_array_elements(owner_stats() -> 'usage') u where u ->> 'kind' = 'Made a Watch row'), 0, 'usage leaves out the owner''s own Watch rows');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.expect_eq((select count(*) from income) + (select count(*) from expenses), 0, 'others see no income or expenses');
+select pg_temp.expect_error($$insert into expenses (category, amount) values ('Other', 1)$$, 'others cannot add expenses');
+select pg_temp.expect_error($$select owner_stats()$$, 'others cannot read app numbers');
+select pg_temp.expect_error($$insert into app_owners (user_id) values (auth.uid())$$, 'nobody can make themselves the owner');
+select pg_temp.expect_eq(is_owner()::int, 0, 'others are not the owner');
+reset role;
+set role anon;
+select pg_temp.expect_error($$select * from income$$, 'signed-out visitors cannot read income');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
