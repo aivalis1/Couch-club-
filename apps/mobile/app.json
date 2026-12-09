@@ -4,6 +4,12 @@
     "slug": "couch-club",
     "scheme": "couchclub",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/63a74d0c-7f0f-4fc5-b2b0-c4cbce028ffc"
+    },
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
