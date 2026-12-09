@@ -79,7 +79,7 @@ export interface Service {
   id: string;
   name: string;
   matches: string[];
-  /** The service's own search page for a title name ({q}). Most open the service's app when it's installed. */
+  /** The service's own search page for a title name ({q}), or its home page when it has no search link. Most open the service's app when it's installed. */
   search?: string;
   /** The app's own link, tried first, for apps whose web links don't open the app. */
   app?: string;
@@ -91,21 +91,29 @@ export const SERVICES: Service[] = [
   { id: 'disney', name: 'Disney+', matches: ['disneyplus', 'disney+'], search: 'https://www.disneyplus.com/search?q={q}' },
   { id: 'max', name: 'Max', matches: ['max', 'hbomax'], search: 'https://play.hbomax.com/search?q={q}' },
   { id: 'hulu', name: 'Hulu', matches: ['hulu'], search: 'https://www.hulu.com/search?q={q}' },
-  { id: 'apple', name: 'Apple TV+', matches: ['appletvplus', 'appletv+'], search: 'https://tv.apple.com/search?term={q}' },
+  { id: 'apple', name: 'Apple TV', matches: ['appletvplus', 'appletv+', 'appletv'], search: 'https://tv.apple.com/search?term={q}' },
   { id: 'peacock', name: 'Peacock', matches: ['peacock'], search: 'https://www.peacocktv.com/search?q={q}' },
   { id: 'paramount', name: 'Paramount+', matches: ['paramountplus', 'paramount+'], search: 'https://www.paramountplus.com/search/?q={q}' },
   { id: 'youtube', name: 'YouTube', matches: ['youtube'], search: 'https://www.youtube.com/results?search_query={q}' },
-  { id: 'espn', name: 'ESPN+', matches: ['espnplus', 'espn+'] },
-  { id: 'starz', name: 'Starz', matches: ['starz'] },
-  { id: 'mgm', name: 'MGM+', matches: ['mgmplus', 'mgm+'] },
-  { id: 'amc', name: 'AMC+', matches: ['amcplus', 'amc+'] },
-  { id: 'britbox', name: 'BritBox', matches: ['britbox'] },
+  { id: 'espn', name: 'ESPN', matches: ['espnplus', 'espn+', 'espn'], app: 'sportscenter://', search: 'https://www.espn.com/watch/' },
+  { id: 'starz', name: 'Starz', matches: ['starz'], search: 'https://www.starz.com/' },
+  { id: 'mgm', name: 'MGM+', matches: ['mgmplus', 'mgm+'], search: 'https://www.mgmplus.com/' },
+  { id: 'amc', name: 'AMC+', matches: ['amcplus', 'amc+'], search: 'https://www.amcplus.com/' },
+  { id: 'britbox', name: 'BritBox', matches: ['britbox'], search: 'https://www.britbox.com/' },
   { id: 'crunchyroll', name: 'Crunchyroll', matches: ['crunchyroll'], search: 'https://www.crunchyroll.com/search?q={q}' },
   { id: 'tubi', name: 'Tubi', matches: ['tubi'], search: 'https://tubitv.com/search/{q}' },
-  { id: 'pluto', name: 'Pluto TV', matches: ['plutotv'] },
-  { id: 'fubo', name: 'Fubo', matches: ['fubotv', 'fubo'] },
-  { id: 'sling', name: 'Sling TV', matches: ['slingtv'] },
-  { id: 'dazn', name: 'DAZN', matches: ['dazn'] },
+  { id: 'pluto', name: 'Pluto TV', matches: ['plutotv'], search: 'https://pluto.tv/' },
+  { id: 'fubo', name: 'Fubo', matches: ['fubotv', 'fubo'], search: 'https://www.fubo.tv/' },
+  { id: 'sling', name: 'Sling TV', matches: ['slingtv'], search: 'https://www.sling.com/' },
+  { id: 'dazn', name: 'DAZN', matches: ['dazn'], search: 'https://www.dazn.com/' },
+  // Live sports. Listed so people can tick them as theirs and games can point at them.
+  { id: 'foxone', name: 'Fox One', matches: ['foxone'], search: 'https://www.foxone.com/' },
+  { id: 'youtubetv', name: 'YouTube TV', matches: ['youtubetv'], search: 'https://tv.youtube.com/' },
+  { id: 'nflplus', name: 'NFL+', matches: ['nfl+', 'nflplus'], search: 'https://www.nfl.com/plus/' },
+  { id: 'nbaleaguepass', name: 'NBA League Pass', matches: ['nbaleaguepass'], search: 'https://www.nba.com/watch/league-pass-stream' },
+  { id: 'mlbtv', name: 'MLB.TV', matches: ['mlbtv', 'mlb.tv'], search: 'https://www.mlb.com/live-stream-games' },
+  { id: 'bein', name: 'beIN Sports', matches: ['beinsports', 'bein'], search: 'https://www.beinsports.com/us/' },
+  { id: 'usa', name: 'USA Network', matches: ['usanetwork'], search: 'https://www.usanetwork.com/' },
 ];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, '');
@@ -127,6 +135,8 @@ export interface WatchOption {
   mine: boolean;
   /** The service it streams on, when we know it. */
   serviceId?: string;
+  /** The provider's name as TMDB gives it, for services we have no link for. */
+  provider?: string;
 }
 
 /**
@@ -150,18 +160,25 @@ export function bestWatchOption(offers: Offer[], myServices: string[]): WatchOpt
 
 function withService(option: WatchOption, offer: Offer): WatchOption {
   const service = serviceFor(offer.service);
-  return service ? { ...option, serviceId: service.id } : option;
+  return service ? { ...option, serviceId: service.id, provider: offer.service } : { ...option, provider: offer.service };
 }
 
 /**
  * Where the Watch button goes, best first: the streaming app on that title's name, then the
- * service's own site, and only when we know neither, the where-to-watch page (TMDB).
+ * service's own site. For a service we have no link for, a web search for the title on that
+ * service, whose top results are the service's own page. Never TMDB: it only lists services.
  */
-export function watchUrls(option: WatchOption | undefined, titleName: string, fallback?: string): string[] {
-  const service = SERVICES.find((s) => s.id === option?.serviceId);
-  const q = encodeURIComponent(titleName.trim());
-  const urls = q && service ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q)) : [];
-  if (!urls.length && fallback) urls.push(fallback);
+export function watchUrls(option: WatchOption | undefined, titleName: string, _fallback?: string): string[] {
+  if (!option) return [];
+  const service = SERVICES.find((s) => s.id === option.serviceId);
+  const name = titleName.trim();
+  const q = encodeURIComponent(name);
+  if (!q) return [];
+  const urls = service ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q)) : [];
+  if (!urls.some((u) => /^https?:/i.test(u))) {
+    const where = service?.name ?? option.provider;
+    urls.push(`https://www.google.com/search?q=${encodeURIComponent(where ? `watch ${name} on ${where}` : `watch ${name}`)}`);
+  }
   return urls;
 }
 

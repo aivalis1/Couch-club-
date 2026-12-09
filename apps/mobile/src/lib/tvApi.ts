@@ -53,7 +53,27 @@ export function useTvSignIn(enabled: boolean) {
 
 /** Phone side: approve the code shown on the TV. */
 export function useApproveTv() {
-  return useMutation({ mutationFn: (code: string) => tvLink<{ ok: true }>({ action: 'approve', code }) });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => tvLink<{ ok: true }>({ action: 'approve', code }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tv-linked'] }),
+  });
+}
+
+/** Phone: whether this account has ever signed in a TV, so "Send to TV" has somewhere to go. */
+export function useHasLinkedTv() {
+  const { session } = useAuth();
+  const q = useQuery({
+    queryKey: ['tv-linked', session?.user.id],
+    enabled: !!supabase && !!session && !Platform.isTV,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await requireSupabase().from('tv_links').select('code').not('approved_at', 'is', null).limit(1);
+      if (error) return false;
+      return (data ?? []).length > 0;
+    },
+  });
+  return q.data === true;
 }
 
 /** Phone: send a show to your TV, which opens it. */

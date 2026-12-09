@@ -7,6 +7,8 @@ import { requireSupabase, supabase } from './supabase';
 export interface Profile {
   id: string;
   displayName: string;
+  /** False until the person has picked a name friends see. */
+  hasName: boolean;
   username: string | null;
   avatarUrl: string | null;
   country: string;
@@ -15,7 +17,7 @@ export interface Profile {
 
 export const profileKey = ['profile'] as const;
 
-const DEMO: Profile = { id: 'demo', displayName: 'You', username: null, avatarUrl: null, country: 'US', myServices: ['netflix'] };
+const DEMO: Profile = { id: 'demo', displayName: 'You', hasName: true, username: null, avatarUrl: null, country: 'US', myServices: ['netflix'] };
 
 /** The signed-in person's profile. */
 export function useProfile() {
@@ -35,12 +37,15 @@ export function useProfile() {
       // Give new people a name friends can find them by; they can change it on Profile.
       // Only a name from the sign-in provider is used, never the email address.
       const providerName = session?.user.user_metadata?.full_name;
-      if (!data.display_name && typeof providerName === 'string' && providerName.trim()) {
-        await requireSupabase().from('profiles').update({ display_name: providerName.trim().slice(0, 50) }).eq('id', userId);
+      let savedName = data.display_name as string | null;
+      if (!savedName && typeof providerName === 'string' && providerName.trim()) {
+        savedName = providerName.trim().slice(0, 50);
+        await requireSupabase().from('profiles').update({ display_name: savedName }).eq('id', userId);
       }
       return {
         id: data.id,
-        displayName: data.display_name || fallbackName,
+        displayName: savedName || fallbackName,
+        hasName: !!savedName,
         username: data.username,
         avatarUrl: data.avatar_url,
         country: data.country ?? 'US',

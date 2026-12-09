@@ -4,8 +4,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { posterUrl, type SearchResult } from '@/lib/catalog';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const THUMB_W = isTV ? 96 : 56;
 
 export const kindLabel = (kind: SearchResult['kind']) => (kind === 'movie' ? 'Film' : 'Series');

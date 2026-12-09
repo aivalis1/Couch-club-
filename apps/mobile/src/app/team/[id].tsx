@@ -3,13 +3,14 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
-import { GameCard, TeamBadge } from '@/components/GameCard';
+import { GameCard, TeamBadge, openGame } from '@/components/GameCard';
 import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useFollowActions, useFollows, useSchedule, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A team's page: follow it, and see what's on now, what's coming up and recent results. */
 export default function TeamPage() {
@@ -38,10 +39,10 @@ export default function TeamPage() {
         {schedule.error ? <Notice text={errorText(schedule.error, 'Could not load the schedule.')} tone="error" /> : null}
 
         {s?.live.length ? <Text style={styles.label}>ON NOW</Text> : null}
-        {s?.live.map((g) => <GameCard key={g.externalId} game={g} live />)}
+        {s?.live.map((g) => <GameCard key={g.externalId} game={g} live onPress={() => openGame(g)} />)}
 
         <Text style={styles.label}>COMING UP</Text>
-        {s?.next.map((g) => <GameCard key={g.externalId} game={g} />)}
+        {s?.next.map((g) => <GameCard key={g.externalId} game={g} onPress={() => openGame(g)} />)}
         {s && !s.next.length ? <Text style={styles.muted}>No games scheduled yet. The schedule fills in as the league publishes it.</Text> : null}
 
         {s?.past.length ? <Text style={styles.label}>RECENT RESULTS</Text> : null}

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,28 +11,30 @@ import { Notice, errorText } from '@/components/Notice';
 import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriends, useGroups, type Person } from '@/lib/friendsApi';
+import { useFeed, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
+import { UnreadBadge } from '@/components/UnreadBadge';
 import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
+import { bigScreen, landing, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
 
-// The TV opens on Home (Watch); Friends is one press away in the rail.
-let tvLanded = false;
+// TVs and computers open on Home (Watch); Friends is one press away.
 
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
+  const unread = useUnreadGroups();
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
-  if (isTV && !tvLanded) {
-    tvLanded = true;
-    return <Redirect href="/watch" />;
-  }
+  // An effect, not <Redirect>: a Redirect would fire again every time Friends is opened.
+  useEffect(() => {
+    if (bigScreen && !landing.onHome) router.replace('/watch');
+  }, []);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -40,15 +42,16 @@ export default function Friends() {
         title="Friends"
         right={
           <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} hitSlop={8} style={styles.findButton}>
-            <Ionicons name="person-add" size={22} color={colors.text} />
+            <Ionicons name="person-add-outline" size={16} color={colors.text} />
+            <Text style={styles.findText}>Add friends</Text>
             {incoming ? <Text style={styles.badge}>{incoming}</Text> : null}
           </Pressable>
         }
       />
       <View style={styles.segments}>
         <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
-        {!isTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
-        <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} />
+        {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
+        <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} badge={unread.total} />
       </View>
       {!configured ? (
         <View style={styles.pad}>
@@ -63,11 +66,12 @@ export default function Friends() {
   );
 }
 
-function SegmentButton({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: 'play' }) {
+function SegmentButton({ label, on, onPress, icon, badge = 0 }: { label: string; on: boolean; onPress: () => void; icon?: 'play'; badge?: number }) {
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.segment, on && styles.segmentOn]}>
       {icon ? <Ionicons name={icon} size={14} color={on ? colors.background : colors.textMuted} /> : null}
       <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label}</Text>
+      <UnreadBadge count={badge} />
     </Pressable>
   );
 }
@@ -171,7 +175,8 @@ function ReelStrip() {
 }
 
 function Feed() {
-  const feed = useFeed();
+  const [scope, setScope] = useState<FeedScope>('friends');
+  const feed = useFeed(scope);
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
   return (
@@ -183,7 +188,7 @@ function Feed() {
       onRefresh={() => feed.refetch()}
       ListHeaderComponent={
         <View>
-          {!isTV ? <FriendsRow /> : null}
+          {!realTV ? <FriendsRow /> : null}
           <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={[styles.compose, depth.card]}>
             <Ionicons name="sparkles" size={18} color={colors.accent} />
             <Text style={styles.composeText}>What are you watching?</Text>
@@ -191,7 +196,11 @@ function Feed() {
               <Text style={styles.composeButtonText}>Post</Text>
             </View>
           </Pressable>
-          {!isTV ? <ReelStrip /> : null}
+          {!realTV ? <ReelStrip /> : null}
+          <View style={styles.scopes}>
+            <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
+            <FocusButton label="Everyone" size="small" variant={scope === 'everyone' ? 'primary' : 'ghost'} onPress={() => setScope('everyone')} />
+          </View>
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>
@@ -200,13 +209,15 @@ function Feed() {
       ListEmptyComponent={
         feed.isSuccess ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{noFriends ? 'Add your friends' : 'Nothing here yet'}</Text>
+            <Text style={styles.emptyTitle}>{scope === 'everyone' ? 'No public posts yet' : noFriends ? 'Add your friends' : 'Nothing here yet'}</Text>
             <Text style={styles.emptyText}>
-              {noFriends
+              {scope === 'everyone'
+                ? 'Posts shared with everyone on Couch Club show up here. Be the first: pick "Everyone on Couch Club" when you post.'
+                : noFriends
                 ? 'Find friends to see what they are watching and what they recommend.'
                 : 'Share what you are watching, or wait for your friends to post.'}
             </Text>
-            {noFriends ? <FocusButton label="Find friends" variant="primary" onPress={() => router.push('/find')} style={styles.emptyButton} /> : null}
+            {noFriends && scope === 'friends' ? <FocusButton label="Find friends" variant="primary" onPress={() => router.push('/find')} style={styles.emptyButton} /> : null}
           </View>
         ) : undefined
       }
@@ -216,6 +227,7 @@ function Feed() {
 
 function Groups() {
   const groups = useGroups();
+  const unread = useUnreadGroups();
   return (
     <FlatList
       data={groups.data ?? []}
@@ -240,6 +252,7 @@ function Groups() {
               {item.members.length} {item.members.length === 1 ? 'member' : 'members'}
             </Text>
           </View>
+          <UnreadBadge count={unread.byGroup[item.id] ?? 0} />
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </Pressable>
       )}
@@ -251,10 +264,22 @@ function Groups() {
 const pad = isTV ? spacing.xl : spacing.md;
 
 const styles = themed(() => ({
+  scopes: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xs },
   screen: { flex: 1 },
   pad: { paddingHorizontal: pad },
   grow: { flex: 1 },
-  findButton: { padding: 4 },
+  findButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: isTV ? 44 : 34,
+    paddingHorizontal: isTV ? 16 : 10,
+    borderRadius: isTV ? 22 : 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  findText: { color: colors.text, fontSize: isTV ? 17 : 13, fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: -4,
@@ -271,6 +296,7 @@ const styles = themed(() => ({
   },
   segments: {
     flexDirection: 'row',
+    maxWidth: isTV ? 560 : undefined,
     marginHorizontal: pad,
     backgroundColor: colors.glass,
     borderWidth: 1,

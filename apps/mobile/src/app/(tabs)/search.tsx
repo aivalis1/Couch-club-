@@ -13,8 +13,9 @@ import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** Search every show and film; tapping one opens its page. */
 export default function Search() {

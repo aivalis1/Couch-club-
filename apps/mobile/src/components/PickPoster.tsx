@@ -4,8 +4,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster, type PickTitle } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 export const PICK_WIDTH = isTV ? 200 : 112;
 
 interface Props {

@@ -9,8 +9,9 @@ import { timeAgo, usePostActions, type Post } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, pickPoster } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * One feed post, like a social post: who and when, what they said, a big
@@ -44,6 +45,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
           </Text>
           <Text style={styles.muted} numberOfLines={1}>
             {verb} · {timeAgo(post.createdAt)}
+            {post.isPublic ? ' · Public' : ''}
           </Text>
         </View>
         {post.mine ? (

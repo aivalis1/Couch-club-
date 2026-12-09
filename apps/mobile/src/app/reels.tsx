@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { Avatar } from '@/components/Avatar';
+import { useScreen } from '@/lib/layout';
 import { useProfile } from '@/lib/profileApi';
 import { useReels, type Reel, type ReelMode } from '@/lib/reels';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -23,7 +24,7 @@ export default function Reels() {
   const params = useLocalSearchParams<{ mode?: string; start?: string }>();
   const [mode, setMode] = useState<ReelMode>(params.mode === 'friends' ? 'friends' : 'you');
   const { reels, loading } = useReels(mode);
-  const { height, width } = useWindowDimensions();
+  const { height, width } = useScreen();
   const insets = useSafeAreaInsets();
   const [active, setActive] = useState(0);
   const list = useRef<FlatList<Reel>>(null);
@@ -99,7 +100,7 @@ function ModeButton({ label, on, onPress }: { label: string; on: boolean; onPres
 }
 
 /** YouTube's embedded player, muted or not, playing a slice of the trailer on a loop. */
-function trailerHtml(key: string, muted: boolean) {
+function trailerSrc(key: string, muted: boolean) {
   const q = new URLSearchParams({
     autoplay: '1',
     mute: muted ? '1' : '0',
@@ -112,9 +113,13 @@ function trailerHtml(key: string, muted: boolean) {
     start: '8',
     end: '38',
   });
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?${q}`;
+}
+
+function trailerHtml(key: string, muted: boolean) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}.f{position:absolute;inset:0;display:flex;align-items:center}iframe{width:100%;aspect-ratio:16/9;border:0}</style></head>
-<body><div class="f"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?${q}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></body></html>`;
+<body><div class="f"><iframe src="${trailerSrc(key, muted)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></body></html>`;
 }
 
 function ReelPage({ reel, active, height, width, bottom }: { reel: Reel; active: boolean; height: number; width: number; bottom: number }) {
@@ -123,7 +128,8 @@ function ReelPage({ reel, active, height, width, bottom }: { reel: Reel; active:
   const marks = useMarks(reel.title);
   const actions = useTitleActions();
   const [paused, setPaused] = useState(false);
-  const [muted, setMuted] = useState(false);
+  // Browsers only autoplay muted video, so the web starts muted.
+  const [muted, setMuted] = useState(Platform.OS === 'web');
   const poster = pickPoster(reel.title, 'w500');
   const key = info.data?.trailerKey;
   const playing = active && !paused && !!key && !Platform.isTV;
@@ -135,7 +141,17 @@ function ReelPage({ reel, active, height, width, bottom }: { reel: Reel; active:
   return (
     <View style={{ height, width, backgroundColor: '#000' }}>
       {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={playing ? 30 : 0} /> : null}
-      {playing ? (
+      {playing && Platform.OS === 'web' ? (
+        <View style={styles.video} pointerEvents="none">
+          <iframe
+            title="Trailer"
+            src={trailerSrc(key, muted)}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            style={{ width: '100%', height: '100%', border: 0 }}
+          />
+        </View>
+      ) : null}
+      {playing && Platform.OS !== 'web' ? (
         <WebView
           source={{ html: trailerHtml(key, muted), baseUrl: 'https://couchclub.app' }}
           style={styles.video}

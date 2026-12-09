@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { useAuth } from './auth';
 import { importTitle } from './boardApi';
@@ -96,6 +97,25 @@ export function usePeopleSearch(query: string) {
   });
 }
 
+/** Newest people on Couch Club, to find without knowing their name. */
+export function usePeopleSuggestions() {
+  const me = useMe();
+  return useQuery({
+    queryKey: ['people-suggestions', me],
+    enabled: !!supabase && !!me,
+    queryFn: async () => {
+      const { data, error } = await requireSupabase()
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .neq('id', me ?? '')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      return (data as ProfileRow[]).map(toPerson);
+    },
+  });
+}
+
 export function useFriendActions() {
   const queryClient = useQueryClient();
   const me = useMe();
@@ -107,7 +127,13 @@ export function useFriendActions() {
     if (error) throw error;
   };
   return {
-    request: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().from('friendships').insert({ requester_id: me, addressee_id: id })) }),
+    request: useMutation({
+      onSettled: refresh,
+      mutationFn: async (id: string) => {
+        await check(db().from('friendships').insert({ requester_id: me, addressee_id: id }));
+        notify({ kind: 'friend', userId: id });
+      },
+    }),
     accept: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().rpc('accept_friend', { p_from: id })) }),
     /** Decline, cancel or unfriend: removes the friendship whichever way round it is. */
     remove: useMutation({
@@ -116,6 +142,12 @@ export function useFriendActions() {
         check(db().from('friendships').delete().or(`and(requester_id.eq.${me},addressee_id.eq.${id}),and(requester_id.eq.${id},addressee_id.eq.${me})`)),
     }),
   };
+}
+
+/** Emails the person about it; never blocks or fails the action itself. */
+function notify(body: { kind: 'group'; groupId: string; userId: string } | { kind: 'friend'; userId: string }) {
+  if (!supabase) return;
+  void supabase.functions.invoke('notify', { body }).catch(() => undefined);
 }
 
 // ---------- Feed ----------
@@ -133,11 +165,14 @@ export interface Post {
   likes: number;
   likedByMe: boolean;
   comments: number;
+  /** Everyone on Couch Club can see it, not just friends. */
+  isPublic: boolean;
 }
 
 interface PostRow {
   id: string;
   author_id: string;
+  visibility?: string;
   watching: boolean;
   recommend: boolean;
   headline: string | null;
@@ -151,20 +186,30 @@ interface PostRow {
 export const feedKey = ['feed'] as const;
 
 /** Your friends' posts and your own, newest first. Row-level security decides who sees what. */
-export function useFeed() {
+export type FeedScope = 'friends' | 'everyone';
+
+/**
+ * The feed. Friends: your posts and your friends' (public or not).
+ * Everyone: public posts from anyone on Couch Club.
+ */
+export function useFeed(scope: FeedScope = 'friends') {
   const me = useMe();
+  const friends = useFriends();
+  const friendIds = new Set((friends.data?.friends ?? []).map((f) => f.id));
   return useQuery({
-    queryKey: [...feedKey, me],
-    enabled: !!supabase && !!me,
+    queryKey: [...feedKey, me, scope, scope === 'friends' ? [...friendIds].sort().join(',') : ''],
+    enabled: !!supabase && !!me && (scope === 'everyone' || friends.isSuccess),
     refetchInterval: 60_000,
     queryFn: async (): Promise<Post[]> => {
-      const { data, error } = await requireSupabase()
+      let query = requireSupabase()
         .from('posts')
-        .select(`id, author_id, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
+        .select(`id, author_id, visibility, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
         .order('created_at', { ascending: false })
         .limit(60);
+      if (scope === 'everyone') query = query.eq('visibility', 'public');
+      const { data, error } = await query;
       if (error) throw error;
-      const rows = data as unknown as PostRow[];
+      const rows = (data as unknown as PostRow[]).filter((r) => scope === 'everyone' || r.author_id === me || friendIds.has(r.author_id));
       const authors = await people(rows.map((r) => r.author_id));
       return rows.flatMap((r) => {
         const title = pick(r.titles);
@@ -184,6 +229,7 @@ export function useFeed() {
           likes: likes.length,
           likedByMe: likes.some((l) => l.user_id === me),
           comments: r.post_comments?.length ?? 0,
+          isPublic: r.visibility === 'public',
         }];
       });
     },
@@ -197,6 +243,8 @@ export interface ShareDraft {
   headline: string;
   body: string;
   groupIds: string[];
+  /** Post for everyone on Couch Club, not just friends. */
+  isPublic?: boolean;
 }
 
 /** One way to share: a post on the feed (if watching or recommend is ticked) and a message in each picked group. */
@@ -213,7 +261,7 @@ export function useShare() {
       const headline = d.headline.trim() || null;
       const body = d.body.trim() || null;
       if (d.watching || d.recommend) {
-        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body });
+        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body, visibility: d.isPublic ? 'public' : 'friends' });
         if (error) throw error;
       }
       if (d.groupIds.length) {
@@ -406,6 +454,7 @@ export function useGroupActions() {
         for (const id of memberIds) {
           const { error: addError } = await db().rpc('add_group_member', { p_group: gid, p_user: id });
           if (addError) throw addError;
+          notify({ kind: 'group', groupId: gid, userId: id });
         }
         return gid;
       },
@@ -415,6 +464,7 @@ export function useGroupActions() {
       mutationFn: async ({ groupId, userId }: { groupId: string; userId: string }) => {
         const { error } = await db().rpc('add_group_member', { p_group: groupId, p_user: userId });
         if (error) throw error;
+        notify({ kind: 'group', groupId, userId });
       },
     }),
     leave: useMutation({
@@ -443,4 +493,58 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Unread chat messages from other people, per group, and in all. Checked every 20 seconds. */
+export function useUnreadGroups() {
+  const me = useMe();
+  const query = useQuery({
+    queryKey: ['group-unread', me],
+    enabled: !!supabase && !!me,
+    refetchInterval: 20000,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const { data, error } = await requireSupabase().rpc('my_unread_groups');
+      if (error) throw error;
+      const out: Record<string, number> = {};
+      for (const r of (data ?? []) as { group_id: string; unread: number }[]) out[r.group_id] = Number(r.unread);
+      return out;
+    },
+  });
+  const byGroup = query.data ?? {};
+  const total = Object.values(byGroup).reduce((a, b) => a + b, 0);
+  return { byGroup, total };
+}
+
+/** Marks a group's chat read while it is open, each time new messages load. */
+export function useMarkGroupRead(groupId: string | undefined, latest: string | undefined) {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  useEffect(() => {
+    if (!supabase || !groupId || !me) return;
+    void requireSupabase()
+      .rpc('mark_group_read', { p_group: groupId })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['group-unread'] }));
+  }, [groupId, latest, me, queryClient]);
+}
+
+/**
+ * What friends are watching and recommending on Couch Club, most friends first.
+ * Built from their posts, since what they save is private to them.
+ */
+export function useFriendsTop() {
+  const feed = useFeed('friends');
+  const counts = new Map<string, { title: PickTitle; people: Set<string>; latest: string }>();
+  for (const p of feed.data ?? []) {
+    if (p.mine) continue;
+    const key = `${p.title.kind}:${p.title.externalId}`;
+    const entry = counts.get(key) ?? { title: p.title, people: new Set<string>(), latest: p.createdAt };
+    entry.people.add(p.author.id);
+    if (p.createdAt > entry.latest) entry.latest = p.createdAt;
+    counts.set(key, entry);
+  }
+  const titles = [...counts.values()]
+    .sort((a, b) => b.people.size - a.people.size || b.latest.localeCompare(a.latest))
+    .slice(0, 20)
+    .map((e) => e.title);
+  return { ...feed, titles };
 }

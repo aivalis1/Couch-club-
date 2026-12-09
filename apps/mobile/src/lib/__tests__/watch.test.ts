@@ -56,6 +56,7 @@ describe('services', () => {
     expect(serviceFor('Max Amazon Channel')?.id).toBe('max');
     expect(serviceFor('Disney Plus')?.id).toBe('disney');
     expect(serviceFor('Apple TV Plus')?.id).toBe('apple');
+    expect(serviceFor('Apple TV')?.id).toBe('apple');
     expect(serviceFor('Peacock Premium')?.id).toBe('peacock');
     expect(serviceFor('Paramount+ with Showtime')?.id).toBe('paramount');
     expect(serviceFor('Kanopy')).toBeUndefined();
@@ -67,22 +68,24 @@ describe('services', () => {
       { service: 'Netflix', offer: 'subscription' as const },
       { service: 'Apple TV', offer: 'rent' as const },
     ];
-    expect(bestWatchOption(offers, ['netflix'])).toEqual({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' });
-    expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu' });
-    expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi' });
+    expect(bestWatchOption(offers, ['netflix'])).toEqual({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix', provider: 'Netflix' });
+    expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu', provider: 'Hulu' });
+    expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi', provider: 'Tubi TV' });
     expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
     expect(bestWatchOption([], ['netflix'])).toBeUndefined();
   });
 
-  it('sends Watch to the streaming app, then its site, and TMDB only as a last resort', () => {
+  it('sends Watch to the streaming app, then its site, then a search for it on that service, never TMDB', () => {
     const tmdb = 'https://www.themoviedb.org/tv/1/watch';
     expect(watchUrls({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' }, 'Stranger Things', tmdb)).toEqual([
       'nflx://www.netflix.com/search?q=Stranger%20Things',
       'https://www.netflix.com/search?q=Stranger%20Things',
     ]);
     expect(watchUrls({ label: 'On Hulu', mine: false, serviceId: 'hulu' }, 'Shōgun & Co', tmdb)).toEqual(['https://www.hulu.com/search?q=Sh%C5%8Dgun%20%26%20Co']);
-    expect(watchUrls({ label: 'On Kanopy', mine: false }, 'X', tmdb)).toEqual([tmdb]);
-    expect(watchUrls({ label: 'On Starz', mine: false, serviceId: 'starz' }, 'X', tmdb)).toEqual([tmdb]);
+    expect(watchUrls({ label: 'On Kanopy', mine: false, provider: 'Kanopy' }, 'X', tmdb)).toEqual(['https://www.google.com/search?q=watch%20X%20on%20Kanopy']);
+    expect(watchUrls({ label: 'On Starz', mine: false, serviceId: 'starz' }, 'X', tmdb)).toEqual(['https://www.starz.com/']);
+    expect(watchUrls({ label: 'On Apple TV', mine: false, serviceId: 'apple' }, 'Severance', tmdb)).toEqual(['https://tv.apple.com/search?term=Severance']);
+    expect(watchUrls({ label: 'Rent or buy', mine: false }, 'X', tmdb)).toEqual(['https://www.google.com/search?q=watch%20X']);
     expect(watchUrls(undefined, 'X')).toEqual([]);
   });
 

@@ -18,14 +18,17 @@ import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
+import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
+import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
+import { useFriendsTop } from '@/lib/friendsApi';
+import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
 export default function Watch() {
+  landing.onHome = true;
   const { configured } = useAuth();
   const watch = useWatchRows();
   const [filter, setFilter] = useState<string>('all');
@@ -44,11 +47,11 @@ export default function Watch() {
       title="Watch"
       right={
         !configured ? null : isTV ? (
-          <FocusButton label="+ Row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
         ) : (
           <>
-            <IconButton icon="tv-outline" label="Link a TV" onPress={() => router.push('/link-tv')} />
-            <IconButton icon="add" label="New row" onPress={() => router.push('/row')} />
+            <IconButton icon="tv-outline" text="Link TV" label="Link a TV" onPress={() => router.push('/link-tv')} />
+            <IconButton icon="add" text="New row" label="New row" onPress={() => router.push('/row')} />
           </>
         )
       }
@@ -63,6 +66,10 @@ export default function Watch() {
           <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
         ))}
         {configured && sportsChip === SPORTS ? <Chip label="Sports" on={active === SPORTS} onPress={() => setFilter(SPORTS)} /> : null}
+        {/* Inside a chip, add another row under it. */}
+        {configured && active !== 'all' && active !== SPORTS ? (
+          <Chip label="+ Subcategory" on={false} onPress={() => router.push({ pathname: '/row', params: { category: active } })} />
+        ) : null}
       </ScrollView>
     ) : null;
   const firstName = profile.data?.displayName?.split(/\s+/)[0];
@@ -71,7 +78,9 @@ export default function Watch() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
-        {heroRow && isTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
+        {heroRow && realTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {heroRow && wideWeb ? <Hero row={heroRow} topInset={0} /> : null}
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero row={heroRow} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
@@ -104,6 +113,7 @@ export default function Watch() {
           </View>
         ) : null}
 
+        {configured && active === 'all' ? <QueueRows /> : null}
         {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
         {visible.map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
@@ -137,7 +147,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
     : '';
 
   return (
-    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster]]}>
+    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}>
       {art ? (
         <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       ) : (
@@ -146,7 +156,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
       {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
       {header ? <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} /> : null}
       <LinearGradient
-        colors={isTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
+        colors={realTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : wideWeb ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
         locations={[0, 0.6, 1]}
         style={styles.heroBottomFade}
       />
@@ -177,7 +187,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
               label="Watch"
               icon={<Ionicons name="play" size={20} color="#14161C" />}
               variant="light"
-              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               accessibilityLabel={watch ? watch.label : `Open ${title.name}`}
               style={styles.cardButton}
             />
@@ -204,7 +214,7 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
               label={watch?.label ?? 'Details'}
               variant="light"
               preferFocus
-              onPress={() => (links.length && watch ? openFirst(links) : openTitle(title, row.id))}
+              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               style={styles.heroWatch}
             />
             <FocusButton
@@ -226,11 +236,98 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-function IconButton({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+/** A small pill with an icon and a word, so it says what it does. */
+function IconButton({ icon, text, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; text: string; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={styles.iconButton}>
-      <Ionicons name={icon} size={24} color={colors.text} />
+      <Ionicons name={icon} size={16} color={colors.text} />
+      <Text style={styles.iconButtonText}>{text}</Text>
     </Pressable>
+  );
+}
+
+/** A row shows what you put on it first, then the picks that grow from those. */
+function rowTitles(row: WatchRow, picks: PickTitle[] | undefined): PickTitle[] {
+  const mine = new Set(row.seeds.map(refKey));
+  return [...row.seeds, ...(picks ?? []).filter((p) => !mine.has(refKey(p)))];
+}
+
+/** The last tile in a row: add more shows and films to it. */
+function AddTile({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.addTile}>
+      <Ionicons name="add" size={isTV ? 40 : 30} color={colors.textMuted} />
+      <Text style={styles.addTileText}>Add</Text>
+    </Pressable>
+  );
+}
+
+/** Continue watching and Watchlist, from what the person opened and saved. */
+function QueueRows() {
+  const queue = useMyQueue();
+  if (!queue.isSuccess) return null;
+  return (
+    <>
+      {queue.continueWatching.length ? (
+        <QueueRow name="Continue watching" why="What you started with Watch. Tap Done watching on a show to clear it." titles={queue.continueWatching} />
+      ) : null}
+      <QueueRow
+        name="Watchlist"
+        why="What you saved, ready when you are"
+        titles={queue.watchNext}
+        empty="Tap Save on any show or film to line it up here."
+      />
+      <DiscoverRows />
+    </>
+  );
+}
+
+/** Popular with friends, and what's trending on every service this week. */
+function DiscoverRows() {
+  const friends = useFriendsTop();
+  const trending = useTrending();
+  return (
+    <>
+      {friends.isSuccess ? (
+        <QueueRow
+          name="Popular with friends"
+          why="What your friends are watching and recommending"
+          titles={friends.titles}
+          empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
+        />
+      ) : null}
+      {trending.data?.length ? <QueueRow name="Trending everywhere" why="The most-watched shows and films on every service this week" titles={trending.data} /> : null}
+    </>
+  );
+}
+
+function QueueRow({ name, why, titles, empty }: { name: string; why: string; titles: PickTitle[]; empty?: string }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowHead}>
+        <View style={styles.rowTitles}>
+          <Text style={styles.rowName} numberOfLines={1} accessibilityRole="header">
+            {name}
+          </Text>
+          <Text style={styles.rowWhy} numberOfLines={1}>
+            {why}
+          </Text>
+        </View>
+      </View>
+      {titles.length === 0 ? (
+        <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
+      ) : (
+        <FlatList<PickTitle>
+          horizontal
+          data={titles}
+          keyExtractor={(t) => `${t.kind}:${t.externalId}`}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.rowList}
+          ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
+          renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item)} />}
+        />
+      )}
+    </View>
   );
 }
 
@@ -249,11 +346,11 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
             {rowWhy(row.seeds)}
           </Text>
         </View>
-        <FocusButton label="Tune" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Tune ${row.name}`} />
+        <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
       </View>
       {row.seeds.length === 0 ? (
         <Pressable onPress={tune} style={styles.rowEmpty}>
-          <Text style={styles.rowEmptyText}>Tap Tune and tick a few you loved to get picks here.</Text>
+          <Text style={styles.rowEmptyText}>Tap Edit and add a few shows or films you loved to get picks here.</Text>
         </Pressable>
       ) : picks.isPending ? (
         <ActivityIndicator color={colors.accent} style={styles.rowSpinner} />
@@ -262,12 +359,13 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
       ) : (
         <FlatList<PickTitle>
           horizontal
-          data={picks.data ?? []}
+          data={rowTitles(row, picks.data)}
           keyExtractor={(t) => `${t.kind}:${t.externalId}`}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowList}
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
           renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item, row.id)} />}
+          ListFooterComponent={<AddTile onPress={tune} label={`Add to ${row.name}`} />}
           ListEmptyComponent={<Text style={styles.rowEmptyText}>No new picks right now. Love a few more to widen it.</Text>}
           getItemLayout={(_, index) => ({
             length: PICK_WIDTH + spacing.sm,
@@ -308,7 +406,8 @@ const styles = themed(() => ({
     justifyContent: 'flex-end',
   },
   heroCard: {
-    width: undefined,
+    // 'auto', not undefined: on the web undefined leaves width at 100%, so the margins push the card off screen.
+    width: 'auto',
     marginHorizontal: pad,
     marginTop: spacing.sm,
     borderRadius: 22,
@@ -345,8 +444,20 @@ const styles = themed(() => ({
   cardButtons: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   cardButton: { flex: 1, minHeight: 50 },
   greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  heroBlank: { backgroundColor: colors.surface },
+  iconButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  iconButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  heroBlank: { backgroundColor: '#1E1C1B' },
+  heroBanner: { width: 'auto', marginTop: spacing.md, borderRadius: 28 },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },
   heroBottomFade: {
     position: 'absolute',
@@ -415,4 +526,18 @@ const styles = themed(() => ({
     borderStyle: 'dashed',
   },
   rowEmptyText: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
+  addTile: {
+    width: PICK_WIDTH,
+    height: PICK_WIDTH * 1.5,
+    marginLeft: spacing.sm,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  addTileText: { color: colors.textMuted, fontSize: isTV ? 18 : 13, fontWeight: '700' },
 }));

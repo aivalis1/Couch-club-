@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
@@ -13,10 +13,12 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
+import { shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * Share a show: tick "Watching now", "I recommend this" or both to post it
@@ -29,9 +31,11 @@ export default function ShareScreen() {
     p.id && p.kind ? { kind: p.kind === 'movie' ? 'movie' : 'show', externalId: p.id, name: p.name ?? '', posterPath: p.poster || undefined, year: p.year ? Number(p.year) : undefined } : undefined,
   );
   const [watching, setWatching] = useState(true);
+  const [copied, setCopied] = useState(false);
   const [recommend, setRecommend] = useState(false);
   const [headline, setHeadline] = useState('');
   const [body, setBody] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [groupIds, setGroupIds] = useState<string[]>(p.group ? [p.group] : []);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +84,16 @@ export default function ShareScreen() {
           <Tick label="Watching now" on={watching} onPress={() => setWatching(!watching)} />
           <Tick label="I recommend this" on={recommend} onPress={() => setRecommend(!recommend)} />
 
+          {posting ? (
+            <>
+              <Text style={styles.label}>Who sees the post</Text>
+              <View style={styles.audience}>
+                <FocusButton label="Friends" size="small" variant={!isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(false)} />
+                <FocusButton label="Everyone on Couch Club" size="small" variant={isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(true)} />
+              </View>
+            </>
+          ) : null}
+
           <TextField value={headline} onChangeText={setHeadline} placeholder="Title (optional)" maxLength={80} />
           <TextField value={body} onChangeText={setBody} placeholder="Say something about it (optional)" maxLength={1000} multiline style={styles.multiline} />
 
@@ -99,22 +113,23 @@ export default function ShareScreen() {
             onPress={() => {
               setError(null);
               share.mutate(
-                { title, watching, recommend, headline, body, groupIds },
+                { title, watching, recommend, headline, body, groupIds, isPublic },
                 { onSuccess: () => router.back(), onError: (err) => setError(errorText(err, 'Could not share that.')) },
               );
             }}
           />
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              Share.share({
-                message: `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
-              })
-            }
+            onPress={async () => {
+              const result = await shareOut(
+                `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
+              );
+              setCopied(result === 'copied');
+            }}
             style={styles.outside}
           >
             <Ionicons name="share-outline" size={18} color={colors.textMuted} />
-            <Text style={styles.muted}>Send outside Couch Club</Text>
+            <Text style={styles.muted}>{copied ? 'Copied, paste it anywhere' : 'Send outside Couch Club'}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -132,6 +147,7 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const styles = themed(() => ({
+  audience: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
   grow: { flex: 1 },

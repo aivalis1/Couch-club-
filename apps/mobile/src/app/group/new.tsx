@@ -10,8 +10,9 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useFriends, useGroupActions } from '@/lib/friendsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A new private group: a name, and which friends are in it. */
 export default function NewGroup() {
@@ -38,7 +39,11 @@ export default function NewGroup() {
             </Pressable>
           );
         })}
-        {friends.isSuccess && !friends.data.friends.length ? <Text style={styles.muted}>Add friends first, or make the group now and add them later.</Text> : null}
+        {friends.isSuccess && !friends.data.friends.length ? (
+          <Text style={styles.muted}>
+            You have no friends on Couch Club yet. Make the group now, then open its People tab to invite people. Once they join and you are friends, you can add them.
+          </Text>
+        ) : null}
         {error ? <Notice text={error} tone="error" /> : null}
         <FocusButton
           label="Make group"

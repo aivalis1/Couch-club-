@@ -11,11 +11,12 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
-import { useSendToTv } from '@/lib/tvApi';
+import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * A title's page: where to watch it, its trailer, and the person's marks:
@@ -33,6 +34,7 @@ export default function TitlePage() {
   const row = p.row ? rows.rows.find((r) => r.id === p.row) : undefined;
   const [error, setError] = useState<string | null>(null);
   const sendToTv = useSendToTv();
+  const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
 
   const title: PickTitle = {
@@ -70,18 +72,21 @@ export default function TitlePage() {
           {info.error ? <Notice text={errorText(info.error, 'Could not load the details.')} tone="error" /> : null}
 
           <View style={styles.mainButtons}>
-            {isTV ? (
+            {realTV ? (
               <Text style={styles.tvWatch}>{watch ? `${watch.label}: open it in that app` : 'Not streaming on your services'}</Text>
             ) : null}
-            {!isTV ? <FocusButton
+            {!realTV ? <FocusButton
               label={watch?.label ?? 'Where to watch'}
               variant="primary"
               preferFocus
               disabled={!watchLinks.length}
-              onPress={() => openFirst(watchLinks)}
+              onPress={() => {
+                openFirst(watchLinks);
+                actions.startWatching.mutate({ title });
+              }}
               style={styles.grow}
             /> : null}
-            {!isTV && info.data?.trailerKey ? (
+            {!realTV && info.data?.trailerKey ? (
               <FocusButton
                 label="Trailer"
                 onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${info.data!.trailerKey}`)}
@@ -95,6 +100,15 @@ export default function TitlePage() {
           {also.length ? <Text style={styles.note}>Streaming on {also.slice(0, 4).join(', ')}</Text> : null}
 
           <View style={styles.marks}>
+            {marks.watching ? (
+              <FocusButton
+                label="Done watching"
+                size="small"
+                busy={actions.finishWatching.isPending}
+                onPress={() => actions.finishWatching.mutate({ title }, report)}
+                style={styles.mark}
+              />
+            ) : null}
             <FocusButton
               label={marks.saved ? 'Saved ✓' : 'Save'}
               size="small"
@@ -122,6 +136,17 @@ export default function TitlePage() {
               style={styles.mark}
             />
             <FocusButton
+              label="Add to row"
+              size="small"
+              onPress={() =>
+                router.push({
+                  pathname: '/add-to-row',
+                  params: { kind, id: ref.externalId, name: title.name, poster: title.posterPath ?? '', backdrop: title.backdropPath ?? '', year: title.year ? String(title.year) : '' },
+                })
+              }
+              style={styles.mark}
+            />
+            <FocusButton
               label="Share"
               size="small"
               onPress={() =>
@@ -133,7 +158,7 @@ export default function TitlePage() {
               style={styles.mark}
             />
           </View>
-          {isTV ? (
+          {realTV ? (
             <View style={styles.tvPrompt}>
               <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>
               {!tellFriends.isSuccess ? (
@@ -147,7 +172,7 @@ export default function TitlePage() {
               ) : null}
             </View>
           ) : null}
-          {!isTV ? (
+          {!realTV && hasTv ? (
             <FocusButton
               label={sendToTv.isSuccess ? 'Sent to your TV ✓' : 'Send to TV'}
               size="small"

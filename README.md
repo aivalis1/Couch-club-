@@ -34,7 +34,7 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 
 The app now follows the design preview. The phone has four tabs, **Friends**, **Watch**, **Search** and **Saved**, and opens on Friends.
 
-- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Tune a row any time to change what it learns from, rename it or delete it. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
+- **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Edit a row any time: add more shows and films (they show first in the row and teach its picks), take some off, rename it or delete it. Any title page also has **Add to row**, to put it on any of your rows. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
 - **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**.
 - **Saved**: what you saved, and what you loved.
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
@@ -124,3 +124,15 @@ CI runs all three on every push and pull request.
 
 - **TMDB**: free for non-commercial use with attribution, which is how Couch Club uses it today. The app shows TMDB's logo notice and credits JustWatch for where-to-watch data. If Couch Club ever charges money or shows ads, it needs a TMDB commercial license first.
 - **TheSportsDB**: free key for development; the paid tier adds full schedules and live scores.
+
+## Website
+
+The same app runs in a browser at **https://couchclubtv.com**, built with Expo's web support (react-native-web) and published to GitHub Pages by `.github/workflows/website.yml` on every push to `main`.
+
+- Sign in with an emailed code or Google. Sign in with Apple stays on iPhone.
+- On a computer it gets a menu across the top (Home, Friends, Saved, search and your photo), the big top-pick banner and larger rows, scaled to fit the window. Narrow windows and phones get the phone layout.
+- **Watch** opens the streaming service's website, since a browser can't open its app.
+- **Reels** play the trailer in the page, starting muted (browsers block sound until you tap); tap Sound to unmute.
+- **Share** uses the browser's share sheet where there is one, and otherwise copies the text.
+- Build it yourself: `cd apps/mobile && npx expo export --platform web`. Set `WEB_BASE_URL` (like `/Couch-club-`) only when serving from a folder instead of a domain root.
+- Google sign-in on the web needs `https://couchclubtv.com/auth-callback` in Supabase under Authentication > URL Configuration > Redirect URLs.

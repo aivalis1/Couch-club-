@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { bigScreen } from '@/lib/layout';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
 
@@ -21,7 +22,7 @@ function AuthGate() {
 
   useEffect(() => {
     if (next === 'sign-in') router.replace('/sign-in');
-    if (next === 'home') router.replace(Platform.isTV ? '/watch' : '/');
+    if (next === 'home') router.replace(bigScreen ? '/watch' : '/');
   }, [next]);
 
   if (auth.loading) {
@@ -43,6 +44,9 @@ function AuthGate() {
       <Stack.Screen name="title" options={{ presentation: 'modal' }} />
       <Stack.Screen name="row" options={{ presentation: 'modal' }} />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="game" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="welcome" options={{ presentation: 'modal' }} />
       <Stack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

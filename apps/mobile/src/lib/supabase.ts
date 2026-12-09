@@ -15,10 +15,13 @@ export const supabase =
   url && anonKey
     ? createClient(url, anonKey, {
         auth: {
-          storage: AsyncStorage,
+          // On the web the browser's own storage keeps you signed in.
+          storage: Platform.OS === 'web' ? undefined : AsyncStorage,
           autoRefreshToken: true,
           persistSession: true,
-          detectSessionInUrl: false,
+          // On the web, Google sign-in comes back to /auth-callback?code=…
+          // and the client finishes it from the address bar.
+          detectSessionInUrl: Platform.OS === 'web',
           // Google sign-in comes back to the app with a one-time code.
           flowType: 'pkce',
         },

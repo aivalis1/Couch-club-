@@ -2,11 +2,18 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
 import { Platform, type ColorValue } from 'react-native';
+import { enableScreens } from 'react-native-screens';
 
 import { FloatingTabBar } from '@/components/FloatingTabBar';
+import { TopNav } from '@/components/TopNav';
 import { GradientBackground } from '@/components/GradientBackground';
 import { useTvCasts } from '@/lib/tvApi';
+import { useUnreadGroups } from '@/lib/friendsApi';
+import { useProfile } from '@/lib/profileApi';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { colors } from '@/lib/theme';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -15,7 +22,12 @@ const icon = (name: IconName) =>
     return <Ionicons name={name} color={color as string} size={size} />;
   };
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
+let askedForName = false;
+
+// Tab scenes are see-through over the page gradient. In a browser, screens
+// support is what hides the tabs you are not on; without it they show through.
+if (Platform.OS === 'web') enableScreens(true);
 
 /**
  * The phone's four tabs, opening on Friends, in a floating bar over the page
@@ -25,13 +37,22 @@ const isTV = Platform.isTV;
  */
 export default function TabsLayout() {
   useTvCasts();
+  const unread = useUnreadGroups();
+  // Anyone without a name yet is asked for one, once per visit.
+  const profile = useProfile();
+  useEffect(() => {
+    if (profile.data && !profile.data.hasName && !askedForName) {
+      askedForName = true;
+      router.push('/welcome');
+    }
+  }, [profile.data]);
   return (
     <GradientBackground>
       <Tabs
-        tabBar={isTV ? undefined : (props) => <FloatingTabBar {...props} />}
+        tabBar={wideWeb ? (props) => <TopNav {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarPosition: isTV ? 'left' : 'bottom',
+          tabBarPosition: wideWeb ? 'top' : isTV ? 'left' : 'bottom',
           tabBarLabelStyle: isTV ? { fontSize: 22, fontWeight: '700' } : undefined,
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
@@ -46,7 +67,7 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: 'transparent' },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people') }} />
+        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people'), tabBarBadge: unread.total || undefined }} />
         <Tabs.Screen
           name="watch"
           options={{

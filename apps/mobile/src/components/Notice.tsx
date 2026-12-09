@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen } from '@/lib/layout';
 
 /** A one-line message: errors in red, everything else muted. */
 export function Notice({ text, tone = 'info' }: { text: string; tone?: 'info' | 'error' | 'success' }) {
@@ -32,6 +33,6 @@ const styles = themed(() => ({
   },
   error: { backgroundColor: colors.dangerSurface },
   success: { backgroundColor: colors.successSurface },
-  text: { color: colors.text, fontSize: Platform.isTV ? 22 : 15 },
+  text: { color: colors.text, fontSize: bigScreen ? 22 : 15 },
   errorText: { color: colors.danger },
 }));

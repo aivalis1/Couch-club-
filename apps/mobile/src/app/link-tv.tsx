@@ -28,7 +28,12 @@ export default function LinkTv() {
           </>
         ) : (
           <>
-            <Text style={styles.help}>Enter the 8-letter code on your TV. The TV will sign in to your account.</Text>
+            <Text style={styles.step}>1. Open the Couch Club app on your Apple TV or Google TV. It shows an 8-letter code.</Text>
+            <Text style={styles.step}>2. Type that code here. Your TV signs in to your account.</Text>
+            <Notice
+              text="The Couch Club TV app isn't in the Apple TV or Google TV app store yet, so there's no code to enter for now. Until it is, tap Watch on any show to open it in the streaming app, then AirPlay or cast it to your TV."
+              tone="info"
+            />
             <TextField
               value={code}
               onChangeText={setCode}
@@ -50,6 +55,6 @@ export default function LinkTv() {
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: spacing.lg, gap: spacing.md },
-  help: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
+  step: { color: colors.text, fontSize: 15, lineHeight: 21 },
   code: { fontSize: 28, letterSpacing: 6, textAlign: 'center' },
 }));

@@ -6,8 +6,9 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** A tab's big title, with the person's photo on the right to open their profile. */
 export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
@@ -15,19 +16,24 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   return (
     <View style={styles.bar}>
       <View>
-        <View style={styles.left}>
-          <LogoMark size={isTV ? 36 : 22} />
-          <Text style={styles.brand}>Couch Club</Text>
-        </View>
+        {/* In a browser the top menu already carries the logo and your photo. */}
+        {!wideWeb ? (
+          <View style={styles.left}>
+            <LogoMark size={isTV ? 36 : 22} />
+            <Text style={styles.brand}>Couch Club</Text>
+          </View>
+        ) : null}
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
       </View>
       <View style={styles.right}>
         {right}
-        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} hitSlop={8}>
-          <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={isTV ? 52 : 34} />
-        </Pressable>
+        {!wideWeb ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} hitSlop={8}>
+            <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={isTV ? 52 : 34} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -39,7 +45,7 @@ const styles = themed(() => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: isTV ? spacing.xl : spacing.md,
-    paddingTop: spacing.sm,
+    paddingTop: wideWeb ? spacing.lg : spacing.sm,
     paddingBottom: spacing.sm,
   },
   title: { color: colors.text, fontSize: isTV ? 44 : 31, fontWeight: '900', letterSpacing: -0.5, marginTop: 2 },

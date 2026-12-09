@@ -1,0 +1,115 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/Avatar';
+import { UnreadBadge } from '@/components/UnreadBadge';
+import { LogoMark } from '@/components/Logo';
+import { useProfile } from '@/lib/profileApi';
+import { colors, spacing, themed } from '@/lib/theme';
+
+/** The menu's order and names; Search sits on the right as an icon. */
+const LINKS: [route: string, label: string][] = [
+  ['watch', 'Home'],
+  ['index', 'Friends'],
+  ['saved', 'Saved'],
+];
+
+type Hoverable = { hovered?: boolean };
+
+/**
+ * The website's navigation on a computer: one slim bar across the top, like
+ * a streaming site. Logo, then the pages, then search and your photo.
+ */
+export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+  const profile = useProfile();
+  const current = state.routes[state.index]?.name;
+  const badgeFor = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    return route ? Number(descriptors[route.key]?.options.tabBarBadge) || 0 : 0;
+  };
+  const go = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    if (!route) return;
+    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (current !== name && !event.defaultPrevented) navigateToTab(route.key);
+  };
+
+  return (
+    <View style={styles.bar}>
+      <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={styles.brand}>
+        <LogoMark size={30} />
+        <Text style={styles.brandText}>
+          COUCH <Text style={styles.brandAccent}>CLUB</Text>
+        </Text>
+      </Pressable>
+
+      <View style={styles.links}>
+        {LINKS.map(([name, label]) => {
+          const on = current === name;
+          return (
+            <Pressable
+              key={name}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={label}
+              onPress={() => go(name)}
+              style={styles.link}
+            >
+              {(state) => (
+                <>
+                  <View style={styles.linkRow}>
+                    <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
+                    <UnreadBadge count={badgeFor(name)} />
+                  </View>
+                  <View style={[styles.underline, !on && styles.hidden]} />
+                </>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.right}>
+        <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={styles.iconButton}>
+          {(state) => (
+            <Ionicons
+              name="search-outline"
+              size={21}
+              color={current === 'search' ? colors.accent : (state as Hoverable).hovered ? colors.text : colors.textMuted}
+            />
+          )}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')}>
+          <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = themed(() => ({
+  bar: {
+    height: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.xl,
+    backgroundColor: colors.tabBar,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.glassBorder,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: spacing.md },
+  brandText: { color: colors.text, fontSize: 19, fontWeight: '900', letterSpacing: 0.6 },
+  brandAccent: { color: colors.accent },
+  links: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  link: { paddingVertical: 8, alignItems: 'center' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  linkText: { color: colors.textMuted, fontSize: 17, fontWeight: '500' },
+  linkOn: { color: colors.text, fontWeight: '700' },
+  underline: { marginTop: 6, width: 22, height: 2, borderRadius: 1, backgroundColor: colors.accent },
+  hidden: { opacity: 0 },
+  right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  iconButton: { padding: 6 },
+}));

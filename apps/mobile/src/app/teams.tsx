@@ -10,8 +10,9 @@ import { TextField } from '@/components/TextField';
 import { openTeam } from '@/lib/openTeam';
 import { useFollowActions, useFollows, useLeagues, useLeagueTeams, useTeamSearch, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /**
  * Pick your teams: from any league. Browse a league's teams, or search for

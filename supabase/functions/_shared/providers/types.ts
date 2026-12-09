@@ -53,7 +53,7 @@ export interface DiscoveryProvider {
   readonly name: string;
   recommendations(kind: TitleKind, externalId: string): Promise<ProviderTitle[]>;
   searchKeywords(query: string): Promise<Keyword[]>;
-  discoverByKeywords(kind: TitleKind, keywordIds: number[]): Promise<ProviderTitle[]>;
+  discoverByKeywords(kind: TitleKind, keywordIds: number[], page?: number): Promise<ProviderTitle[]>;
   getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails>;
 }
 

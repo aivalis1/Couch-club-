@@ -139,6 +139,14 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : r.media_type === 'tv' ? 'show' : kind));
   }
 
+  /** What's trending this week on TMDB, across every service: shows and films together. */
+  async trending(): Promise<ProviderTitle[]> {
+    const data = (await this.get(`/trending/all/week`)) as { results?: TmdbResult[] };
+    return (data.results ?? [])
+      .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
+      .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : 'show'));
+  }
+
   async searchKeywords(query: string): Promise<Keyword[]> {
     const q = encodeURIComponent(query.trim());
     if (!q) return [];
@@ -146,12 +154,12 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((k) => ({ id: k.id, name: k.name }));
   }
 
-  async discoverByKeywords(kind: TitleKind, keywordIds: number[]): Promise<ProviderTitle[]> {
+  async discoverByKeywords(kind: TitleKind, keywordIds: number[], page = 1): Promise<ProviderTitle[]> {
     if (!keywordIds.length) return [];
     // A pipe means "any of these keywords".
     const ids = keywordIds.map(String).join('|');
     const data = (await this.get(
-      `/discover/${path(kind)}?with_keywords=${encodeURIComponent(ids)}&sort_by=popularity.desc&include_adult=false&vote_count.gte=20`,
+      `/discover/${path(kind)}?with_keywords=${encodeURIComponent(ids)}&sort_by=popularity.desc&include_adult=false&vote_count.gte=20&page=${Math.max(1, Math.floor(page))}`,
     )) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }

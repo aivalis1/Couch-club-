@@ -15,8 +15,9 @@ import { useIsOwner } from '@/lib/ownerApi';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
+import { bigScreen, realTV } from '@/lib/layout';
 
-const isTV = Platform.isTV;
+const isTV = bigScreen;
 
 /** Profile: photo and name for the feed, your services, and sign out. */
 export default function ProfileScreen() {
@@ -65,7 +66,7 @@ export default function ProfileScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change profile photo"
-            disabled={!configured || isTV}
+            disabled={!configured || realTV}
             onPress={changePhoto}
             style={styles.photoRing}
           >
@@ -75,7 +76,7 @@ export default function ProfileScreen() {
             {me?.displayName ?? ' '}
           </Text>
           <Text style={styles.muted}>{session?.user.email ?? ''}</Text>
-          {!isTV ? (
+          {!realTV ? (
             <FocusButton
               label={me?.avatarUrl ? 'Change photo' : 'Add a photo'}
               size="small"
@@ -115,7 +116,7 @@ export default function ProfileScreen() {
             <Text style={styles.chevron}>›</Text>
           </Pressable>
 
-          {!isTV ? (
+          {!realTV ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>Link a TV</Text>
