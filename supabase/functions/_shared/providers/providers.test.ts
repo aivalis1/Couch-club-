@@ -138,6 +138,13 @@ test('trailer picker ignores non-YouTube videos and featurettes', () => {
   assert.equal(pickTrailer([{ key: 'v', site: 'Vimeo', type: 'Trailer' }, { key: 'f', site: 'YouTube', type: 'Featurette' }]), undefined);
 });
 
+test('TMDB trending keeps shows and films only', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/trending/all/week': { results: [{ id: 1, media_type: 'tv', name: 'Severance' }, { id: 2, media_type: 'person', name: 'Someone' }, { id: 3, media_type: 'movie', title: 'Sinners' }] },
+  }, []));
+  assert.deepEqual((await tmdb.trending()).map((x) => [x.kind, x.name]), [['show', 'Severance'], ['movie', 'Sinners']]);
+});
+
 test('TMDB recommendations, keywords and discover', async () => {
   const calls: string[] = [];
   const tmdb = new TmdbProvider('tok', fakeFetch({

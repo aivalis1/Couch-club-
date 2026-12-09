@@ -526,3 +526,25 @@ export function useMarkGroupRead(groupId: string | undefined, latest: string | u
       .then(() => queryClient.invalidateQueries({ queryKey: ['group-unread'] }));
   }, [groupId, latest, me, queryClient]);
 }
+
+/**
+ * What friends are watching and recommending on Couch Club, most friends first.
+ * Built from their posts, since what they save is private to them.
+ */
+export function useFriendsTop() {
+  const feed = useFeed('friends');
+  const counts = new Map<string, { title: PickTitle; people: Set<string>; latest: string }>();
+  for (const p of feed.data ?? []) {
+    if (p.mine) continue;
+    const key = `${p.title.kind}:${p.title.externalId}`;
+    const entry = counts.get(key) ?? { title: p.title, people: new Set<string>(), latest: p.createdAt };
+    entry.people.add(p.author.id);
+    if (p.createdAt > entry.latest) entry.latest = p.createdAt;
+    counts.set(key, entry);
+  }
+  const titles = [...counts.values()]
+    .sort((a, b) => b.people.size - a.people.size || b.latest.localeCompare(a.latest))
+    .slice(0, 20)
+    .map((e) => e.title);
+  return { ...feed, titles };
+}

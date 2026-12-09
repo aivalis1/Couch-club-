@@ -139,6 +139,14 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : r.media_type === 'tv' ? 'show' : kind));
   }
 
+  /** What's trending this week on TMDB, across every service: shows and films together. */
+  async trending(): Promise<ProviderTitle[]> {
+    const data = (await this.get(`/trending/all/week`)) as { results?: TmdbResult[] };
+    return (data.results ?? [])
+      .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
+      .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : 'show'));
+  }
+
   async searchKeywords(query: string): Promise<Keyword[]> {
     const q = encodeURIComponent(query.trim());
     if (!q) return [];

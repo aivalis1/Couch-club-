@@ -19,7 +19,8 @@ import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
+import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
+import { useFriendsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
@@ -276,6 +277,26 @@ function QueueRows() {
         titles={queue.watchNext}
         empty="Tap Save on any show or film to line it up here."
       />
+      <DiscoverRows />
+    </>
+  );
+}
+
+/** Popular with friends, and what's trending on every service this week. */
+function DiscoverRows() {
+  const friends = useFriendsTop();
+  const trending = useTrending();
+  return (
+    <>
+      {friends.isSuccess ? (
+        <QueueRow
+          name="Popular with friends"
+          why="What your friends are watching and recommending"
+          titles={friends.titles}
+          empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
+        />
+      ) : null}
+      {trending.data?.length ? <QueueRow name="Trending everywhere" why="The most-watched shows and films on every service this week" titles={trending.data} /> : null}
     </>
   );
 }

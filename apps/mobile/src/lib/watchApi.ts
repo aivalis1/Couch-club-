@@ -157,6 +157,16 @@ export function useRowPicks(row: WatchRow | undefined) {
   });
 }
 
+/** The week's most-watched shows and films across every service. */
+export function useTrending() {
+  return useQuery({
+    queryKey: ['trending'],
+    enabled: !!supabase,
+    staleTime: 6 * HOUR,
+    queryFn: async () => (await invoke<{ results: SearchResult[] }>('trending', {})).results.map(fromSearchResult),
+  });
+}
+
 /** Shows and films that fit a row's name, to tick when making the row. */
 export function useRowStarters(theme: string, page = 1) {
   const clean = theme.trim().replace(/\s+/g, ' ');
