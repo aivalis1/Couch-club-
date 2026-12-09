@@ -213,4 +213,36 @@ set role anon;
 select pg_temp.expect_error($$select * from income$$, 'signed-out visitors cannot read income');
 reset role;
 
+-- Report and block. User 6 asks user 5 to be friends and posts publicly.
+insert into auth.users values ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000005');
+insert into posts (id, author_id, title_id, watching, visibility, body) values ('20000000-0000-0000-0000-000000000004', auth.uid(), '10000000-0000-0000-0000-000000000001', true, 'public', 'rude words');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select pg_temp.expect_eq((select count(*) from posts where id = '20000000-0000-0000-0000-000000000004'), 1, 'a public post is visible before blocking');
+insert into reports (reporter_id, target_kind, target_id, reason) values (auth.uid(), 'post', '20000000-0000-0000-0000-000000000004', 'Harassment');
+insert into reports (reporter_id, target_kind, target_id, reason) values (auth.uid(), 'comment', gen_random_uuid()::text, 'Spam');
+select pg_temp.expect_error($$insert into reports (reporter_id, target_kind, target_id, reason) values ('00000000-0000-0000-0000-000000000006', 'post', 'x', 'y')$$, 'you can only report as yourself');
+select pg_temp.expect_eq((select count(*) from reports), 0, 'people cannot read reports');
+select block_user('00000000-0000-0000-0000-000000000006');
+select pg_temp.expect_eq((select count(*) from friendships where requester_id = '00000000-0000-0000-0000-000000000006'), 0, 'blocking removes their friend request');
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 0, 'blocking hides their posts');
+select pg_temp.expect_eq((select count(*) from blocks), 1, 'you see who you blocked');
+select pg_temp.expect_error($$select block_user(auth.uid())$$, 'you cannot block yourself');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000005')$$, 'a blocked person cannot ask again');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+delete from blocks where blocked_id = '00000000-0000-0000-0000-000000000006';
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 1, 'unblocking shows their posts again');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.expect_error($$select * from owner_reports()$$, 'others cannot read reports');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from owner_reports() where target_kind = 'post' and content like '%rude words%'), 1, 'the owner sees the reported post');
+select owner_resolve_report((select id from owner_reports() where target_kind = 'post'), 'remove');
+select pg_temp.expect_eq((select count(*) from owner_reports()), 1, 'acting on a report closes it');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 0, 'a removed post is hidden');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

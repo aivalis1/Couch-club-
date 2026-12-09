@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useIsOwner } from '@/lib/ownerApi';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
+import { deleteAccount } from '@/lib/safetyApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -30,6 +31,8 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (profile.data) setName(profile.data.displayName);
@@ -126,6 +129,26 @@ export default function ProfileScreen() {
             </Pressable>
           ) : null}
 
+          {configured ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/blocked')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Blocked people</Text>
+                <Text style={styles.muted}>See who you blocked, and unblock them</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
+
+          {isOwner ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/reports')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Reports</Text>
+                <Text style={styles.muted}>Posts, comments and people that members reported. Only you see this.</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
+
           {isOwner ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/owner')} style={styles.card}>
               <View style={styles.grow}>
@@ -156,6 +179,37 @@ export default function ProfileScreen() {
               }}
               style={styles.signOut}
             />
+          ) : null}
+
+          {configured && !confirmDelete ? (
+            <FocusButton label="Delete account" variant="ghost" size="small" onPress={() => setConfirmDelete(true)} style={styles.signOut} />
+          ) : null}
+          {configured && confirmDelete ? (
+            <View style={styles.deleteBox}>
+              <Text style={styles.cardTitle}>Delete your account?</Text>
+              <Text style={styles.muted}>
+                This permanently deletes your Couch Club account: your profile and photo, your rows, posts, comments, likes, friends and group messages. It can't be undone.
+              </Text>
+              <View style={styles.nameRow}>
+                <FocusButton
+                  label="Delete my account"
+                  variant="danger"
+                  busy={deleting}
+                  onPress={async () => {
+                    setError(null);
+                    setDeleting(true);
+                    try {
+                      await deleteAccount();
+                      router.replace('/sign-in');
+                    } catch (err) {
+                      setError(errorText(err));
+                      setDeleting(false);
+                    }
+                  }}
+                />
+                <FocusButton label="Cancel" variant="ghost" disabled={deleting} onPress={() => setConfirmDelete(false)} />
+              </View>
+            </View>
           ) : null}
         </View>
       </ScrollView>
@@ -237,4 +291,11 @@ const styles = themed(() => ({
     marginTop: spacing.lg,
   },
   signOut: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  deleteBox: {
+    backgroundColor: colors.surface,
+    borderRadius: 22,
+    padding: spacing.md,
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
 }));

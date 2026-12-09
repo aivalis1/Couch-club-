@@ -155,7 +155,7 @@ function People({ groupId }: { groupId: string }) {
     <ScrollView contentContainerStyle={styles.pad}>
       {error ? <Notice text={error} tone="error" /> : null}
       {(members.data ?? []).map((p) => (
-        <PersonRow key={p.id} person={p} right={p.id === group?.ownerId ? <Text style={styles.muted}>Owner</Text> : null} />
+        <PersonRow key={p.id} person={p} onPress={() => router.push({ pathname: '/person', params: { id: p.id } })} right={p.id === group?.ownerId ? <Text style={styles.muted}>Owner</Text> : null} />
       ))}
       <Text style={styles.label}>ADD A FRIEND</Text>
       {friends.isSuccess && !addable.length ? (

@@ -65,6 +65,19 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
 
+## Safety and your account
+
+What App Store review asks of an app where people post things:
+
+- **Report**: the flag on any post or comment, and Report on a person's profile (tap their photo or name), sends a report with a reason. The owner sees them under Profile > **Reports** and can take the post down, delete the comment, clear a profile's name and photo, or dismiss the report.
+- **Block**: from the report screen or a person's profile. It hides their posts, comments, chat messages and friend requests, and ends any friendship. Profile > **Blocked people** lists them, with Unblock.
+- **Delete account**: at the bottom of Profile, with a confirm step. The `delete-account` Edge Function deletes the sign-in, its profile photos, and (through the database's cascades) everything else. Deploy it with `supabase functions deploy delete-account`.
+- Migration `20261209000002_report_and_block.sql` adds reports on posts and comments, `block_user`, and the owner's `owner_reports` / `owner_resolve_report`.
+
+## Over-the-air updates
+
+`expo-updates` is set up with the runtime following the app version (1.0.0), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
+
 ## Owner page
 
 An owner-only back office, like the Owner tab on Unbuilt. On the owner's account, Profile shows an **Owner** card that opens it.
@@ -107,7 +120,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests
