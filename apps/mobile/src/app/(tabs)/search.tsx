@@ -13,7 +13,7 @@ import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
-import { bigScreen, realTV } from '@/lib/layout';
+import { bigScreen, pageColumn, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -71,7 +71,7 @@ export default function Search() {
 
 const styles = themed(() => ({
   screen: { flex: 1 },
-  body: { flex: 1, paddingHorizontal: isTV ? spacing.xl : spacing.md },
+  body: { flex: 1, paddingHorizontal: isTV ? spacing.xl : spacing.md, ...pageColumn },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
   spinner: { marginVertical: spacing.md },
   empty: { color: colors.textMuted, fontSize: isTV ? 24 : 15, textAlign: 'center', marginTop: spacing.lg },

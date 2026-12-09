@@ -6,7 +6,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
-import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, pageColumn, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -46,6 +46,7 @@ const styles = themed(() => ({
     justifyContent: 'space-between',
     paddingHorizontal: isTV ? spacing.xl : spacing.md,
     paddingTop: wideWeb ? spacing.lg : spacing.sm,
+    ...pageColumn,
     paddingBottom: spacing.sm,
   },
   title: { color: colors.text, fontSize: isTV ? 44 : 31, fontWeight: '900', letterSpacing: -0.5, marginTop: 2 },
