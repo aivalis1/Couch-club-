@@ -44,6 +44,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "tv:prebuild": "EXPO_TV=1 expo prebuild --clean",
+    "tv:ios": "EXPO_TV=1 expo run:ios",
+    "tv:build": "EXPO_TV=1 eas build --platform ios --profile production_tv --auto-submit",
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },

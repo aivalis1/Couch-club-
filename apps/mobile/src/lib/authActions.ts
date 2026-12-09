@@ -1,9 +1,12 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { requireSupabase } from './supabase';
+
+// Sign in with Apple and the sign-in browser aren't part of the Apple TV app,
+// so they're loaded only on phones and the web.
+const AppleAuthentication = (Platform.isTV ? null : require('expo-apple-authentication')) as typeof import('expo-apple-authentication');
+const WebBrowser = (Platform.isTV ? null : require('expo-web-browser')) as typeof import('expo-web-browser');
 
 /** Light check before asking Supabase to send a code. */
 export function looksLikeEmail(email: string): boolean {

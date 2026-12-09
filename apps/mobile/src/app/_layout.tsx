@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,7 +10,7 @@ import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
 
 // Closes the Google sign-in popup when the app runs on the web.
-WebBrowser.maybeCompleteAuthSession();
+if (!Platform.isTV) (require('expo-web-browser') as typeof import('expo-web-browser')).maybeCompleteAuthSession();
 
 /** Sends signed-out people to sign-in, and signed-in people away from it. */
 function AuthGate() {

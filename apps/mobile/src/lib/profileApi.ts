@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 import { useAuth } from './auth';
 import { requireSupabase, supabase } from './supabase';
+
+// The photo picker isn't part of the Apple TV app (the TV can't change the photo).
+const ImagePicker = (Platform.isTV ? null : require('expo-image-picker')) as typeof import('expo-image-picker');
 
 export interface Profile {
   id: string;

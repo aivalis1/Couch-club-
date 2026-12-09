@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 
 import { Avatar } from '@/components/Avatar';
 import { useScreen } from '@/lib/layout';
@@ -14,6 +13,9 @@ import { colors, spacing, themed } from '@/lib/theme';
 import { openTitle } from '@/lib/openTitle';
 import { pickPoster, refKey } from '@/lib/watch';
 import { useMarks, useTitleActions, useTitleInfo } from '@/lib/watchApi';
+
+// tvOS has no web view, so the trailer player is left out of the Apple TV app.
+const { WebView } = (Platform.isTV ? {} : require('react-native-webview')) as typeof import('react-native-webview');
 
 /**
  * Reels: full-screen trailers you swipe through. For you comes from your
