@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
+import { looseName, normalizeEvent, searchTerms, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
 import { pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
@@ -191,4 +191,38 @@ test('loose names ignore accents, club suffixes and k/c spellings', () => {
   assert.equal(looseName('Olympiakós FC'), looseName('Olympiacos'));
   assert.equal(looseName('Panathinaikos'), looseName('Panathinaicos'));
   assert.notEqual(looseName('PAOK'), looseName('AEK'));
+});
+
+test('search terms drop "national team" and map aliases to TheSportsDB names', () => {
+  assert.deepEqual(searchTerms('Greece national team'), ['Greece']);
+  assert.deepEqual(searchTerms('United States'), ['USA', 'United States']);
+  assert.deepEqual(searchTerms('USMNT'), ['USA', 'USMNT']);
+  assert.deepEqual(searchTerms('Holland'), ['Netherlands', 'Holland']);
+  assert.deepEqual(searchTerms("Côte d'Ivoire"), ['Ivory Coast', "Cote d'Ivoire"]);
+  assert.deepEqual(searchTerms('Real Madrid'), ['Real Madrid']);
+});
+
+test('national team search puts the senior side first', async () => {
+  const calls: string[] = [];
+  const sdb = new TheSportsDbProvider('nat-test', fakeFetch({
+    'searchteams.php?t=USA': { teams: [
+      { idTeam: '2', strTeam: 'USA U23', strLeague: 'Olympics Soccer', strSport: 'Soccer' },
+      { idTeam: '1', strTeam: 'USA', strLeague: 'FIFA World Cup', strSport: 'Soccer' },
+    ] },
+    'searchteams.php?t=United%20States': { teams: [{ idTeam: '3', strTeam: 'United States U17', strSport: 'Soccer' }] },
+  }, calls));
+  assert.deepEqual((await sdb.searchTeams('United States national team')).map((t) => t.name), ['USA', 'USA U23', 'United States U17']);
+});
+
+test('browse leagues list teams by league name, and national teams across World Cup leagues', async () => {
+  const calls: string[] = [];
+  const sdb = new TheSportsDbProvider('browse-test', fakeFetch({
+    'search_all_teams.php?l=FIFA%20World%20Cup': { teams: [{ idTeam: '1', strTeam: 'USA' }, { idTeam: '4', strTeam: 'Brazil' }] },
+    'search_all_teams.php?l=World%20Cup%20Qualifying%20UEFA': { teams: [{ idTeam: '5', strTeam: 'Greece' }, { idTeam: '4', strTeam: 'Brazil' }] },
+    'search_all_teams.php?l=Spanish%20La%20Liga': { teams: [{ idTeam: '7', strTeam: 'Real Madrid' }] },
+  }, calls));
+  assert.deepEqual((await sdb.teamsInLeague('4429')).map((t) => t.name), ['Brazil', 'Greece', 'USA']);
+  assert.deepEqual((await sdb.teamsInLeague('4335')).map((t) => t.name), ['Real Madrid']);
+  assert.ok(!calls.some((c) => c.includes('lookup_all_teams')));
+  assert.deepEqual((await sdb.searchTeams('greece')).map((t) => t.name), ['Greece']);
 });
