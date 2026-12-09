@@ -261,7 +261,7 @@ function AddTile({ onPress, label }: { onPress: () => void; label: string }) {
   );
 }
 
-/** Continue watching and Watch next, from what the person opened and saved. */
+/** Continue watching and Watchlist, from what the person opened and saved. */
 function QueueRows() {
   const queue = useMyQueue();
   if (!queue.isSuccess) return null;
@@ -271,7 +271,7 @@ function QueueRows() {
         <QueueRow name="Continue watching" why="What you started with Watch. Tap Done watching on a show to clear it." titles={queue.continueWatching} />
       ) : null}
       <QueueRow
-        name="Watch next"
+        name="Watchlist"
         why="What you saved, ready when you are"
         titles={queue.watchNext}
         empty="Tap Save on any show or film to line it up here."

@@ -66,7 +66,7 @@ export function useMarks(ref: TitleRef | undefined) {
 /**
  * The two rows at the top of Watch. The app can't see what plays inside a streaming app,
  * so "Continue watching" is what you opened with Watch and haven't marked done,
- * and "Watch next" is what you saved and haven't started.
+ * and "Watchlist" is what you saved and haven't started.
  */
 export function useMyQueue() {
   const library = useLibrary();
@@ -118,7 +118,7 @@ export function useTitleActions() {
     }),
     /** Tapped Watch: goes on Continue watching until they say they're done. */
     startWatching: mutation(({ title }: { title: PickTitle }) => setMark(title, { status: 'watching' })),
-    /** Done watching: off Continue watching (and off Watch next). */
+    /** Done watching: off Continue watching (and off Watchlist). */
     finishWatching: mutation(({ title }: { title: PickTitle }) => setMark(title, { status: 'watched' })),
     /** "Not for me": never suggested again, anywhere. */
     setNotForMe: mutation(({ title, notForMe }: { title: PickTitle; notForMe: boolean }) =>
