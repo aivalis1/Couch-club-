@@ -12,7 +12,7 @@ import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
-import { bigScreen, realTV, useScreen } from '@/lib/layout';
+import { PAGE_MAX, bigScreen, pageColumn, realTV, useScreen, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 const COLUMNS = isTV ? 6 : 3;
@@ -21,7 +21,8 @@ const COLUMNS = isTV ? 6 : 3;
 export default function Saved() {
   const library = useLibrary();
   const [tab, setTab] = useState<'saved' | 'loved'>('saved');
-  const { width } = useScreen();
+  const screen = useScreen();
+  const width = wideWeb ? Math.min(screen.width, PAGE_MAX) : screen.width;
   const pad = isTV ? spacing.xl : spacing.md;
   const tile = Math.floor((width - pad * 2 - spacing.sm * (COLUMNS - 1)) / COLUMNS) - 6;
   const list = (library.data ?? []).filter((e) => (tab === 'saved' ? e.saved : e.loved));
@@ -29,13 +30,13 @@ export default function Saved() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <TabHeader title="Saved" />
-      <View style={[styles.chips, { paddingHorizontal: pad }]}>
+      <View style={[styles.chips, pageColumn, { paddingHorizontal: pad }]}>
         <Chip label="Saved" on={tab === 'saved'} onPress={() => setTab('saved')} />
         <Chip label="Loved" on={tab === 'loved'} onPress={() => setTab('loved')} />
       </View>
       {library.isPending ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
       {library.error ? (
-        <View style={{ paddingHorizontal: pad }}>
+        <View style={[pageColumn, { paddingHorizontal: pad }]}>
           <Notice text={errorText(library.error)} tone="error" />
         </View>
       ) : null}
@@ -44,7 +45,7 @@ export default function Saved() {
         data={list}
         numColumns={COLUMNS}
         keyExtractor={(e) => refKey(e.title)}
-        contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: spacing.xl }}
+        contentContainerStyle={[pageColumn, { paddingHorizontal: pad, paddingBottom: spacing.xl }]}
         columnWrapperStyle={{ gap: spacing.sm }}
         renderItem={({ item }) => (
           <View style={{ marginBottom: spacing.md }}>

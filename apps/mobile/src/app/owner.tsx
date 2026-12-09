@@ -20,6 +20,7 @@ import {
 } from '@/lib/owner';
 import { useIsOwner, useLedger, useLedgerActions, useOwnerStats, type Ledger, type OwnerStats } from '@/lib/ownerApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
+import { PAGE_MAX } from '@/lib/layout';
 
 /**
  * The owner's back office, like the Owner tab on Unbuilt: money in and out
@@ -457,7 +458,7 @@ function when(iso: string) {
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center' },
-  body: { padding: spacing.md, maxWidth: 1280, width: '100%', alignSelf: 'center' },
+  body: { padding: spacing.md, maxWidth: PAGE_MAX, width: '100%', alignSelf: 'center' },
   section: { marginTop: spacing.lg },
   sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '800', letterSpacing: 1.2, marginBottom: spacing.sm },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

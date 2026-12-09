@@ -4,7 +4,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
 import { FocusButton } from './FocusButton';
-import { bigScreen, realTV } from '@/lib/layout';
+import { bigScreen, pageColumn, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -37,6 +37,7 @@ const styles = themed(() => ({
     paddingHorizontal: isTV ? spacing.xl : spacing.sm,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
+    ...pageColumn,
   },
   titles: { flex: 1 },
   title: { color: colors.text, fontSize: isTV ? 40 : 22, fontWeight: '800' },
