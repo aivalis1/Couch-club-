@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,7 +21,7 @@ import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
-import { bigScreen, landing, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 const SPORTS = 'sports';
@@ -57,7 +57,9 @@ export default function Watch() {
       }
     />
   );
-  const heroRow = !inSports ? visible[0] : undefined;
+  // The top pick takes turns between the first few rows (and their shows).
+  const heroRows = !inSports ? visible.slice(0, HERO_ROWS) : [];
+  const heroRow = heroRows[0];
   const chips =
     categories.length > 0 ? (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -76,13 +78,13 @@ export default function Watch() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, pageColumn]}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
-        {heroRow && realTV ? <Hero row={heroRow} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
-        {heroRow && wideWeb ? <Hero row={heroRow} topInset={0} /> : null}
+        {heroRow && realTV ? <Hero rows={heroRows} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {heroRow && wideWeb ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV ? chips : null}
-        {heroRow && !isTV ? <Hero row={heroRow} topInset={0} /> : null}
+        {heroRow && !isTV ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
           <Text style={styles.greeting} accessibilityRole="header">
             {greeting()}
@@ -126,11 +128,28 @@ export default function Watch() {
 
 /**
  * The top pick, full width: its backdrop runs under the header and fades into the page,
- * with the title and a Watch button that opens the streaming app.
+ * with the title and a Watch button that opens the streaming app. Every few seconds it
+ * moves on: to the next row's top show, and once round the rows, to each row's next show.
  */
-function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; topInset: number }) {
-  const picks = useRowPicks(row);
-  const title = picks.data?.find((p) => p.backdropPath) ?? picks.data?.[0];
+function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode; topInset: number }) {
+  const [turn, setTurn] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setInterval(() => setTurn((t) => t + 1), HERO_SECONDS * 1000);
+    return () => clearInterval(timer);
+  }, [paused]);
+  const turnRow = rows[turn % rows.length] ?? rows[0];
+  const picks = useRowPicks(turnRow);
+  // Shows with a wide picture first, as they fill the banner.
+  const choices = [...(picks.data ?? [])].sort((a, b) => Number(!!b.backdropPath) - Number(!!a.backdropPath)).slice(0, HERO_PER_ROW);
+  const fresh = choices.length ? choices[Math.floor(turn / rows.length) % choices.length] : undefined;
+  // While the next row's shows load, keep showing the last one rather than flashing blank.
+  const last = useRef<{ title: PickTitle; row: WatchRow } | undefined>(undefined);
+  if (fresh) last.current = { title: fresh, row: turnRow };
+  const shown = fresh ? { title: fresh, row: turnRow } : last.current?.row && rows.some((r) => r.id === last.current?.row.id) ? last.current : undefined;
+  const title = shown?.title;
+  const row = shown?.row ?? turnRow;
   const profile = useProfile();
   const info = useTitleInfo(title, profile.data?.country);
   const marks = useMarks(title);
@@ -147,7 +166,12 @@ function Hero({ row, header, topInset }: { row: WatchRow; header?: ReactNode; to
     : '';
 
   return (
-    <View style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}>
+    <View
+      // Hold still while the pointer is over it, so Watch opens the show you are looking at.
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}
+    >
       {art ? (
         <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       ) : (
@@ -377,6 +401,11 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
     </View>
   );
 }
+
+/** How many rows the top pick takes turns between, how many shows from each, and how long each stays. */
+const HERO_ROWS = 5;
+const HERO_PER_ROW = 4;
+const HERO_SECONDS = 8;
 
 const pad = isTV ? spacing.xl : spacing.md;
 const HERO_HEIGHT = isTV ? 620 : 480;

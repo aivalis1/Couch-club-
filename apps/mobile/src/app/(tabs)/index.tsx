@@ -17,7 +17,7 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
-import { bigScreen, landing, realTV } from '@/lib/layout';
+import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -353,7 +353,8 @@ const styles = themed(() => ({
     borderColor: colors.background,
     borderRadius: 13,
   },
-  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg },
+  // On a computer the feed is a narrow centred column, like a social feed.
+  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg, ...pageColumn, ...(wideWeb ? { maxWidth: 920 } : null) },
   compose: {
     flexDirection: 'row',
     alignItems: 'center',

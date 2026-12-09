@@ -8,6 +8,7 @@ import { UnreadBadge } from '@/components/UnreadBadge';
 import { LogoMark } from '@/components/Logo';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { pageColumn } from '@/lib/layout';
 
 /** The menu's order and names; Search sits on the right as an icon. */
 const LINKS: [route: string, label: string][] = [
@@ -38,68 +39,69 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
 
   return (
     <View style={styles.bar}>
-      <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={styles.brand}>
-        <LogoMark size={30} />
-        <Text style={styles.brandText}>
-          COUCH <Text style={styles.brandAccent}>CLUB</Text>
-        </Text>
-      </Pressable>
-
-      <View style={styles.links}>
-        {LINKS.map(([name, label]) => {
-          const on = current === name;
-          return (
-            <Pressable
-              key={name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={label}
-              onPress={() => go(name)}
-              style={styles.link}
-            >
-              {(state) => (
-                <>
-                  <View style={styles.linkRow}>
-                    <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
-                    <UnreadBadge count={badgeFor(name)} />
-                  </View>
-                  <View style={[styles.underline, !on && styles.hidden]} />
-                </>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.right}>
-        <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={styles.iconButton}>
-          {(state) => (
-            <Ionicons
-              name="search-outline"
-              size={21}
-              color={current === 'search' ? colors.accent : (state as Hoverable).hovered ? colors.text : colors.textMuted}
-            />
-          )}
+      <View style={styles.inner}>
+        <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={styles.brand}>
+          <LogoMark size={30} />
+          <Text style={styles.brandText}>
+            COUCH <Text style={styles.brandAccent}>CLUB</Text>
+          </Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')}>
-          <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
-        </Pressable>
+
+        <View style={styles.links}>
+          {LINKS.map(([name, label]) => {
+            const on = current === name;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={label}
+                onPress={() => go(name)}
+                style={styles.link}
+              >
+                {(state) => (
+                  <>
+                    <View style={styles.linkRow}>
+                      <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
+                      <UnreadBadge count={badgeFor(name)} />
+                    </View>
+                    <View style={[styles.underline, !on && styles.hidden]} />
+                  </>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.right}>
+          <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={styles.iconButton}>
+            {(state) => (
+              <Ionicons
+                name="search-outline"
+                size={21}
+                color={current === 'search' ? colors.accent : (state as Hoverable).hovered ? colors.text : colors.textMuted}
+              />
+            )}
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')}>
+            <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = themed(() => ({
+  // The bar's colour runs edge to edge; its contents line up with the page column.
   bar: {
     height: 76,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    gap: spacing.xl,
+    justifyContent: 'center',
     backgroundColor: colors.tabBar,
     borderBottomWidth: 1,
     borderBottomColor: colors.glassBorder,
   },
+  inner: { ...pageColumn, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.xl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: spacing.md },
   brandText: { color: colors.text, fontSize: 19, fontWeight: '900', letterSpacing: 0.6 },
   brandAccent: { color: colors.accent },

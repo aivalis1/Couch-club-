@@ -12,14 +12,29 @@ export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >
  */
 export const bigScreen = realTV || wideWeb;
 
-/** The TV layout is drawn for 1920 wide; a browser sits closer, so 1600 wide fills the window. */
+/**
+ * The TV layout is drawn for a room-sized screen, so a browser shows it smaller.
+ * It shrinks with narrow windows but never grows past MAX_ZOOM, so widening the
+ * window adds space around the page instead of making everything bigger.
+ */
 const DESIGN_WIDTH = 1600;
+const MAX_ZOOM = 0.8;
 let zoom = 1;
+
+/**
+ * On a computer the page sits in a centred column at most this wide (in the
+ * app's own units: about 1150 browser pixels), like a news feed. The top bar
+ * and background still run edge to edge.
+ */
+export const PAGE_MAX = 1440;
+
+/** Centres a screen's content in the page column on a computer; nothing elsewhere. */
+export const pageColumn = wideWeb ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
 
 function applyZoom() {
   const root = document.getElementById('root');
   if (!root) return;
-  zoom = Math.min(1.25, Math.max(0.6, window.innerWidth / DESIGN_WIDTH));
+  zoom = Math.min(MAX_ZOOM, Math.max(0.6, window.innerWidth / DESIGN_WIDTH));
   root.style.setProperty('zoom', String(zoom));
   root.style.width = `${window.innerWidth / zoom}px`;
   root.style.height = `${window.innerHeight / zoom}px`;
