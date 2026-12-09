@@ -26,7 +26,8 @@ function layout(heading: string, text: string, button: string, url: string): str
   return `<h2>${heading}</h2>
 <p>${text}</p>
 <p><a href="${url}" style="display:inline-block;background:#E0483E;color:#ffffff;padding:12px 24px;border-radius:24px;text-decoration:none;font-weight:700;">${button}</a></p>
-<p style="color:#888888;font-size:13px;">Or open ${url}</p>`;
+<p style="color:#888888;font-size:13px;">Or open ${url}</p>
+<p style="color:#888888;font-size:12px;">Too many emails? <a href="${SITE}/notifications" style="color:#888888;">Choose which emails you get</a>.</p>`;
 }
 
 export function groupEmail(fromName: string, groupName: string, groupId: string) {
@@ -46,15 +47,27 @@ export function friendEmail(fromName: string) {
   };
 }
 
-/** A friend sent you a message, a show or a post. Only the first unread one emails. */
-export function messageEmail(fromName: string, fromId: string, showName: string | null, text: string | null) {
+/**
+ * A friend's message has sat unread for a while. Sent at most once per
+ * conversation until it's opened, so `unread` can be more than one.
+ */
+export function messageEmail(fromName: string, fromId: string, showName: string | null, text: string | null, unread = 1) {
   const from = escape(fromName);
-  const what = showName ? `${from} sent you <b>${escape(showName)}</b> on Couch Club.` : `${from} sent you a message on Couch Club.`;
+  const more = unread > 1 ? ` (${unread} new messages)` : '';
+  const what = showName ? `${from} sent you <b>${escape(showName)}</b> on Couch Club${more}.` : `${from} sent you a message on Couch Club${more}.`;
   const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  const subject = unread > 1 ? `${unread} new messages from ${fromName}` : showName ? `${fromName} sent you ${showName}` : `${fromName} sent you a message`;
   return {
-    subject: showName ? `${fromName} sent you ${showName}` : `${fromName} sent you a message`,
+    subject,
     html: layout(showName ? `${from} thinks you'd like ${escape(showName)}` : `New message from ${from}`, what + quote, 'Open the chat', `${SITE}/chat/${fromId}`),
   };
+}
+
+export type EmailKind = 'messages' | 'friend_requests' | 'groups';
+
+/** Whether someone's settings allow this email. No settings saved means every email is on. */
+export function wantsEmail(settings: Partial<Record<`email_${EmailKind}`, boolean>> | null | undefined, kind: EmailKind): boolean {
+  return settings?.[`email_${kind}`] !== false;
 }
 
 /** Only fresh actions send mail, so calling twice or late does nothing. */

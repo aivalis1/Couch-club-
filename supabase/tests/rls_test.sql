@@ -296,4 +296,42 @@ select pg_temp.expect_eq((select count(*) from direct_messages where recipient_i
 select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', 'hello?')$$, 'a blocked person cannot message');
 reset role;
 
+-- Notification settings, and message emails only after 30 minutes unread.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+insert into notification_settings (user_id) values (auth.uid());
+update notification_settings set email_groups = false;
+select pg_temp.expect_eq((select count(*) from notification_settings where not email_groups), 1, 'you can change your own notification settings');
+select pg_temp.expect_error($$insert into notification_settings (user_id) values ('00000000-0000-0000-0000-000000000003')$$, 'you cannot change someone else''s settings');
+select pg_temp.expect_error($$select * from message_email_log$$, 'the email log is server only');
+select pg_temp.expect_error($$select * from claim_message_emails()$$, 'the app cannot send message emails');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from notification_settings), 0, 'nobody sees anyone else''s settings');
+reset role;
+-- From here on as the server (the message-emails function).
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'a new message does not email right away');
+update direct_messages set created_at = now() - interval '40 minutes' where recipient_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where recipient_id = '00000000-0000-0000-0000-000000000004'), 1, 'a message unread for 30 minutes emails');
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'and only once');
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'still there?', now() - interval '35 minutes');
+update message_email_log set emailed_at = now() - interval '38 minutes';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'no second email until they open the chat');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'new one', now() - interval '35 minutes');
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where last_body = 'new one'), 1, 'after they open it, the next unread message can email again');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+update message_email_log set emailed_at = now() - interval '1 hour';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'and another', now() - interval '40 minutes');
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', 'on it', now() - interval '20 minutes');
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where recipient_id = '00000000-0000-0000-0000-000000000004'), 0, 'replying counts as seeing it');
+delete from direct_messages where body = 'on it';
+update notification_settings set email_messages = false where user_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'no email when message emails are off');
+update notification_settings set email_messages = true where user_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 1, 'and it emails once they turn them back on');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'old', now() - interval '3 days');
+update message_email_log set emailed_at = now() - interval '4 days';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'messages from days ago never email');
+
 \echo ALL ACCESS-RULE TESTS PASSED

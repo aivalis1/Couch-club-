@@ -74,6 +74,16 @@ What App Store review asks of an app where people post things:
 - **Delete account**: at the bottom of Profile, with a confirm step. The `delete-account` Edge Function deletes the sign-in, its profile photos, and (through the database's cascades) everything else. Deploy it with `supabase functions deploy delete-account`.
 - Migration `20261209000002_report_and_block.sql` adds reports on posts and comments, `block_user`, and the owner's `owner_reports` / `owner_resolve_report`.
 
+## Notifications
+
+Profile > **Notifications** has a switch for each email: **Messages**, **Friend requests** and **Groups**. Everything is on until someone turns it off, and every email links back to that screen.
+
+Message emails work like most chat apps: nothing goes out when a message is sent. If a friend's message is still unread 30 minutes later, one email goes out for that chat, and no more until it's opened. Reading it or replying in time means no email at all, so a back-and-forth never emails.
+
+- Migration `20261210000001_notification_settings.sql` adds `notification_settings`, the server-only `message_email_log`, and `claim_message_emails()`.
+- The `message-emails` Edge Function sends them. Deploy it with `supabase functions deploy message-emails --no-verify-jwt`, then run `supabase/cron/message-emails.sql` once (with your project ref) so it runs every 5 minutes.
+- `notify` still emails friend requests and groups right away, if the person has them on. It ignores the per-message calls older app versions still make, so redeploy it too.
+
 ## Over-the-air updates
 
 `expo-updates` is set up with the runtime following the app version (1.0.0), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.

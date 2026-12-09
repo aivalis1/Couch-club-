@@ -1,0 +1,70 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { useAuth } from './auth';
+import { requireSupabase, supabase } from './supabase';
+
+/** Which emails someone gets. Everything is on until they turn it off. */
+export interface NotificationSettings {
+  emailMessages: boolean;
+  emailFriendRequests: boolean;
+  emailGroups: boolean;
+}
+
+export type NotificationSetting = keyof NotificationSettings;
+
+export const DEFAULT_NOTIFICATIONS: NotificationSettings = { emailMessages: true, emailFriendRequests: true, emailGroups: true };
+
+const COLUMNS: Record<NotificationSetting, string> = {
+  emailMessages: 'email_messages',
+  emailFriendRequests: 'email_friend_requests',
+  emailGroups: 'email_groups',
+};
+
+const key = ['notification-settings'] as const;
+
+export function useNotificationSettings() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: [...key, userId ?? 'demo'],
+    queryFn: async (): Promise<NotificationSettings> => {
+      if (!supabase || !userId) return DEFAULT_NOTIFICATIONS;
+      const { data, error } = await requireSupabase()
+        .from('notification_settings')
+        .select('email_messages, email_friend_requests, email_groups')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return DEFAULT_NOTIFICATIONS;
+      return { emailMessages: data.email_messages, emailFriendRequests: data.email_friend_requests, emailGroups: data.email_groups };
+    },
+  });
+}
+
+/** Turns one email on or off, and saves it straight away. */
+export function useSetNotification() {
+  const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useMutation({
+    mutationFn: async ({ setting, on }: { setting: NotificationSetting; on: boolean }) => {
+      if (!userId) throw new Error('Sign in first');
+      const { error } = await requireSupabase()
+        .from('notification_settings')
+        .upsert({ user_id: userId, [COLUMNS[setting]]: on, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) throw error;
+    },
+    // Flip the switch at once; put it back if saving fails.
+    onMutate: async ({ setting, on }) => {
+      const k = [...key, userId ?? 'demo'];
+      await queryClient.cancelQueries({ queryKey: k });
+      const before = queryClient.getQueryData<NotificationSettings>(k);
+      queryClient.setQueryData<NotificationSettings>(k, { ...(before ?? DEFAULT_NOTIFICATIONS), [setting]: on });
+      return { before };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.before) queryClient.setQueryData([...key, userId ?? 'demo'], ctx.before);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}

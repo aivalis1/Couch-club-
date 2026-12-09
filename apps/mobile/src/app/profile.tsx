@@ -119,6 +119,16 @@ export default function ProfileScreen() {
             <Text style={styles.chevron}>›</Text>
           </Pressable>
 
+          {configured ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Notifications</Text>
+                <Text style={styles.muted}>Choose which emails you get</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
+
           {!realTV ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
               <View style={styles.grow}>
