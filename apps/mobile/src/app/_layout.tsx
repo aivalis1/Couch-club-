@@ -48,6 +48,7 @@ function AuthGate() {
       <Stack.Screen name="game" options={{ presentation: 'modal' }} />
       <Stack.Screen name="welcome" options={{ presentation: 'modal' }} />
       <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="send" options={{ presentation: 'modal' }} />
       <Stack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

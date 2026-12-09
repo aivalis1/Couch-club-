@@ -7,7 +7,7 @@ import { toBoardTitle, type TitleRow } from './catalog';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
 
-const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id ) )';
+export const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id ) )';
 
 export interface Person {
   id: string;
@@ -30,7 +30,7 @@ const toPerson = (p: ProfileRow): Person => ({
   avatarUrl: p.avatar_url,
 });
 
-async function people(ids: string[]): Promise<Map<string, Person>> {
+export async function people(ids: string[]): Promise<Map<string, Person>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
   const { data, error } = await requireSupabase().from('profiles').select('id, display_name, username, avatar_url').in('id', unique);
@@ -38,9 +38,9 @@ async function people(ids: string[]): Promise<Map<string, Person>> {
   return new Map((data as ProfileRow[]).map((p) => [p.id, toPerson(p)]));
 }
 
-const pick = (row: TitleRow | null): PickTitle | undefined => (row ? fromBoardTitle(toBoardTitle(row)) : undefined);
+export const pick = (row: TitleRow | null): PickTitle | undefined => (row ? fromBoardTitle(toBoardTitle(row)) : undefined);
 
-function useMe() {
+export function useMe() {
   const { session } = useAuth();
   return session?.user.id;
 }

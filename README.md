@@ -149,3 +149,11 @@ The same app runs in a browser at **https://couchclubtv.com**, built with Expo's
 - **Share** uses the browser's share sheet where there is one, and otherwise copies the text.
 - Build it yourself: `cd apps/mobile && npx expo export --platform web`. Set `WEB_BASE_URL` (like `/Couch-club-`) only when serving from a folder instead of a domain root.
 - Google sign-in on the web needs `https://couchclubtv.com/auth-callback` in Supabase under Authentication > URL Configuration > Redirect URLs.
+
+## Messages, and public or friends-only posts
+
+- **Messages**: private chats between friends (the paper plane at the top of Friends, or **Message** on a friend's profile). Text, shows and posts can be sent; unread ones show a badge on the Friends tab.
+- **Send to a friend**: the paper plane on any post sends it to one or more friends, with an optional note. A public post arrives in full, with who posted it, so the friend can open their profile and add them. A friends-only post only shows to the author's friends; anyone else just gets the show. Friends get an email for the first unread message (the `notify` function, through Resend).
+- **Public or Friends only**: pick who can see a post when you share it. Posts show which one they are.
+- Report any message (flag, or press and hold); block hides the whole conversation both ways. Hold your own message to unsend it.
+- Migration `20261209000003_direct_messages.sql` (needs `20261209000002_report_and_block.sql` first).

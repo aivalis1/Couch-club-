@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { friendEmail, groupEmail, isFresh, parseNotifyRequest } from './notify.ts';
+import { friendEmail, groupEmail, isFresh, messageEmail, parseNotifyRequest } from './notify.ts';
 
 const id = '8cea5809-ee00-42d1-bca2-4903c7c36d71';
 
@@ -24,4 +24,14 @@ test('only fresh actions count', () => {
   assert.equal(isFresh('2026-12-08T21:58:00Z', now), true);
   assert.equal(isFresh('2026-12-08T21:50:00Z', now), false);
   assert.equal(isFresh(null, now), false);
+});
+
+test('message emails name the show and escape the text', () => {
+  assert.deepEqual(parseNotifyRequest({ kind: 'message', messageId: id }), { kind: 'message', messageId: id });
+  assert.equal(parseNotifyRequest({ kind: 'message', messageId: 'nope' }), null);
+  const e = messageEmail('Jen', id, 'Severance', '<script>x</script> watch it');
+  assert.equal(e.subject, 'Jen sent you Severance');
+  assert.equal(e.html.includes('<script>'), false);
+  assert.equal(e.html.includes(`/chat/${id}`), true);
+  assert.equal(messageEmail('Jen', id, null, 'hi').subject, 'Jen sent you a message');
 });

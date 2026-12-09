@@ -2,7 +2,10 @@
 
 export const SITE = 'https://couchclubtv.com';
 
-export type NotifyRequest = { kind: 'group'; groupId: string; userId: string } | { kind: 'friend'; userId: string };
+export type NotifyRequest =
+  | { kind: 'group'; groupId: string; userId: string }
+  | { kind: 'friend'; userId: string }
+  | { kind: 'message'; messageId: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,6 +16,7 @@ export function parseNotifyRequest(body: unknown): NotifyRequest | null {
     return { kind: 'group', groupId: b.groupId, userId: b.userId };
   }
   if (b.kind === 'friend' && typeof b.userId === 'string' && UUID.test(b.userId)) return { kind: 'friend', userId: b.userId };
+  if (b.kind === 'message' && typeof b.messageId === 'string' && UUID.test(b.messageId)) return { kind: 'message', messageId: b.messageId };
   return null;
 }
 
@@ -39,6 +43,17 @@ export function friendEmail(fromName: string) {
   return {
     subject: `${fromName} wants to be friends on Couch Club`,
     html: layout(`${from} wants to be friends`, `${from} sent you a friend request on Couch Club. Accept it to see what they're watching.`, 'See the request', `${SITE}/find`),
+  };
+}
+
+/** A friend sent you a message, a show or a post. Only the first unread one emails. */
+export function messageEmail(fromName: string, fromId: string, showName: string | null, text: string | null) {
+  const from = escape(fromName);
+  const what = showName ? `${from} sent you <b>${escape(showName)}</b> on Couch Club.` : `${from} sent you a message on Couch Club.`;
+  const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  return {
+    subject: showName ? `${fromName} sent you ${showName}` : `${fromName} sent you a message`,
+    html: layout(showName ? `${from} thinks you'd like ${escape(showName)}` : `New message from ${from}`, what + quote, 'Open the chat', `${SITE}/chat/${fromId}`),
   };
 }
 

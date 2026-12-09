@@ -5,7 +5,7 @@ import { feedKey, friendsKey, type Person } from './friendsApi';
 import { requireSupabase, supabase } from './supabase';
 
 /** What can be reported. */
-export type ReportKind = 'post' | 'comment' | 'profile';
+export type ReportKind = 'post' | 'comment' | 'profile' | 'message';
 
 export const REPORT_REASONS = ['Spam', 'Harassment or bullying', 'Hate speech', 'Sexual or violent content', 'Something else'] as const;
 
@@ -56,6 +56,7 @@ export function useSafetyActions() {
       queryClient.invalidateQueries({ queryKey: feedKey }),
       queryClient.invalidateQueries({ queryKey: ['post-comments'] }),
       queryClient.invalidateQueries({ queryKey: ['group-chat'] }),
+      queryClient.invalidateQueries({ queryKey: ['messages'] }),
     ]);
   return {
     /** Blocks them: hides their posts, comments, chat and requests, and ends any friendship. */

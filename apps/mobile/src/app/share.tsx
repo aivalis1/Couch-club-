@@ -86,10 +86,10 @@ export default function ShareScreen() {
 
           {posting ? (
             <>
-              <Text style={styles.label}>Who sees the post</Text>
+              <Text style={styles.label}>Who can see it</Text>
               <View style={styles.audience}>
-                <FocusButton label="Friends" size="small" variant={!isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(false)} />
-                <FocusButton label="Everyone on Couch Club" size="small" variant={isPublic ? 'primary' : 'ghost'} onPress={() => setIsPublic(true)} />
+                <Audience icon="people" label="Friends only" help="Only your friends" on={!isPublic} onPress={() => setIsPublic(false)} />
+                <Audience icon="globe-outline" label="Public" help="Everyone on Couch Club" on={isPublic} onPress={() => setIsPublic(true)} />
               </View>
             </>
           ) : null}
@@ -137,6 +137,19 @@ export default function ShareScreen() {
   );
 }
 
+function Audience({ icon, label, help, on, onPress }: { icon: 'people' | 'globe-outline'; label: string; help: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.choice, on && styles.tickOn]}>
+      <Ionicons name={icon} size={22} color={on ? colors.accent : colors.textMuted} />
+      <View style={styles.grow}>
+        <Text style={styles.tickLabel}>{label}</Text>
+        <Text style={styles.muted}>{help}</Text>
+      </View>
+      <View style={[styles.radio, on && styles.boxOn]}>{on ? <Ionicons name="checkmark" size={14} color={colors.onAccent} /> : null}</View>
+    </Pressable>
+  );
+}
+
 function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[styles.tick, on && styles.tickOn]}>
@@ -148,6 +161,8 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 
 const styles = themed(() => ({
   audience: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  choice: { flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: isTV ? spacing.xl : spacing.md, gap: spacing.sm, paddingBottom: spacing.xl * 2 },
   grow: { flex: 1 },

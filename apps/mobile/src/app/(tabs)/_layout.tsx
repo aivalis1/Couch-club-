@@ -9,6 +9,7 @@ import { TopNav } from '@/components/TopNav';
 import { GradientBackground } from '@/components/GradientBackground';
 import { useTvCasts } from '@/lib/tvApi';
 import { useUnreadGroups } from '@/lib/friendsApi';
+import { useUnreadMessages } from '@/lib/messagesApi';
 import { useProfile } from '@/lib/profileApi';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
@@ -38,6 +39,7 @@ if (Platform.OS === 'web') enableScreens(true);
 export default function TabsLayout() {
   useTvCasts();
   const unread = useUnreadGroups();
+  const unreadMessages = useUnreadMessages();
   // Anyone without a name yet is asked for one, once per visit.
   const profile = useProfile();
   useEffect(() => {
@@ -67,7 +69,7 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: 'transparent' },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people'), tabBarBadge: unread.total || undefined }} />
+        <Tabs.Screen name="index" options={{ title: 'Friends', tabBarIcon: icon('people'), tabBarBadge: unread.total + unreadMessages || undefined }} />
         <Tabs.Screen
           name="watch"
           options={{

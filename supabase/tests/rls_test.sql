@@ -245,4 +245,55 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
 select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 0, 'a removed post is hidden');
 reset role;
 
+-- Direct messages. Users 1 and 3 are friends; 4 is a stranger to both.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', 'Have you seen this?');
+insert into direct_messages (sender_id, recipient_id, post_id)
+  select auth.uid(), '00000000-0000-0000-0000-000000000001', id from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+select pg_temp.expect_eq((select count(*) from direct_messages), 2, 'the sender sees what they sent');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000004', 'hi')$$, 'you can only message friends');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'hi')$$, 'you cannot message as someone else');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', '  ')$$, 'a message needs text, a show or a post');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, post_id) values (auth.uid(), '00000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004')$$, 'you cannot send a post you cannot see');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from direct_messages), 0, 'strangers see no messages');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from direct_messages where read_at is null), 2, 'the friend gets both, unread');
+select pg_temp.expect_eq((select count(*) from direct_messages m join posts p on p.id = m.post_id), 1, 'the shared post comes along');
+select pg_temp.expect_eq((select count(*) from direct_messages where title_id is not null), 1, 'a shared post brings its show');
+update direct_messages set body = 'changed';
+select pg_temp.expect_eq((select count(*) from direct_messages where body = 'changed'), 0, 'messages cannot be edited directly');
+select mark_messages_read('00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_eq((select count(*) from direct_messages where read_at is null), 0, 'opening the chat marks it read');
+delete from direct_messages where sender_id <> auth.uid();
+select pg_temp.expect_eq((select count(*) from direct_messages), 2, 'you cannot delete messages sent to you');
+insert into reports (reporter_id, target_kind, target_id, reason)
+  select auth.uid(), 'message', id::text, 'Spam' from direct_messages where body = 'Have you seen this?';
+select pg_temp.expect_eq((select count(*) from owner_reports() where target_kind = 'message' and content like '%seen this%'), 1, 'the owner sees the reported message');
+select owner_resolve_report((select id from owner_reports() where target_kind = 'message'), 'remove');
+select pg_temp.expect_eq((select count(*) from direct_messages), 1, 'a removed message is hidden');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from direct_messages), 1, 'a removed message is hidden from the sender too');
+-- User 3 passes user 1's friends-only post to their friend 4, who isn't friends with 1.
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000004');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select accept_friend('00000000-0000-0000-0000-000000000003');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into direct_messages (sender_id, recipient_id, post_id)
+  select auth.uid(), '00000000-0000-0000-0000-000000000004', id from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from direct_messages where title_id is not null and post_id is not null), 1, 'the friend gets the show from a friends-only post');
+select pg_temp.expect_eq((select count(*) from direct_messages m join posts p on p.id = m.post_id), 0, 'but not the friends-only post itself, or who wrote it');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select block_user('00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_eq((select count(*) from direct_messages), 0, 'blocking hides the conversation');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from direct_messages where recipient_id = '00000000-0000-0000-0000-000000000001'), 0, 'the blocked person no longer sees it either');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', 'hello?')$$, 'a blocked person cannot message');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
