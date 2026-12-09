@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -190,13 +191,25 @@ function Feed() {
   const feed = useFeed(scope);
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
+  // Pulling down reloads everything on this screen, not just the posts,
+  // so a friend added on the website shows up here too.
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.refetchQueries({ type: 'active' });
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <FlatList
       data={feed.data ?? []}
       keyExtractor={(p) => p.id}
       contentContainerStyle={styles.feed}
-      refreshing={feed.isRefetching}
-      onRefresh={() => feed.refetch()}
+      refreshing={refreshing}
+      onRefresh={refresh}
       ListHeaderComponent={
         <View>
           {!realTV ? <FriendsRow /> : null}
