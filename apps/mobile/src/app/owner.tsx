@@ -156,6 +156,7 @@ function Glance({ stats, income, expenses }: { stats?: OwnerStats; income: Money
 }
 
 function MoneyTable({ summary }: { summary: MoneySummary }) {
+  const showBars = useWindowDimensions().width >= 600;
   const top = Math.max(...summary.rows.map((r) => r.allTime), 0);
   return (
     <View>
@@ -164,7 +165,7 @@ function MoneyTable({ summary }: { summary: MoneySummary }) {
         <Text style={[styles.th, styles.num]}>This month</Text>
         <Text style={[styles.th, styles.num]}>This year</Text>
         <Text style={[styles.th, styles.num]}>All time</Text>
-        <View style={styles.barCol} />
+        {showBars ? <View style={styles.barCol} /> : null}
       </View>
       {summary.rows.map((r) => (
         <View key={r.category} style={styles.tr}>
@@ -172,9 +173,11 @@ function MoneyTable({ summary }: { summary: MoneySummary }) {
           <Text style={[styles.td, styles.num]}>{money(r.month)}</Text>
           <Text style={[styles.td, styles.num]}>{money(r.year)}</Text>
           <Text style={[styles.td, styles.num]}>{money(r.allTime)}</Text>
-          <View style={styles.barCol}>
-            <View style={[styles.hbar, { width: `${top ? Math.max(3, (r.allTime / top) * 100) : 3}%` }]} />
-          </View>
+          {showBars ? (
+            <View style={styles.barCol}>
+              <View style={[styles.hbar, { width: `${top ? Math.max(3, (r.allTime / top) * 100) : 3}%` }]} />
+            </View>
+          ) : null}
         </View>
       ))}
       <View style={[styles.tr, styles.totalRow]}>
@@ -182,7 +185,7 @@ function MoneyTable({ summary }: { summary: MoneySummary }) {
         <Text style={[styles.td, styles.bold, styles.num]}>{money(summary.total.month)}</Text>
         <Text style={[styles.td, styles.bold, styles.num]}>{money(summary.total.year)}</Text>
         <Text style={[styles.td, styles.bold, styles.num]}>{money(summary.total.allTime)}</Text>
-        <View style={styles.barCol} />
+        {showBars ? <View style={styles.barCol} /> : null}
       </View>
     </View>
   );
@@ -339,7 +342,7 @@ function ByPerson({ stats }: { stats?: OwnerStats }) {
   if (!stats) return <Text style={styles.muted}>Loading…</Text>;
   if (!stats.by_user.length) return <Text style={styles.muted}>No one else yet.</Text>;
   return (
-    <ScrollView horizontal>
+    <ScrollView horizontal contentContainerStyle={styles.grow}>
       <View style={styles.wideTable}>
         <View style={[styles.tr, styles.thead]}>
           <Text style={[styles.th, styles.personCol]}>Person</Text>
@@ -404,8 +407,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Pair({ wide, children }: { wide: boolean; children: ReactNode }) {
-  return <View style={wide ? styles.pairWide : styles.pair}>{children}</View>;
+function Pair({ wide, children }: { wide: boolean; children: ReactNode[] }) {
+  if (!wide) return <View style={styles.pair}>{children}</View>;
+  return (
+    <View style={styles.pairWide}>
+      {children.map((child, i) => (
+        <View key={i} style={styles.half}>
+          {child}
+        </View>
+      ))}
+    </View>
+  );
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -462,9 +474,8 @@ const styles = themed(() => ({
   statValue: { color: colors.text, fontSize: 30, fontWeight: '900', marginVertical: 2 },
   pair: { gap: spacing.md },
   pairWide: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  half: { flex: 1, minWidth: 0 },
   card: {
-    flex: 1,
-    minWidth: 0,
     backgroundColor: colors.surface,
     borderRadius: 22,
     padding: spacing.md,
@@ -487,7 +498,7 @@ const styles = themed(() => ({
   td: { color: colors.text, fontSize: 14 },
   bold: { fontWeight: '800' },
   catCol: { flex: 1, minWidth: 0 },
-  num: { width: 74, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  num: { width: 66, textAlign: 'right', fontVariant: ['tabular-nums'] },
   barCol: { width: 56 },
   hbar: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   axis: { color: colors.textMuted, fontSize: 12, marginBottom: 4 },
