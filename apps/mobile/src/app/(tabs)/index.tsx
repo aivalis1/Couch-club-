@@ -17,7 +17,7 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
-import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, pageColumn, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -48,13 +48,15 @@ export default function Friends() {
           </Pressable>
         }
       />
-      <View style={styles.segments}>
-        <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
-        {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
-        <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} badge={unread.total} />
+      <View style={pageColumn}>
+        <View style={styles.segments}>
+          <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
+          {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
+          <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} badge={unread.total} />
+        </View>
       </View>
       {!configured ? (
-        <View style={styles.pad}>
+        <View style={[styles.pad, pageColumn]}>
           <Notice text="Sign in to see your friends' feed and groups." />
         </View>
       ) : segment === 'feed' ? (
@@ -353,8 +355,7 @@ const styles = themed(() => ({
     borderColor: colors.background,
     borderRadius: 13,
   },
-  // On a computer the feed is a narrow centred column, like a social feed.
-  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg, ...pageColumn, ...(wideWeb ? { maxWidth: 920 } : null) },
+  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg, ...pageColumn },
   compose: {
     flexDirection: 'row',
     alignItems: 'center',
