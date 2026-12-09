@@ -158,13 +158,13 @@ export function useRowPicks(row: WatchRow | undefined) {
 }
 
 /** Shows and films that fit a row's name, to tick when making the row. */
-export function useRowStarters(theme: string) {
+export function useRowStarters(theme: string, page = 1) {
   const clean = theme.trim().replace(/\s+/g, ' ');
   return useQuery({
-    queryKey: ['row-starters', clean.toLowerCase()],
+    queryKey: ['row-starters', clean.toLowerCase(), page],
     enabled: !!supabase && clean.length >= 2,
     staleTime: 24 * HOUR,
-    queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean })).results.map(fromSearchResult),
+    queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean, page })).results.map(fromSearchResult),
   });
 }
 

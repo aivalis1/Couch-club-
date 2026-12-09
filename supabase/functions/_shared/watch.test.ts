@@ -62,7 +62,9 @@ test('requests are validated', () => {
     exclude: [],
   });
   assert.equal(parseStartersRequest({ theme: ' a ' }), undefined);
-  assert.deepEqual(parseStartersRequest({ theme: '  Murder   mysteries ' }), { theme: 'Murder mysteries' });
+  assert.deepEqual(parseStartersRequest({ theme: '  Murder   mysteries ' }), { theme: 'Murder mysteries', page: 1 });
+  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 3 }), { theme: 'Heists', page: 3 });
+  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 99 }), { theme: 'Heists', page: 10 });
   assert.deepEqual(parseDetailsRequest({ kind: 'movie', externalId: '7', country: 'gb' }), { kind: 'movie', externalId: '7', country: 'GB' });
   assert.equal(parseDetailsRequest({ kind: 'movie', externalId: '../x' }), undefined);
 });

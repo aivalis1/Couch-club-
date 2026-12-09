@@ -146,12 +146,12 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((k) => ({ id: k.id, name: k.name }));
   }
 
-  async discoverByKeywords(kind: TitleKind, keywordIds: number[]): Promise<ProviderTitle[]> {
+  async discoverByKeywords(kind: TitleKind, keywordIds: number[], page = 1): Promise<ProviderTitle[]> {
     if (!keywordIds.length) return [];
     // A pipe means "any of these keywords".
     const ids = keywordIds.map(String).join('|');
     const data = (await this.get(
-      `/discover/${path(kind)}?with_keywords=${encodeURIComponent(ids)}&sort_by=popularity.desc&include_adult=false&vote_count.gte=20`,
+      `/discover/${path(kind)}?with_keywords=${encodeURIComponent(ids)}&sort_by=popularity.desc&include_adult=false&vote_count.gte=20&page=${Math.max(1, Math.floor(page))}`,
     )) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }

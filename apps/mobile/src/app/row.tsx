@@ -49,7 +49,11 @@ export default function RowSetup() {
     setLoaded(true);
   }, [existing, loaded]);
 
-  const starters = useRowStarters(step === 2 ? name : '');
+  // "Show me different ones" moves to the next page of ideas; back to the first when they run out.
+  const [ideasPage, setIdeasPage] = useState(1);
+  useEffect(() => setIdeasPage(1), [name]);
+  const starters = useRowStarters(step === 2 ? name : '', ideasPage);
+  const ranOut = ideasPage > 1 && starters.isSuccess && (starters.data ?? []).length === 0;
   const search = useTitleSearch(query);
   const picked = new Set(picks.map(refKey));
   const toggle = (t: PickTitle) =>
@@ -139,13 +143,24 @@ export default function RowSetup() {
             {(searching ? search.isFetching : starters.isFetching) ? <ActivityIndicator color={colors.accent} /> : null}
             {starters.error && !searching ? <Notice text={errorText(starters.error)} tone="error" /> : null}
             {!searching && starters.isSuccess && options.length === 0 ? (
-              <Text style={styles.help}>No ideas for that name. Search above for a few you loved instead.</Text>
+              <Text style={styles.help}>
+                {ranOut ? "That's all the ideas for that name. Start over, or search above." : 'No ideas for that name. Search above for a few you loved instead.'}
+              </Text>
             ) : null}
             <View style={styles.grid}>
               {shown.map((t) => (
                 <PickPoster key={refKey(t)} title={t} width={TILE} ticked={picked.has(refKey(t))} showName onPress={() => toggle(t)} />
               ))}
             </View>
+            {!searching && (options.length > 0 || ranOut) ? (
+              <FocusButton
+                label={ranOut ? 'Start over' : 'Show me different ones'}
+                size="small"
+                variant="ghost"
+                busy={starters.isFetching}
+                onPress={() => setIdeasPage((n) => (ranOut || n >= 10 ? 1 : n + 1))}
+              />
+            ) : null}
             {error ? <Notice text={error} tone="error" /> : null}
             <View style={styles.footer}>
               {!existing ? <FocusButton label="Back" onPress={() => setStep(1)} /> : null}

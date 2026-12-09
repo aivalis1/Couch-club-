@@ -62,12 +62,14 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
     .map((e) => e.title);
 }
 
-export function parseStartersRequest(body: unknown): { theme: string } | undefined {
+export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
   if (!body || typeof body !== 'object') return undefined;
-  const theme = (body as Record<string, unknown>).theme;
+  const { theme, page } = body as Record<string, unknown>;
   if (typeof theme !== 'string') return undefined;
   const clean = theme.trim().replace(/\s+/g, ' ').slice(0, 60);
-  return clean.length >= 2 ? { theme: clean } : undefined;
+  // "More ideas" asks for the next page; capped so it can't page forever.
+  const n = typeof page === 'number' && Number.isFinite(page) ? Math.min(10, Math.max(1, Math.floor(page))) : 1;
+  return clean.length >= 2 ? { theme: clean, page: n } : undefined;
 }
 
 // Words that say nothing about what a row is about.
@@ -88,7 +90,7 @@ const singular = (w: string) => (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.en
  * TMDB keywords that match the row name, then the most popular shows and
  * films tagged with them, alternating so both kinds show up.
  */
-export async function rowStarters(provider: DiscoveryProvider, theme: string, limit = 24): Promise<ProviderTitle[]> {
+export async function rowStarters(provider: DiscoveryProvider, theme: string, limit = 24, page = 1): Promise<ProviderTitle[]> {
   const terms = themeTerms(theme);
   const ids: number[] = [];
   for (const term of terms) {
@@ -101,8 +103,8 @@ export async function rowStarters(provider: DiscoveryProvider, theme: string, li
   }
   if (!ids.length) return [];
   const [shows, movies] = await Promise.all([
-    provider.discoverByKeywords('show', ids).catch(() => []),
-    provider.discoverByKeywords('movie', ids).catch(() => []),
+    provider.discoverByKeywords('show', ids, page).catch(() => []),
+    provider.discoverByKeywords('movie', ids, page).catch(() => []),
   ]);
   const out: ProviderTitle[] = [];
   for (let i = 0; out.length < limit && (i < shows.length || i < movies.length); i++) {
