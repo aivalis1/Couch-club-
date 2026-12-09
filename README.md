@@ -65,6 +65,21 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
 
+## Owner page
+
+An owner-only back office, like the Owner tab on Unbuilt. On the owner's account, Profile shows an **Owner** card that opens it.
+
+- **At a glance**: accounts (and new this week and month), people active in the last 7 and 30 days, friendships, and income, expenses and profit this month and this year.
+- **Usage**: Watch rows made, titles loved, posts, comments, likes, group chat, groups, friend requests, team follows and sends to TV, this month and all time.
+- **Income and expenses** by category (this month, this year, all time) with a bar chart of the last 12 months, plus a form to add an entry and a list of recent entries.
+- **By person** and **Latest activity** tables. The owner's own use is left out.
+
+Migration `20261209000001_owner.sql` adds the `income` and `expenses` tables, the `app_owners` list, and the `owner_stats()` function. Only accounts in `app_owners` can read or change any of it, and nobody can add themselves from the app. To make an account the owner, run this once in the Supabase SQL editor:
+
+```sql
+insert into public.app_owners (user_id) select id from auth.users where email = '<owner email>';
+```
+
 ## Run the app
 
 ```sh
