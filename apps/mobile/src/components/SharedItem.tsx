@@ -1,0 +1,63 @@
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/Avatar';
+import { PickPoster } from '@/components/PickPoster';
+import { useMe } from '@/lib/friendsApi';
+import type { SharedPost } from '@/lib/messagesApi';
+import { openTitle } from '@/lib/openTitle';
+import { colors, spacing, themed } from '@/lib/theme';
+import type { PickTitle } from '@/lib/watch';
+
+/**
+ * The show, or the post, inside a message. A shared post shows who posted it;
+ * tap them to open their profile and add them as a friend.
+ */
+export function SharedItem({ title, post }: { title?: PickTitle; post?: SharedPost }) {
+  const me = useMe();
+  if (!title && !post) return null;
+  const verb = post ? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends') : '';
+  const openAuthor = () => (post?.author.id === me ? router.push('/profile') : router.push({ pathname: '/person', params: { id: post!.author.id } }));
+  return (
+    <View style={styles.card}>
+      {post ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${post.author.name}'s profile`} onPress={openAuthor} style={styles.author}>
+          <Avatar name={post.author.name} url={post.author.avatarUrl} size={24} />
+          <Text style={styles.authorText} numberOfLines={2}>
+            <Text style={styles.bold}>{post.author.name}</Text> {verb}
+          </Text>
+        </Pressable>
+      ) : null}
+      {post?.headline ? <Text style={styles.headline}>{post.headline}</Text> : null}
+      {post?.body ? (
+        <Text style={styles.body} numberOfLines={4}>
+          {post.body}
+        </Text>
+      ) : null}
+      {title ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} onPress={() => openTitle(title)} style={styles.title}>
+          <PickPoster title={title} width={52} onPress={() => openTitle(title)} />
+          <View style={styles.grow}>
+            <Text style={styles.titleName} numberOfLines={2}>
+              {title.name}
+            </Text>
+            <Text style={styles.muted}>{[title.year, title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = themed(() => ({
+  card: { backgroundColor: colors.surfaceRaised, borderRadius: 16, padding: spacing.sm, gap: 6, minWidth: 220 },
+  author: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  authorText: { color: colors.textMuted, fontSize: 13, flexShrink: 1 },
+  bold: { color: colors.text, fontWeight: '800' },
+  headline: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  body: { color: colors.text, fontSize: 14, lineHeight: 19 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  grow: { flex: 1 },
+  titleName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  muted: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+}));

@@ -11,15 +11,15 @@ import { useAuth } from '@/lib/auth';
 import { REPORT_REASONS, useSafetyActions, type ReportKind } from '@/lib/safetyApi';
 import { colors, spacing, themed } from '@/lib/theme';
 
-const WHAT: Record<ReportKind, string> = { post: 'post', comment: 'comment', profile: 'profile' };
+const WHAT: Record<ReportKind, string> = { post: 'post', comment: 'comment', profile: 'profile', message: 'message' };
 
 /**
- * Report a post, comment or person. The owner reviews every report.
+ * Report a post, comment, message or person. The owner reviews every report.
  * Params: kind, id (what is reported), userId and name (who posted it, for Block).
  */
 export default function ReportScreen() {
   const params = useLocalSearchParams<{ kind: ReportKind; id: string; userId?: string; name?: string }>();
-  const kind: ReportKind = params.kind === 'comment' || params.kind === 'profile' ? params.kind : 'post';
+  const kind: ReportKind = params.kind === 'comment' || params.kind === 'profile' || params.kind === 'message' ? params.kind : 'post';
   const { session } = useAuth();
   const actions = useSafetyActions();
   const [reason, setReason] = useState<string | null>(null);

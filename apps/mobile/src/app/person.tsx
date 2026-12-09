@@ -71,7 +71,10 @@ export default function PersonScreen() {
               <>
                 <View style={styles.actions}>
                   {status === 'friend' ? (
-                    <FocusButton label="Unfriend" size="small" onPress={() => friendActions.remove.mutate(p.id, report)} />
+                    <>
+                      <FocusButton label="Message" size="small" variant="primary" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} />
+                      <FocusButton label="Unfriend" size="small" onPress={() => friendActions.remove.mutate(p.id, report)} />
+                    </>
                   ) : status === 'sent' ? (
                     <FocusButton label="Requested" size="small" onPress={() => friendActions.remove.mutate(p.id, report)} />
                   ) : status === 'incoming' ? (

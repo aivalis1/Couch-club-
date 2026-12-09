@@ -23,10 +23,12 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
   const art = backdropUrl(post.title.backdropPath) ?? pickPoster(post.title, 'w500');
   const meta = [post.title.year, post.title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ');
   const comment = onComment ?? (() => router.push({ pathname: '/post', params: { id: post.id } }));
+  // The paper plane sends the post to friends, in Messages.
   const share = () =>
     router.push({
-      pathname: '/share',
+      pathname: '/send',
       params: {
+        post: post.id,
         kind: post.title.kind,
         id: post.title.externalId,
         name: post.title.name,
@@ -51,7 +53,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
             </Text>
             <Text style={styles.muted} numberOfLines={1}>
               {verb} · {timeAgo(post.createdAt)}
-              {post.isPublic ? ' · Public' : ''}
+              {post.isPublic ? ' · 🌐 Public' : ' · 👥 Friends only'}
             </Text>
           </View>
         </Pressable>
@@ -111,7 +113,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
             <Ionicons name="chatbubble-outline" size={19} color={colors.text} />
             <Text style={styles.countText}>{post.comments}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={styles.count}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send to a friend" onPress={share} style={styles.count}>
             <Ionicons name="paper-plane-outline" size={19} color={colors.text} />
           </Pressable>
         </View>
