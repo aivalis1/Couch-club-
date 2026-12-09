@@ -6,15 +6,16 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
-import { bigScreen, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, feedColumn, pageColumn, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 
 /** A tab's big title, with the person's photo on the right to open their profile. */
-export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
+/** `narrow` lines the header up with the Friends feed column instead of the page column. */
+export function TabHeader({ title, right, narrow }: { title: string; right?: ReactNode; narrow?: boolean }) {
   const profile = useProfile();
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, narrow && feedColumn]}>
       <View>
         {/* In a browser the top menu already carries the logo and your photo. */}
         {!wideWeb ? (

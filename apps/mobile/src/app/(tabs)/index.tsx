@@ -17,7 +17,7 @@ import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
-import { bigScreen, landing, pageColumn, realTV } from '@/lib/layout';
+import { bigScreen, feedColumn, landing, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -40,6 +40,7 @@ export default function Friends() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <TabHeader
         title="Friends"
+        narrow
         right={
           <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} hitSlop={8} style={styles.findButton}>
             <Ionicons name="person-add-outline" size={16} color={colors.text} />
@@ -48,7 +49,7 @@ export default function Friends() {
           </Pressable>
         }
       />
-      <View style={pageColumn}>
+      <View style={feedColumn}>
         <View style={styles.segments}>
           <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
           {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
@@ -56,7 +57,7 @@ export default function Friends() {
         </View>
       </View>
       {!configured ? (
-        <View style={[styles.pad, pageColumn]}>
+        <View style={[styles.pad, feedColumn]}>
           <Notice text="Sign in to see your friends' feed and groups." />
         </View>
       ) : segment === 'feed' ? (
@@ -355,7 +356,7 @@ const styles = themed(() => ({
     borderColor: colors.background,
     borderRadius: 13,
   },
-  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg, ...pageColumn },
+  feed: { paddingHorizontal: pad, paddingBottom: spacing.xl, gap: spacing.lg, ...feedColumn },
   compose: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -9,7 +9,7 @@ import { timeAgo, usePostActions, type Post } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, pickPoster } from '@/lib/watch';
-import { bigScreen, realTV } from '@/lib/layout';
+import { bigScreen, realTV, wideWeb } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -122,8 +122,8 @@ const styles = themed(() => ({
     paddingHorizontal: 4,
     paddingTop: 2,
   },
-  name: { color: colors.text, fontWeight: '800', fontSize: 15 },
-  muted: { color: colors.textMuted, fontSize: 13, marginTop: 1 },
+  name: { color: colors.text, fontWeight: '800', fontSize: wideWeb ? 18 : 15 },
+  muted: { color: colors.textMuted, fontSize: wideWeb ? 15 : 13, marginTop: 1 },
   iconButton: {
     width: 34,
     height: 34,
@@ -140,12 +140,13 @@ const styles = themed(() => ({
   },
   body: {
     color: colors.text,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: wideWeb ? 18 : 15,
+    lineHeight: wideWeb ? 25 : 21,
     paddingHorizontal: 4,
   },
+  // In a browser the picture keeps the shape of a TV screen instead of a thin strip.
   media: {
-    height: isTV ? 360 : 230,
+    ...(wideWeb ? { aspectRatio: 16 / 9 } : { height: isTV ? 360 : 230 }),
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#1E2430',

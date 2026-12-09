@@ -31,6 +31,10 @@ export const PAGE_MAX = 1440;
 /** Centres a screen's content in the page column on a computer; nothing elsewhere. */
 export const pageColumn = wideWeb ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
 
+/** The Friends feed is narrower still, like a social feed (about 680 browser pixels). */
+export const FEED_MAX = 850;
+export const feedColumn = wideWeb ? ({ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' } as const) : {};
+
 function applyZoom() {
   const root = document.getElementById('root');
   if (!root) return;
