@@ -33,6 +33,9 @@ interface TmdbResult {
   runtime?: number;
   episode_run_time?: number[];
   popularity?: number;
+  origin_country?: string[];
+  original_language?: string;
+  networks?: { name: string }[];
 }
 
 function yearOf(date?: string): number | undefined {
@@ -54,6 +57,32 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
+}
+
+const GREEK_LANGUAGE = 'el-GR';
+
+/** True when the text has Greek letters in it (basic and extended Greek blocks). */
+export function hasGreekLetters(text: string): boolean {
+  return /[\u0370-\u03FF\u1F00-\u1FFF]/.test(text);
+}
+
+// Lower case, accents off, final sigma folded, so "Ελληνικές Σειρές" matches "ελληνικες σειρες".
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
+
+const GREECE_WORDS = new Set(['greek', 'greece', 'ελληνικα', 'ελληνικεσ', 'ελληνικη', 'ελληνικο', 'ελλαδα']);
+const TV_WORDS = new Set([
+  'tv', 'television', 'show', 'shows', 'series', 'from', 'in', 'made',
+  'σειρα', 'σειρεσ', 'τηλεοραση', 'εκπομπη', 'εκπομπεσ', 'απο', 'την',
+]);
+
+/**
+ * A search for Greek TV as a whole, like "greek shows", "greek tv" or "ελληνικές σειρές",
+ * rather than for one title. These get the popular shows made in Greece first.
+ */
+export function isGreekTvQuery(query: string): boolean {
+  const words = fold(query).split(/[^\p{L}]+/u).filter(Boolean);
+  return words.some((w) => GREECE_WORDS.has(w)) && words.every((w) => GREECE_WORDS.has(w) || TV_WORDS.has(w));
 }
 
 const OFFER_KEYS: [string, OfferType][] = [
@@ -94,6 +123,48 @@ function offersFor(byType: ProvidersByType | undefined, country: string): Provid
   return offers;
 }
 
+// Greek channels on TMDB, and the app each one streams its shows on.
+// ERTFLIX is free and works outside Greece; most others mainly stream inside Greece.
+const GREEK_NETWORK_APPS: [match: RegExp, app: string, offer: OfferType][] = [
+  [/^(ert|net\b|ert ?world)/i, 'ERTFLIX', 'free'],
+  [/^ant ?1/i, 'ANT1+', 'subscription'],
+  [/^mega/i, 'Mega Play', 'subscription'],
+  [/^alpha/i, 'Alpha', 'subscription'],
+  [/^ska[iï]/i, 'SKAI', 'subscription'],
+  [/^open/i, 'OPEN', 'subscription'],
+  [/^star channel/i, 'Star', 'subscription'],
+];
+
+/** The Greek app a TMDB network streams on, if it is a Greek channel. */
+export function greekAppFor(network: string): { service: string; offer: OfferType } | undefined {
+  const hit = GREEK_NETWORK_APPS.find(([match]) => match.test(network.trim()));
+  return hit ? { service: hit[1], offer: hit[2] } : undefined;
+}
+
+/**
+ * For a show made in Greece, where it streams in Greece, after the person's own country:
+ * JustWatch's Greek listings, then the app of each Greek channel that aired it.
+ */
+export function greekOffers(
+  title: Pick<TmdbResult, 'origin_country' | 'original_language' | 'networks'>,
+  byCountry: Record<string, ProvidersByType>,
+  country: string,
+): ProviderOffer[] {
+  const greek = title.origin_country?.includes('GR') || title.original_language === 'el';
+  if (!greek) return [];
+  const home = country.toUpperCase();
+  const offers = home === 'GR' ? [] : offersFor(byCountry.GR, 'GR');
+  const have = new Set([...offers, ...offersFor(byCountry[home], home)].map((o) => o.service.toLowerCase()));
+  for (const n of title.networks ?? []) {
+    const app = greekAppFor(n.name);
+    if (app && !have.has(app.service.toLowerCase())) {
+      have.add(app.service.toLowerCase());
+      offers.push({ ...app, country: 'GR' });
+    }
+  }
+  return offers;
+}
+
 export class TmdbProvider implements MetadataProvider, AvailabilityProvider, DiscoveryProvider {
   readonly name = 'tmdb';
   private readonly token: string;
@@ -114,10 +185,25 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
   async searchTitles(query: string): Promise<ProviderTitle[]> {
     const q = encodeURIComponent(query.trim());
     if (!q) return [];
-    const data = (await this.get(`/search/multi?query=${q}&include_adult=false`)) as { results?: TmdbResult[] };
-    return (data.results ?? [])
+    // Typed in Greek: ask for Greek names, so results read the way the person searched.
+    const lang = hasGreekLetters(query) ? `&language=${GREEK_LANGUAGE}` : '';
+    const [greekTv, data] = await Promise.all([
+      isGreekTvQuery(query) ? this.greekTv(lang) : Promise.resolve([]),
+      this.get(`/search/multi?query=${q}&include_adult=false${lang}`) as Promise<{ results?: TmdbResult[] }>,
+    ]);
+    const found = (data.results ?? [])
       .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : 'show'));
+    const seen = new Set(greekTv.map((t) => `${t.kind}:${t.externalId}`));
+    return [...greekTv, ...found.filter((t) => !seen.has(`${t.kind}:${t.externalId}`))];
+  }
+
+  /** The most popular shows made in Greece. No vote minimum: most Greek shows have few TMDB votes. */
+  private async greekTv(lang: string): Promise<ProviderTitle[]> {
+    const data = (await this.get(
+      `/discover/tv?with_origin_country=GR&sort_by=popularity.desc&include_adult=false${lang}`,
+    ).catch(() => ({}))) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, 'show'));
   }
 
   async getTitle(kind: TitleKind, externalId: string): Promise<ProviderTitle> {
@@ -169,12 +255,13 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       videos?: { results?: TmdbVideo[] };
       'watch/providers'?: { results?: Record<string, ProvidersByType> };
     };
-    const local = data['watch/providers']?.results?.[country.toUpperCase()];
+    const byCountry = data['watch/providers']?.results ?? {};
+    const local = byCountry[country.toUpperCase()];
     return {
       ...normalizeTmdbTitle(data, kind),
       trailerKey: pickTrailer(data.videos?.results ?? []),
       watchLink: typeof local?.link === 'string' ? local.link : undefined,
-      offers: offersFor(local, country),
+      offers: [...offersFor(local, country), ...greekOffers(data, byCountry, country)],
     };
   }
 }

@@ -114,6 +114,14 @@ export const SERVICES: Service[] = [
   { id: 'mlbtv', name: 'MLB.TV', matches: ['mlbtv', 'mlb.tv'], search: 'https://www.mlb.com/live-stream-games' },
   { id: 'bein', name: 'beIN Sports', matches: ['beinsports', 'bein'], search: 'https://www.beinsports.com/us/' },
   { id: 'usa', name: 'USA Network', matches: ['usanetwork'], search: 'https://www.usanetwork.com/' },
+  // Greek TV. ERTFLIX is free and works abroad; the others mostly stream inside Greece.
+  { id: 'ertflix', name: 'ERTFLIX', matches: ['ertflix'], search: 'https://www.ertflix.gr/' },
+  { id: 'ant1', name: 'ANT1+', matches: ['ant1'], search: 'https://www.ant1plus.gr/' },
+  { id: 'megaplay', name: 'Mega Play', matches: ['megaplay', 'megatv', 'megachannel'], search: 'https://www.megatv.com/' },
+  { id: 'alpha', name: 'Alpha', matches: ['alphatv', 'alpha'], search: 'https://www.alphatv.gr/' },
+  { id: 'skai', name: 'SKAI', matches: ['skai'], search: 'https://www.skaitv.gr/' },
+  { id: 'opentv', name: 'OPEN', matches: ['opentv', 'openbeyond', 'open'], search: 'https://www.tvopen.gr/' },
+  { id: 'startv', name: 'Star', matches: ['starchannel', 'startv'], search: 'https://www.star.gr/' },
 ];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, '');
@@ -127,7 +135,12 @@ export function serviceFor(providerName: string): Service | undefined {
 export interface Offer {
   service: string;
   offer: 'subscription' | 'free' | 'ads' | 'rent' | 'buy';
+  /** Where the offer is, like "US" or "GR". Shows made in Greece also list where they stream in Greece. */
+  country?: string;
 }
+
+const COUNTRY_NAMES: Record<string, string> = { GR: 'Greece' };
+const countryName = (code: string) => COUNTRY_NAMES[code.toUpperCase()] ?? code.toUpperCase();
 
 export interface WatchOption {
   label: string;
@@ -137,24 +150,39 @@ export interface WatchOption {
   serviceId?: string;
   /** The provider's name as TMDB gives it, for services we have no link for. */
   provider?: string;
+  /** Set when it only streams in another country, like "Greece": it may not play where the person is. */
+  abroad?: string;
 }
 
 /**
  * The best way to watch, for the big button: a service the person has first,
  * then anything free, then any subscription, then rent or buy.
  */
-export function bestWatchOption(offers: Offer[], myServices: string[]): WatchOption | undefined {
-  const streaming = offers.filter((o) => o.offer === 'subscription' || o.offer === 'free' || o.offer === 'ads');
-  const mine = streaming.find((o) => {
+export function bestWatchOption(offers: Offer[], myServices: string[], country?: string): WatchOption | undefined {
+  const streams = (o: Offer) => o.offer === 'subscription' || o.offer === 'free' || o.offer === 'ads';
+  const isHome = (o: Offer) => !country || !o.country || o.country.toUpperCase() === country.toUpperCase();
+  const mine = offers.filter(streams).find((o) => {
     const s = serviceFor(o.service);
     return s && myServices.includes(s.id);
   });
   if (mine) return withService({ label: `Watch on ${serviceFor(mine.service)!.name}`, mine: true }, mine);
+  const home = offers.filter(isHome);
+  const best = pickStreaming(home.filter(streams));
+  if (best) return best;
+  if (home.some((o) => o.offer === 'rent' || o.offer === 'buy')) return { label: 'Rent or buy', mine: false };
+  // Nothing here: a show made in Greece may still stream in Greece.
+  const away = offers.filter((o) => !isHome(o) && streams(o));
+  const abroad = pickStreaming(away);
+  if (!abroad) return undefined;
+  const where = countryName(away.find((o) => o.service === abroad.provider)?.country ?? away[0].country ?? '');
+  return { ...abroad, label: `${abroad.label} in ${where}`, abroad: where };
+}
+
+function pickStreaming(streaming: Offer[]): WatchOption | undefined {
   const free = streaming.find((o) => o.offer !== 'subscription');
   if (free) return withService({ label: `Free on ${serviceFor(free.service)?.name ?? free.service}`, mine: false }, free);
   const sub = streaming[0];
   if (sub) return withService({ label: `On ${serviceFor(sub.service)?.name ?? sub.service}`, mine: false }, sub);
-  if (offers.some((o) => o.offer === 'rent' || o.offer === 'buy')) return { label: 'Rent or buy', mine: false };
   return undefined;
 }
 

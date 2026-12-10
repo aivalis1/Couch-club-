@@ -44,7 +44,7 @@ export default function TitlePage() {
     posterPath: info.data?.posterPath ?? (p.poster || undefined),
     backdropPath: info.data?.backdropPath ?? (p.backdrop || undefined),
   };
-  const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
+  const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US') : undefined;
   const also = info.data ? serviceNames(info.data.offers) : [];
   const watchLinks = watchUrls(watch, title.name, info.data?.watchLink);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
@@ -94,7 +94,8 @@ export default function TitlePage() {
             ) : null}
           </View>
           {info.data && !watch ? <Text style={styles.note}>Not streaming in your country right now.</Text> : null}
-          {watch && !watch.mine && profile.data?.myServices.length ? (
+          {watch?.abroad ? <Text style={styles.note}>Streams in {watch.abroad}. It may not play outside {watch.abroad}.</Text> : null}
+          {watch && !watch.mine && !watch.abroad && profile.data?.myServices.length ? (
             <Text style={styles.note}>Not on your services. Tap to see every way to watch.</Text>
           ) : null}
           {also.length ? <Text style={styles.note}>Streaming on {also.slice(0, 4).join(', ')}</Text> : null}
