@@ -19,7 +19,7 @@ import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
+import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
 
@@ -321,16 +321,82 @@ function DiscoverRows() {
         />
       ) : null}
       {trending.data?.movies.length ? (
-        <QueueRow name="Trending movies" why="The most-watched films on every service this week" titles={trending.data.movies} />
+        <TrendingRow kind="movie" name="Trending movies" why="The most-watched films on every service this week" first={trending.data.movies} />
       ) : null}
       {trending.data?.shows.length ? (
-        <QueueRow name="Trending shows" why="The most-watched shows on every service this week" titles={trending.data.shows} />
+        <TrendingRow kind="show" name="Trending shows" why="The most-watched shows on every service this week" first={trending.data.shows} />
       ) : null}
     </>
   );
 }
 
-function QueueRow({ name, why, titles, empty }: { name: string; why: string; titles: PickTitle[]; empty?: string }) {
+/** A trending row with a Refresh button that brings the next most-watched titles. */
+function TrendingRow({ kind, name, why, first }: { kind: 'movie' | 'show'; name: string; why: string; first: PickTitle[] }) {
+  const more = useMoreTrending(kind);
+  const { round } = more.more;
+  // Until the next page arrives, keep showing what was there.
+  const titles = round === 0 || !more.data ? first : more.data;
+  return (
+    <QueueRow
+      name={name}
+      why={round ? `More of the most-watched ${kind === 'movie' ? 'films' : 'shows'} this week` : why}
+      titles={titles}
+      listKey={String(round)}
+      empty="That's everything trending for now."
+      right={
+        <RefreshButton
+          name={name}
+          busy={round > 0 && more.isFetching}
+          ended={round > 0 && more.isSuccess && !more.isPlaceholderData && titles.length === 0}
+          onRefresh={() => more.more.refresh(titles)}
+          onStartOver={more.more.startOver}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * Refresh on a row: swaps in new picks. Once there's nothing new left it
+ * turns into Start over, which brings back the row's first picks.
+ */
+function RefreshButton({ name, busy, ended, onRefresh, onStartOver }: { name: string; busy: boolean; ended: boolean; onRefresh: () => void; onStartOver: () => void }) {
+  const label = ended ? 'Start over' : 'Refresh';
+  const a11y = ended ? `Show the first picks for ${name} again` : `Show new picks for ${name}`;
+  const onPress = ended ? onStartOver : onRefresh;
+  if (isTV) return <FocusButton label={ended ? '↺ Start over' : '↻ Refresh'} size="small" variant="ghost" busy={busy} onPress={onPress} accessibilityLabel={a11y} />;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={6}
+      style={[styles.iconButton, styles.refreshButton]}
+    >
+      {busy ? <ActivityIndicator size="small" color={colors.text} /> : <Ionicons name={ended ? 'arrow-undo' : 'refresh'} size={15} color={colors.text} />}
+      <Text style={styles.iconButtonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function QueueRow({
+  name,
+  why,
+  titles,
+  empty,
+  right,
+  listKey,
+}: {
+  name: string;
+  why: string;
+  titles: PickTitle[];
+  empty?: string;
+  right?: ReactNode;
+  /** Changes when the row's titles are swapped, so the row scrolls back to the start. */
+  listKey?: string;
+}) {
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
@@ -342,11 +408,13 @@ function QueueRow({ name, why, titles, empty }: { name: string; why: string; tit
             {why}
           </Text>
         </View>
+        {right}
       </View>
       {titles.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
       ) : (
         <FlatList<PickTitle>
+          key={listKey}
           horizontal
           data={titles}
           keyExtractor={(t) => `${t.kind}:${t.externalId}`}
@@ -362,7 +430,12 @@ function QueueRow({ name, why, titles, empty }: { name: string; why: string; tit
 
 function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }) {
   const picks = useRowPicks(row);
+  const { round, refresh, startOver } = picks.more;
   const tune = () => router.push({ pathname: '/row', params: { id: row.id } });
+  // First time round the row shows what you put on it, then its picks; after a refresh, only new picks.
+  const titles = round === 0 ? rowTitles(row, picks.data) : (picks.data ?? []);
+  const loadingNew = round > 0 && picks.isFetching && picks.isPlaceholderData;
+  const ended = round > 0 && picks.isSuccess && !picks.isPlaceholderData && titles.length === 0;
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
@@ -372,9 +445,12 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
             {row.name}
           </Text>
           <Text style={styles.rowWhy} numberOfLines={1}>
-            {rowWhy(row.seeds)}
+            {round ? `New picks${rowWhy(row.seeds).replace(/^Because/, ', because')}` : rowWhy(row.seeds)}
           </Text>
         </View>
+        {row.seeds.length && picks.data ? (
+          <RefreshButton name={row.name} busy={loadingNew} ended={ended} onRefresh={() => refresh(picks.data ?? [])} onStartOver={startOver} />
+        ) : null}
         <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
       </View>
       {row.seeds.length === 0 ? (
@@ -383,12 +459,17 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
         </Pressable>
       ) : picks.isPending ? (
         <ActivityIndicator color={colors.accent} style={styles.rowSpinner} />
-      ) : picks.error ? (
+      ) : picks.error && !picks.data ? (
         <Text style={styles.rowError}>{errorText(picks.error, 'Could not load picks.')}</Text>
+      ) : ended ? (
+        <Pressable accessibilityRole="button" onPress={startOver} style={styles.rowEmpty}>
+          <Text style={styles.rowEmptyText}>That's every new pick for now. Tap Start over to see the first picks again, or love a few more to widen the row.</Text>
+        </Pressable>
       ) : (
         <FlatList<PickTitle>
+          key={String(round)}
           horizontal
-          data={rowTitles(row, picks.data)}
+          data={titles}
           keyExtractor={(t) => `${t.kind}:${t.externalId}`}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowList}
@@ -490,6 +571,7 @@ const styles = themed(() => ({
     backgroundColor: colors.surface,
   },
   iconButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  refreshButton: { marginRight: spacing.xs },
   heroBlank: { backgroundColor: '#1E1C1B' },
   heroBanner: { width: 'auto', marginTop: spacing.md, borderRadius: 28 },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },

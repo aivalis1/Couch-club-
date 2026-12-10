@@ -40,6 +40,8 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
 - New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
 
+**Refresh on rows**: your Watch rows and the Trending movies and Trending shows rows each have a **Refresh** button. It swaps in new picks, never ones the row has already shown, nothing already on one of your rows, and nothing you've saved, watched or turned down. Keep tapping and it digs further: a second page of recommendations for what you loved, then what the earlier picks point to. When there's nothing new left it turns into **Start over**.
+
 ## New design: stage 2 (Friends)
 
 - **Feed**: friends' posts about what they're **watching now**, what they **recommend**, or both, with an optional title and description. Like, save or reshare any post.
