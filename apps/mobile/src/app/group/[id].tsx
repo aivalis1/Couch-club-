@@ -10,6 +10,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { PickPoster } from '@/components/PickPoster';
+import { SharedItem } from '@/components/SharedItem';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, useMarkGroupRead, type ChatMessage } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
@@ -113,7 +114,9 @@ function Bubble({ message }: { message: ChatMessage }) {
       {!message.mine ? <Avatar name={message.sender.name} url={message.sender.avatarUrl} size={28} /> : null}
       <View style={[styles.bubble, message.mine && styles.bubbleMine]}>
         {!message.mine ? <Text style={styles.sender}>{message.sender.name}</Text> : null}
-        {message.title ? (
+        {message.post ? (
+          <SharedItem title={message.title} post={message.post} />
+        ) : message.title ? (
           <Pressable onPress={() => openTitle(message.title!)} style={styles.bubbleTitle}>
             <PickPoster title={message.title} width={48} onPress={() => openTitle(message.title!)} />
             <Text style={[styles.bubbleTitleName, message.mine && styles.mineText]} numberOfLines={2}>

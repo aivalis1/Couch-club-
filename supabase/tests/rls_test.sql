@@ -148,6 +148,17 @@ select pg_temp.expect_eq((select count(*) from group_messages), 2, 'a new member
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 select pg_temp.expect_eq((select count(*) from group_messages), 0, 'outsiders cannot read the chat');
 select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, body) values (%L, auth.uid(), 'hi')$$, :'gid'), 'outsiders cannot write in the chat');
+
+-- Sharing a post into a group chat. Users 1 and 3 are in the Pals group; 4 is not.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into group_messages (group_id, sender_id, post_id, body)
+  select :'gid', auth.uid(), id, 'You have to see this' from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+select pg_temp.expect_eq((select count(*) from group_messages m join posts p on p.id = m.post_id where m.group_id = :'gid'), 1, 'a member shares a post into the group');
+select pg_temp.expect_eq((select count(*) from group_messages where post_id is not null and title_id is not null), 1, 'a post shared to a group brings its show');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, post_id) values (%L, auth.uid(), '20000000-0000-0000-0000-000000000004')$$, :'gid'), 'you cannot share a post you cannot see into a group');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id) values (%L, auth.uid())$$, :'gid'), 'a group message still needs text, a show or a post');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from group_messages m join posts p on p.id = m.post_id), 1, 'other members get the shared post');
 reset role;
 
 -- Sports: following teams from any league.
