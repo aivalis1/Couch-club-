@@ -33,6 +33,9 @@ interface TmdbResult {
   runtime?: number;
   episode_run_time?: number[];
   popularity?: number;
+  origin_country?: string[];
+  original_language?: string;
+  networks?: { name: string }[];
 }
 
 function yearOf(date?: string): number | undefined {
@@ -116,6 +119,48 @@ function offersFor(byType: ProvidersByType | undefined, country: string): Provid
     const list = byType[key];
     if (!Array.isArray(list)) continue;
     for (const p of list) offers.push({ service: p.provider_name, offer, country: country.toUpperCase() });
+  }
+  return offers;
+}
+
+// Greek channels on TMDB, and the app each one streams its shows on.
+// ERTFLIX is free and works outside Greece; most others mainly stream inside Greece.
+const GREEK_NETWORK_APPS: [match: RegExp, app: string, offer: OfferType][] = [
+  [/^(ert|net\b|ert ?world)/i, 'ERTFLIX', 'free'],
+  [/^ant ?1/i, 'ANT1+', 'subscription'],
+  [/^mega/i, 'Mega Play', 'subscription'],
+  [/^alpha/i, 'Alpha', 'subscription'],
+  [/^ska[iï]/i, 'SKAI', 'subscription'],
+  [/^open/i, 'OPEN', 'subscription'],
+  [/^star channel/i, 'Star', 'subscription'],
+];
+
+/** The Greek app a TMDB network streams on, if it is a Greek channel. */
+export function greekAppFor(network: string): { service: string; offer: OfferType } | undefined {
+  const hit = GREEK_NETWORK_APPS.find(([match]) => match.test(network.trim()));
+  return hit ? { service: hit[1], offer: hit[2] } : undefined;
+}
+
+/**
+ * For a show made in Greece, where it streams in Greece, after the person's own country:
+ * JustWatch's Greek listings, then the app of each Greek channel that aired it.
+ */
+export function greekOffers(
+  title: Pick<TmdbResult, 'origin_country' | 'original_language' | 'networks'>,
+  byCountry: Record<string, ProvidersByType>,
+  country: string,
+): ProviderOffer[] {
+  const greek = title.origin_country?.includes('GR') || title.original_language === 'el';
+  if (!greek) return [];
+  const home = country.toUpperCase();
+  const offers = home === 'GR' ? [] : offersFor(byCountry.GR, 'GR');
+  const have = new Set([...offers, ...offersFor(byCountry[home], home)].map((o) => o.service.toLowerCase()));
+  for (const n of title.networks ?? []) {
+    const app = greekAppFor(n.name);
+    if (app && !have.has(app.service.toLowerCase())) {
+      have.add(app.service.toLowerCase());
+      offers.push({ ...app, country: 'GR' });
+    }
   }
   return offers;
 }
@@ -212,12 +257,13 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       videos?: { results?: TmdbVideo[] };
       'watch/providers'?: { results?: Record<string, ProvidersByType> };
     };
-    const local = data['watch/providers']?.results?.[country.toUpperCase()];
+    const byCountry = data['watch/providers']?.results ?? {};
+    const local = byCountry[country.toUpperCase()];
     return {
       ...normalizeTmdbTitle(data, kind),
       trailerKey: pickTrailer(data.videos?.results ?? []),
       watchLink: typeof local?.link === 'string' ? local.link : undefined,
-      offers: offersFor(local, country),
+      offers: [...offersFor(local, country), ...greekOffers(data, byCountry, country)],
     };
   }
 }

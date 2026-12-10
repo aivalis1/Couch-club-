@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { hasGreekLetters, isGreekTvQuery, pickTrailer, TmdbProvider } from './tmdb.ts';
+import { greekAppFor, hasGreekLetters, isGreekTvQuery, pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -239,4 +239,39 @@ test('TMDB search for one title does not fetch Greek TV', async () => {
   const tmdb = new TmdbProvider('tok', fakeFetch({ '/search/multi': { results: [] } }, calls));
   await tmdb.searchTitles('Maestro');
   assert.deepEqual(calls.length, 1);
+});
+
+test('Greek channels map to the apps that stream them', () => {
+  assert.deepEqual(
+    ['ANT1', 'ERT1', 'NET', 'Mega Channel', 'Alpha TV', 'Skai TV', 'Open TV', 'Star Channel', 'Netflix', 'BBC One'].map((n) => greekAppFor(n)?.service),
+    ['ANT1+', 'ERTFLIX', 'ERTFLIX', 'Mega Play', 'Alpha', 'SKAI', 'OPEN', 'Star', undefined, undefined],
+  );
+});
+
+test('TMDB details for a Greek show add where it streams in Greece, after the local country', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/8': {
+      id: 8, name: 'Maestro', origin_country: ['GR'], networks: [{ name: 'Mega Channel' }, { name: 'ANT1' }],
+      'watch/providers': { results: {
+        US: { flatrate: [{ provider_name: 'Netflix' }] },
+        GR: { flatrate: [{ provider_name: 'Mega Play' }] },
+      } },
+    },
+  }));
+  const d = await tmdb.getDetails('show', '8', 'US');
+  assert.deepEqual(d.offers, [
+    { service: 'Netflix', offer: 'subscription', country: 'US' },
+    { service: 'Mega Play', offer: 'subscription', country: 'GR' },
+    { service: 'ANT1+', offer: 'subscription', country: 'GR' },
+  ]);
+});
+
+test('TMDB details for a non-Greek show stay local only', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/9': {
+      id: 9, name: 'Severance', origin_country: ['US'], networks: [{ name: 'Apple TV+' }],
+      'watch/providers': { results: { US: { flatrate: [{ provider_name: 'Apple TV Plus' }] }, GR: { flatrate: [{ provider_name: 'Apple TV Plus' }] } } },
+    },
+  }));
+  assert.deepEqual((await tmdb.getDetails('show', '9', 'US')).offers, [{ service: 'Apple TV Plus', offer: 'subscription', country: 'US' }]);
 });

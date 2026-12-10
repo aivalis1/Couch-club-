@@ -75,6 +75,20 @@ describe('services', () => {
     expect(bestWatchOption([], ['netflix'])).toBeUndefined();
   });
 
+  it('falls back to where a Greek show streams in Greece, unless the person has that app', () => {
+    const offers = [
+      { service: 'Mega Play', offer: 'subscription' as const, country: 'GR' },
+      { service: 'ERTFLIX', offer: 'free' as const, country: 'GR' },
+    ];
+    expect(bestWatchOption(offers, [], 'US')).toEqual({
+      label: 'Free on ERTFLIX in Greece', mine: false, serviceId: 'ertflix', provider: 'ERTFLIX', abroad: 'Greece',
+    });
+    expect(bestWatchOption(offers, ['megaplay'], 'US')).toEqual({ label: 'Watch on Mega Play', mine: true, serviceId: 'megaplay', provider: 'Mega Play' });
+    expect(bestWatchOption([{ service: 'Netflix', offer: 'subscription', country: 'US' }, ...offers], [], 'US')?.label).toBe('On Netflix');
+    expect(bestWatchOption(offers, [], 'GR')?.label).toBe('Free on ERTFLIX');
+    expect(serviceFor('ANT1+')?.id).toBe('ant1');
+  });
+
   it('sends Watch to the streaming app, then its site, then a search for it on that service, never TMDB', () => {
     const tmdb = 'https://www.themoviedb.org/tv/1/watch';
     expect(watchUrls({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' }, 'Stranger Things', tmdb)).toEqual([
