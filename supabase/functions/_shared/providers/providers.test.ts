@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { pickTrailer, TmdbProvider } from './tmdb.ts';
+import { hasGreekLetters, isGreekTvQuery, pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -191,4 +191,52 @@ test('loose names ignore accents, club suffixes and k/c spellings', () => {
   assert.equal(looseName('Olympiakós FC'), looseName('Olympiacos'));
   assert.equal(looseName('Panathinaikos'), looseName('Panathinaicos'));
   assert.notEqual(looseName('PAOK'), looseName('AEK'));
+});
+
+test('Greek TV: spot Greek letters and searches for Greek shows as a whole', () => {
+  assert.equal(hasGreekLetters('Το Καφέ της Χαράς'), true);
+  assert.equal(hasGreekLetters('Maestro'), false);
+  for (const q of ['Greek', 'greek shows', 'Greek TV series', 'shows from Greece', 'Ελληνικές σειρές', 'ελληνικες σειρες']) {
+    assert.equal(isGreekTvQuery(q), true, q);
+  }
+  for (const q of ['My Big Fat Greek Wedding', 'Maestro', 'Grease', 'tv']) assert.equal(isGreekTvQuery(q), false, q);
+});
+
+test('TMDB search in Greek asks for Greek names', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/search/multi': { results: [{ id: 5, media_type: 'tv', name: 'Το Καφέ της Χαράς', first_air_date: '2003-10-01' }] },
+  }, calls));
+  const results = await tmdb.searchTitles('Καφέ της Χαράς');
+  assert.deepEqual(results.map((r) => r.name), ['Το Καφέ της Χαράς']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /language=el-GR/);
+});
+
+test('TMDB search for "greek shows" puts shows made in Greece first, without repeats', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/discover/tv': { results: [{ id: 10, name: 'Maestro' }, { id: 11, name: 'The Island' }] },
+    '/search/multi': {
+      results: [
+        { id: 20, media_type: 'movie', title: 'My Big Fat Greek Wedding' },
+        { id: 11, media_type: 'tv', name: 'The Island' },
+      ],
+    },
+  }, calls));
+  const results = await tmdb.searchTitles('greek shows');
+  assert.deepEqual(results.map((r) => [r.kind, r.name]), [
+    ['show', 'Maestro'],
+    ['show', 'The Island'],
+    ['movie', 'My Big Fat Greek Wedding'],
+  ]);
+  assert.ok(calls.some((u) => u.includes('with_origin_country=GR')));
+  assert.ok(calls.every((u) => !u.includes('language=')));
+});
+
+test('TMDB search for one title does not fetch Greek TV', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({ '/search/multi': { results: [] } }, calls));
+  await tmdb.searchTitles('Maestro');
+  assert.deepEqual(calls.length, 1);
 });
