@@ -11,6 +11,7 @@ import {
   type TitleDetails,
   type TitleKind,
 } from './types.ts';
+import type { DiscoverFilter } from '../moods.ts';
 
 // TMDB API v3. Free for non-commercial use with attribution; a commercial
 // license is required before Couch Club charges money.
@@ -145,6 +146,26 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? [])
       .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : 'show'));
+  }
+
+  /**
+   * Well-liked, popular titles with every one of the genres and any one of the
+   * keywords, for searches like "murder mystery".
+   */
+  async discover(kind: TitleKind, filter: DiscoverFilter): Promise<ProviderTitle[]> {
+    if (!filter.genreIds.length && !filter.keywordIds.length) return [];
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      'vote_count.gte': kind === 'movie' ? '100' : '30',
+      'vote_average.gte': '6',
+      page: String(Math.max(1, Math.floor(filter.page ?? 1))),
+    });
+    // A comma means "all of these", a pipe "any of these".
+    if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join(','));
+    if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 
   async searchKeywords(query: string): Promise<Keyword[]> {
