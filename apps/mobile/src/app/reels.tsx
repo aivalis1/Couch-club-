@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { Avatar } from '@/components/Avatar';
-import { useScreen, wideWeb } from '@/lib/layout';
+import { pageZoom, useScreen, wideWeb } from '@/lib/layout';
 import { useProfile } from '@/lib/profileApi';
 import { useReels, type Reel, type ReelMode } from '@/lib/reels';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -51,6 +51,29 @@ export default function Reels() {
     if (first?.index != null) setActive(first.index);
   }).current;
 
+  // On a computer: arrow buttons beside the stage and the arrow keys move between reels.
+  const goTo = (index: number) => {
+    if (index < 0 || index >= reels.length) return;
+    setActive(index);
+    list.current?.scrollToIndex({ index, animated: true });
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown') goToRef.current(activeRef.current + 1);
+      else if (e.key === 'ArrowUp') goToRef.current(activeRef.current - 1);
+      else if (e.key === 'Escape') router.back();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const switchMode = (m: ReelMode) => {
     setMode(m);
     setActive(0);
@@ -85,6 +108,12 @@ export default function Reels() {
           </View>
         }
       />
+      {stage < width && reels.length > 1 ? (
+        <View style={[styles.arrows, { left: edge + stage + spacing.md, top: height / 2 - 56 }]}>
+          <ArrowButton icon="chevron-up" label="Previous reel" disabled={active === 0} onPress={() => goTo(active - 1)} />
+          <ArrowButton icon="chevron-down" label="Next reel" disabled={active >= reels.length - 1} onPress={() => goTo(active + 1)} />
+        </View>
+      ) : null}
       <View
         style={[
           styles.top,
@@ -112,6 +141,14 @@ export default function Reels() {
 function stageWidth(width: number, height: number) {
   if (!wideWeb) return width;
   return Math.min(width, Math.round((height * 9) / 16));
+}
+
+function ArrowButton({ icon, label, disabled, onPress }: { icon: 'chevron-up' | 'chevron-down'; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[styles.arrow, disabled && styles.arrowOff]}>
+      <Ionicons name={icon} size={26} color="#fff" />
+    </Pressable>
+  );
 }
 
 function ModeButton({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
@@ -174,21 +211,30 @@ function ReelPage({ reel, active, height, width, stage, bottom }: { reel: Reel; 
   };
 
   return (
-    <View style={{ height, width, backgroundColor: '#000', alignItems: 'center' }}>
+    <View style={{ height, width, backgroundColor: '#000', alignItems: 'center', overflow: 'hidden' }}>
       {wide && poster ? (
         <>
-          <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
+          {/* Scaled up so the blur's soft edges fall outside the window (Safari shows them as white bands). */}
+          <Image source={poster} style={[StyleSheet.absoluteFill, styles.backdrop]} contentFit="cover" blurRadius={40} />
           <View style={[StyleSheet.absoluteFill, styles.backdropDim]} />
         </>
       ) : null}
       <View style={{ height, width: stage }}>
         <View style={[StyleSheet.absoluteFill, styles.stage, wide && styles.stageWide]}>
-          {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={playing ? 30 : 0} /> : null}
+          {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+          {playing ? <View style={[StyleSheet.absoluteFill, styles.playingDim]} /> : null}
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'transparent']} style={styles.scrimTop} pointerEvents="none" />
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.9)']} style={styles.scrimBottom} pointerEvents="none" />
           {playing && Platform.OS === 'web' ? (
             <View style={video} pointerEvents="none">
-              <iframe title="Trailer" src={trailerSrc(key, muted)} allow="autoplay; encrypted-media; picture-in-picture" style={{ width: '100%', height: '100%', border: 0 }} />
+              <iframe
+                title="Trailer"
+                src={trailerSrc(key, muted)}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                // The page is scaled with CSS zoom on a computer. The player gets real pixel
+                // sizes with the zoom undone, or Safari draws it small inside a black box.
+                style={{ width: `${Math.round(stage * pageZoom())}px`, height: `${Math.round(videoHeight * pageZoom())}px`, border: 0, display: 'block', zoom: 1 / pageZoom() } as React.CSSProperties}
+              />
             </View>
           ) : null}
           {playing && Platform.OS !== 'web' ? (
@@ -343,7 +389,12 @@ const styles = themed(() => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backdropDim: { backgroundColor: 'rgba(0,0,0,0.6)' },
+  arrows: { position: 'absolute', gap: spacing.sm },
+  arrow: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  arrowOff: { opacity: 0.35 },
+  backdrop: { transform: [{ scale: 1.25 }] },
+  backdropDim: { backgroundColor: 'rgba(0,0,0,0.65)' },
+  playingDim: { backgroundColor: 'rgba(0,0,0,0.7)' },
   stage: { overflow: 'hidden', backgroundColor: '#000' },
   stageWide: {
     borderLeftWidth: StyleSheet.hairlineWidth,
