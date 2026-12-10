@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { importTitle } from './boardApi';
 import type { TitleRow } from './catalog';
-import { TITLE_SELECT, people, pick, useMe, type Person } from './friendsApi';
+import { TITLE_SELECT, groupsKey, people, pick, useMe, type Person } from './friendsApi';
 import { requireSupabase, supabase } from './supabase';
 import type { PickTitle } from './watch';
 
@@ -148,7 +148,10 @@ export function useMarkChatRead(friendId: string | undefined, latest: string | u
 }
 
 export interface Outgoing {
+  /** Friends, each in a one-to-one chat. */
   to: string[];
+  /** Groups, into each group's chat. */
+  groupIds?: string[];
   body?: string;
   title?: PickTitle;
   postId?: string;
@@ -160,20 +163,31 @@ export function useMessageActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: messagesKey });
   return {
     /**
-     * Sends the same message to each friend picked. No email goes out now: the
-     * server emails only if it's still unread 30 minutes later.
+     * Sends the same message to each friend and each group picked. No email
+     * goes out now: the server emails friends only if it's still unread 30
+     * minutes later.
      */
     send: useMutation({
-      onSettled: refresh,
-      mutationFn: async ({ to, body, title, postId }: Outgoing) => {
+      onSettled: () =>
+        Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['group-chat'] }), queryClient.invalidateQueries({ queryKey: groupsKey })]),
+      mutationFn: async ({ to, groupIds = [], body, title, postId }: Outgoing) => {
         if (!me) throw new Error('Sign in first');
         const text = body?.trim() || null;
-        if (!to.length || (!text && !title && !postId)) return;
+        if ((!to.length && !groupIds.length) || (!text && !title && !postId)) return;
         const titleId = title ? await importTitle(title) : null;
-        const { error } = await requireSupabase()
-          .from('direct_messages')
-          .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null })));
-        if (error) throw error;
+        const db = requireSupabase();
+        if (to.length) {
+          const { error } = await db
+            .from('direct_messages')
+            .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null })));
+          if (error) throw error;
+        }
+        if (groupIds.length) {
+          const { error } = await db
+            .from('group_messages')
+            .insert(groupIds.map((g) => ({ group_id: g, sender_id: me, body: text, title_id: titleId, post_id: postId ?? null })));
+          if (error) throw error;
+        }
       },
     }),
     /** Unsend one of your own messages. */
