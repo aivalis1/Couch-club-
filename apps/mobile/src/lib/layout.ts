@@ -49,6 +49,9 @@ if (wideWeb && typeof window !== 'undefined') {
   window.addEventListener('resize', applyZoom);
 }
 
+/** How much the page is scaled on a computer (1 elsewhere). */
+export const pageZoom = () => zoom;
+
 /** Window size in the app's own units (it differs from the browser's when the page is scaled). */
 export function useScreen() {
   const { width, height } = useWindowDimensions();
