@@ -159,7 +159,10 @@ export function useMessageActions() {
   const me = useMe();
   const refresh = () => queryClient.invalidateQueries({ queryKey: messagesKey });
   return {
-    /** Sends the same message to each friend picked, and emails them about it. */
+    /**
+     * Sends the same message to each friend picked. No email goes out now: the
+     * server emails only if it's still unread 30 minutes later.
+     */
     send: useMutation({
       onSettled: refresh,
       mutationFn: async ({ to, body, title, postId }: Outgoing) => {
@@ -167,14 +170,10 @@ export function useMessageActions() {
         const text = body?.trim() || null;
         if (!to.length || (!text && !title && !postId)) return;
         const titleId = title ? await importTitle(title) : null;
-        const { data, error } = await requireSupabase()
+        const { error } = await requireSupabase()
           .from('direct_messages')
-          .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null })))
-          .select('id');
+          .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null })));
         if (error) throw error;
-        for (const row of (data ?? []) as { id: string }[]) {
-          void requireSupabase().functions.invoke('notify', { body: { kind: 'message', messageId: row.id } }).catch(() => undefined);
-        }
       },
     }),
     /** Unsend one of your own messages. */
