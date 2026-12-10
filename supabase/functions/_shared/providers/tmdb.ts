@@ -219,16 +219,18 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return offersFor(data.results?.[country.toUpperCase()], country);
   }
 
-  async recommendations(kind: TitleKind, externalId: string): Promise<ProviderTitle[]> {
-    const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/recommendations`)) as { results?: TmdbResult[] };
+  async recommendations(kind: TitleKind, externalId: string, page = 1): Promise<ProviderTitle[]> {
+    const query = page > 1 ? `?page=${Math.floor(page)}` : '';
+    const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/recommendations${query}`)) as { results?: TmdbResult[] };
     return (data.results ?? [])
       .filter((r) => !r.media_type || r.media_type === 'movie' || r.media_type === 'tv')
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : r.media_type === 'tv' ? 'show' : kind));
   }
 
   /** What's trending this week on TMDB, across every service: just films or just shows. */
-  async trendingOf(kind: 'movie' | 'show'): Promise<ProviderTitle[]> {
-    const data = (await this.get(`/trending/${path(kind)}/week`)) as { results?: TmdbResult[] };
+  async trendingOf(kind: 'movie' | 'show', page = 1): Promise<ProviderTitle[]> {
+    const query = page > 1 ? `?page=${Math.floor(page)}` : '';
+    const data = (await this.get(`/trending/${path(kind)}/week${query}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 

@@ -145,6 +145,11 @@ test('TMDB trending films and shows separately', async () => {
   }, []));
   assert.deepEqual((await tmdb.trendingOf('movie')).map((x) => [x.kind, x.name]), [['movie', 'Sinners']]);
   assert.deepEqual((await tmdb.trendingOf('show')).map((x) => [x.kind, x.name]), [['show', 'Severance']]);
+  const calls: string[] = [];
+  const paged = new TmdbProvider('tok', fakeFetch({ '/trending/movie/week?page=3': { results: [{ id: 4, title: 'Weapons' }] } }, calls));
+  assert.deepEqual((await paged.trendingOf('movie', 3)).map((x) => x.name), ['Weapons']);
+  const recs = new TmdbProvider('tok', fakeFetch({ '/movie/1/recommendations?page=2': { results: [{ id: 5, media_type: 'movie', title: 'Glass Onion' }] } }, calls));
+  assert.deepEqual((await recs.recommendations('movie', '1', 2)).map((x) => x.name), ['Glass Onion']);
 });
 
 test('TMDB recommendations, keywords and discover', async () => {

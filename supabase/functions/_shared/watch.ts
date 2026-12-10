@@ -26,40 +26,85 @@ export interface SuggestionsRequest {
   seeds: TitleRef[];
   /** Titles to leave out: the seeds, and anything marked "Not for me". */
   exclude: TitleRef[];
+  /**
+   * Picks the row has already shown, from earlier taps of Refresh. They are
+   * left out too, and once the loved titles run dry, their own
+   * recommendations keep the row going.
+   */
+  shown?: TitleRef[];
+  /** 0 for the row's first picks; 1, 2, ... for each tap of Refresh. */
+  round?: number;
 }
+
+/** How many times Refresh can dig deeper before it starts over. */
+export const MAX_ROUND = 20;
 
 export function parseSuggestionsRequest(body: unknown): SuggestionsRequest | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const b = body as Record<string, unknown>;
   const seeds = parseRefs(b.seeds, 12);
   if (!seeds.length) return undefined;
-  return { seeds, exclude: parseRefs(b.exclude, 500) };
+  const round = typeof b.round === 'number' && Number.isFinite(b.round) ? Math.min(MAX_ROUND, Math.max(0, Math.floor(b.round))) : 0;
+  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round };
 }
 
 /**
  * Watch-next picks for a row: TMDB's recommendations for each loved title,
  * merged so a title recommended by several of them, or near the top of a
- * list, comes first. Seeds and excluded titles never come back.
+ * list, comes first. Seeds, excluded and already shown titles never come back.
+ *
+ * On a refresh (round 1 and up) it reads two pages per loved title instead
+ * of one, and if that still leaves too few new picks, it follows the
+ * recommendations of the picks shown so far (best first), so the row can
+ * keep going well past what the loved titles alone point to.
  */
 export async function rowSuggestions(provider: DiscoveryProvider, req: SuggestionsRequest, limit = 20): Promise<ProviderTitle[]> {
-  const skip = new Set([...req.seeds, ...req.exclude].map(refKey));
-  const lists = await Promise.all(
-    req.seeds.map((s) => provider.recommendations(s.kind, s.externalId).catch(() => [] as ProviderTitle[])),
-  );
+  const round = req.round ?? 0;
+  const shown = req.shown ?? [];
+  const skip = new Set([...req.seeds, ...req.exclude, ...shown].map(refKey));
   const scored = new Map<string, { title: ProviderTitle; score: number }>();
-  for (const list of lists) {
-    list.forEach((title, rank) => {
-      const key = refKey(title);
-      if (skip.has(key)) return;
-      const entry = scored.get(key) ?? { title, score: 0 };
-      entry.score += 1 / (rank + 3);
-      scored.set(key, entry);
-    });
+  const add = (lists: ProviderTitle[][], weight: number, offset = 0) => {
+    for (const list of lists) {
+      list.forEach((title, rank) => {
+        const key = refKey(title);
+        if (skip.has(key)) return;
+        const entry = scored.get(key) ?? { title, score: 0 };
+        entry.score += weight / (offset + rank + 3);
+        scored.set(key, entry);
+      });
+    }
+  };
+  const fetchAll = (refs: TitleRef[], page: number) =>
+    Promise.all(refs.map((s) => provider.recommendations(s.kind, s.externalId, page).catch(() => [] as ProviderTitle[])));
+
+  add(await fetchAll(req.seeds, 1), 1);
+  if (round > 0) {
+    // Page 2 ranks below page 1, so its titles count for less.
+    const second = await fetchAll(req.seeds, 2);
+    add(second, 1, 20);
+    if (scored.size < limit && shown.length) {
+      // Next hop: what the earlier picks point to. Each refresh moves a few further along.
+      const start = ((round - 1) * HOP) % shown.length;
+      const hop = [...shown.slice(start), ...shown.slice(0, start)].slice(0, HOP);
+      add(await fetchAll(hop, 1), 0.5);
+    }
   }
   return [...scored.values()]
     .sort((a, b) => b.score - a.score || b.title.popularity - a.title.popularity)
     .slice(0, limit)
     .map((e) => e.title);
+}
+
+/** How many earlier picks a refresh follows when the loved titles run dry. */
+const HOP = 6;
+
+/** Trending: one row's next page (for its Refresh button), or undefined for both rows' first page. */
+export function parseTrendingPage(body: unknown): { kind: TitleKind; page: number } | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const { kind, page } = body as Record<string, unknown>;
+  if (kind !== 'movie' && kind !== 'show') return undefined;
+  const n = typeof page === 'number' && Number.isFinite(page) ? Math.min(20, Math.max(1, Math.floor(page))) : 1;
+  return { kind, page: n };
 }
 
 export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {

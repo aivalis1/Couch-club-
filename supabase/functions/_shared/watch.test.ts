@@ -6,6 +6,7 @@ import {
   parseDetailsRequest,
   parseStartersRequest,
   parseSuggestionsRequest,
+  parseTrendingPage,
   rowStarters,
   rowSuggestions,
   themeTerms,
@@ -43,6 +44,31 @@ test('suggestions favour titles several loved titles point to, and skip seeds an
   assert.ok(keys.includes('show:5') && keys.includes('movie:5'), 'a show and a film with the same id are different titles');
 });
 
+test('refresh skips what was shown, reads page 2, then follows the earlier picks', async () => {
+  const calls: string[] = [];
+  const provider = fake({
+    recommendations: async (_k, id, page = 1) => {
+      calls.push(`${id}@${page}`);
+      if (id === '1' && page === 1) return [t('show', '10'), t('show', '11')];
+      if (id === '1' && page === 2) return [t('show', '12')];
+      if (id === '10') return [t('show', '20'), t('show', '12')];
+      return [];
+    },
+  });
+  const seeds = [{ kind: 'show' as const, externalId: '1' }];
+  const first = await rowSuggestions(provider, { seeds, exclude: [], shown: [], round: 0 });
+  assert.deepEqual(first.map((x) => x.externalId), ['10', '11']);
+  assert.deepEqual(calls, ['1@1'], 'the first picks read one page');
+
+  calls.length = 0;
+  const shown = first.map(({ kind, externalId }) => ({ kind, externalId }));
+  const next = await rowSuggestions(provider, { seeds, exclude: [], shown, round: 1 });
+  const ids = next.map((x) => x.externalId);
+  assert.ok(!ids.includes('10') && !ids.includes('11'), 'nothing already shown comes back');
+  assert.deepEqual(ids, ['12', '20'], 'page 2 first, then what the earlier picks point to');
+  assert.ok(calls.includes('1@2') && calls.includes('10@1'));
+});
+
 test('one failing seed does not sink the row', async () => {
   const provider = fake({
     recommendations: async (_k, id) => {
@@ -60,7 +86,14 @@ test('requests are validated', () => {
   assert.deepEqual(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }, { kind: 'x', externalId: '2' }] }), {
     seeds: [{ kind: 'show', externalId: '1' }],
     exclude: [],
+    shown: [],
+    round: 0,
   });
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: 999 })?.round, 20);
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: -3 })?.round, 0);
+  assert.equal(parseTrendingPage({}), undefined, 'no kind: both rows, first page');
+  assert.deepEqual(parseTrendingPage({ kind: 'movie', page: 3 }), { kind: 'movie', page: 3 });
+  assert.deepEqual(parseTrendingPage({ kind: 'show', page: 500 }), { kind: 'show', page: 20 });
   assert.equal(parseStartersRequest({ theme: ' a ' }), undefined);
   assert.deepEqual(parseStartersRequest({ theme: '  Murder   mysteries ' }), { theme: 'Murder mysteries', page: 1 });
   assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 3 }), { theme: 'Heists', page: 3 });

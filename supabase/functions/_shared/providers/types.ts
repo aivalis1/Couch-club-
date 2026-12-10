@@ -51,7 +51,7 @@ export interface MetadataProvider {
 /** What the Watch tab needs: picks based on a title, and titles that fit a theme. */
 export interface DiscoveryProvider {
   readonly name: string;
-  recommendations(kind: TitleKind, externalId: string): Promise<ProviderTitle[]>;
+  recommendations(kind: TitleKind, externalId: string, page?: number): Promise<ProviderTitle[]>;
   searchKeywords(query: string): Promise<Keyword[]>;
   discoverByKeywords(kind: TitleKind, keywordIds: number[], page?: number): Promise<ProviderTitle[]>;
   getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails>;
