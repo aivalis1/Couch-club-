@@ -320,7 +320,12 @@ function DiscoverRows() {
           empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
         />
       ) : null}
-      {trending.data?.length ? <QueueRow name="Trending everywhere" why="The most-watched shows and films on every service this week" titles={trending.data} /> : null}
+      {trending.data?.movies.length ? (
+        <QueueRow name="Trending movies" why="The most-watched films on every service this week" titles={trending.data.movies} />
+      ) : null}
+      {trending.data?.shows.length ? (
+        <QueueRow name="Trending shows" why="The most-watched shows on every service this week" titles={trending.data.shows} />
+      ) : null}
     </>
   );
 }

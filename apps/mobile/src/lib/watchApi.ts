@@ -157,13 +157,19 @@ export function useRowPicks(row: WatchRow | undefined) {
   });
 }
 
-/** The week's most-watched shows and films across every service. */
+/** The week's most-watched films and shows across every service, as two lists. */
 export function useTrending() {
   return useQuery({
-    queryKey: ['trending'],
+    queryKey: ['trending', 'split'],
     enabled: !!supabase,
     staleTime: 6 * HOUR,
-    queryFn: async () => (await invoke<{ results: SearchResult[] }>('trending', {})).results.map(fromSearchResult),
+    queryFn: async () => {
+      const data = await invoke<{ movies?: SearchResult[]; shows?: SearchResult[]; results?: SearchResult[] }>('trending', {});
+      // A server from before the split only sends results: sort that by kind instead.
+      const movies = data.movies ?? (data.results ?? []).filter((r) => r.kind === 'movie');
+      const shows = data.shows ?? (data.results ?? []).filter((r) => r.kind === 'show');
+      return { movies: movies.map(fromSearchResult), shows: shows.map(fromSearchResult) };
+    },
   });
 }
 
