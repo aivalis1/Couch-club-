@@ -67,6 +67,13 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
 
+## Search by mood
+
+Type what you're in the mood for into **Search**, like *murder mystery*, *funny sci-fi*, *true crime* or *time travel*, and above the title matches you get **Recommended for "murder mystery"**: a row of shows and a row of movies. Say *shows* or *movies* to get just one. A title's name, like *Breaking Bad*, still puts that title first.
+
+- The `mood-search` Edge Function (`_shared/moods.ts`) turns genre words (mystery, comedy, scary, sci-fi, documentary and more) into TMDB genres that must all match, and the other words into TMDB keywords (murder, heist, time travel), then asks TMDB for well-rated, popular titles. If that is too narrow it widens to just the keywords, then just the genres. Shows have no horror, thriller or romance genre on TMDB, so those become keywords for shows.
+- Deploy: `supabase functions deploy mood-search` (uses the same `TMDB_READ_TOKEN`).
+
 ## Safety and your account
 
 What App Store review asks of an app where people post things:
@@ -132,7 +139,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { pickTrailer, TmdbProvider } from './tmdb.ts';
+import { greekAppFor, hasGreekLetters, isGreekTvQuery, pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -198,4 +198,87 @@ test('loose names ignore accents, club suffixes and k/c spellings', () => {
   assert.equal(looseName('Olympiakós FC'), looseName('Olympiacos'));
   assert.equal(looseName('Panathinaikos'), looseName('Panathinaicos'));
   assert.notEqual(looseName('PAOK'), looseName('AEK'));
+});
+
+test('Greek TV: spot Greek letters and searches for Greek shows as a whole', () => {
+  assert.equal(hasGreekLetters('Το Καφέ της Χαράς'), true);
+  assert.equal(hasGreekLetters('Maestro'), false);
+  for (const q of ['Greek', 'greek shows', 'Greek TV series', 'shows from Greece', 'Ελληνικές σειρές', 'ελληνικες σειρες']) {
+    assert.equal(isGreekTvQuery(q), true, q);
+  }
+  for (const q of ['My Big Fat Greek Wedding', 'Maestro', 'Grease', 'tv']) assert.equal(isGreekTvQuery(q), false, q);
+});
+
+test('TMDB search in Greek asks for Greek names', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/search/multi': { results: [{ id: 5, media_type: 'tv', name: 'Το Καφέ της Χαράς', first_air_date: '2003-10-01' }] },
+  }, calls));
+  const results = await tmdb.searchTitles('Καφέ της Χαράς');
+  assert.deepEqual(results.map((r) => r.name), ['Το Καφέ της Χαράς']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /language=el-GR/);
+});
+
+test('TMDB search for "greek shows" puts shows made in Greece first, without repeats', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/discover/tv': { results: [{ id: 10, name: 'Maestro' }, { id: 11, name: 'The Island' }] },
+    '/search/multi': {
+      results: [
+        { id: 20, media_type: 'movie', title: 'My Big Fat Greek Wedding' },
+        { id: 11, media_type: 'tv', name: 'The Island' },
+      ],
+    },
+  }, calls));
+  const results = await tmdb.searchTitles('greek shows');
+  assert.deepEqual(results.map((r) => [r.kind, r.name]), [
+    ['show', 'Maestro'],
+    ['show', 'The Island'],
+    ['movie', 'My Big Fat Greek Wedding'],
+  ]);
+  assert.ok(calls.some((u) => u.includes('with_origin_country=GR')));
+  assert.ok(calls.every((u) => !u.includes('language=')));
+});
+
+test('TMDB search for one title does not fetch Greek TV', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({ '/search/multi': { results: [] } }, calls));
+  await tmdb.searchTitles('Maestro');
+  assert.deepEqual(calls.length, 1);
+});
+
+test('Greek channels map to the apps that stream them', () => {
+  assert.deepEqual(
+    ['ANT1', 'ERT1', 'NET', 'Mega Channel', 'Alpha TV', 'Skai TV', 'Open TV', 'Star Channel', 'Netflix', 'BBC One'].map((n) => greekAppFor(n)?.service),
+    ['ANT1+', 'ERTFLIX', 'ERTFLIX', 'Mega Play', 'Alpha', 'SKAI', 'OPEN', 'Star', undefined, undefined],
+  );
+});
+
+test('TMDB details for a Greek show add where it streams in Greece, after the local country', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/8': {
+      id: 8, name: 'Maestro', origin_country: ['GR'], networks: [{ name: 'Mega Channel' }, { name: 'ANT1' }],
+      'watch/providers': { results: {
+        US: { flatrate: [{ provider_name: 'Netflix' }] },
+        GR: { flatrate: [{ provider_name: 'Mega Play' }] },
+      } },
+    },
+  }));
+  const d = await tmdb.getDetails('show', '8', 'US');
+  assert.deepEqual(d.offers, [
+    { service: 'Netflix', offer: 'subscription', country: 'US' },
+    { service: 'Mega Play', offer: 'subscription', country: 'GR' },
+    { service: 'ANT1+', offer: 'subscription', country: 'GR' },
+  ]);
+});
+
+test('TMDB details for a non-Greek show stay local only', async () => {
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/tv/9': {
+      id: 9, name: 'Severance', origin_country: ['US'], networks: [{ name: 'Apple TV+' }],
+      'watch/providers': { results: { US: { flatrate: [{ provider_name: 'Apple TV Plus' }] }, GR: { flatrate: [{ provider_name: 'Apple TV Plus' }] } } },
+    },
+  }));
+  assert.deepEqual((await tmdb.getDetails('show', '9', 'US')).offers, [{ service: 'Apple TV Plus', offer: 'subscription', country: 'US' }]);
 });

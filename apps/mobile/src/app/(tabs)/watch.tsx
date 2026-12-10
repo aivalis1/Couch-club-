@@ -157,7 +157,7 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
   const art = backdropUrl(title?.backdropPath) ?? (isTV || !title ? undefined : pickPoster(title, 'w500'));
   // A poster already has the title printed on it, so the big title only goes over a backdrop.
   const showName = isTV || !!title?.backdropPath;
-  const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? []) : undefined;
+  const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US') : undefined;
   const links = title ? watchUrls(watch, title.name, info.data?.watchLink) : [];
   const meta = title
     ? isTV
