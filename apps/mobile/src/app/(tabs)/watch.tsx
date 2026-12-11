@@ -22,7 +22,7 @@ import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
-import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, pageColumn, realTV, siteLayout, wideWeb } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
@@ -89,8 +89,8 @@ export default function Watch() {
       <ScrollView ref={scroller} contentContainerStyle={[styles.body, pageColumn]}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
-        {heroRow && realTV ? <Hero rows={heroRows} header={header} topInset={insets.top} onFocusTop={toTop} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
-        {heroRow && wideWeb ? <Hero rows={heroRows} topInset={0} /> : null}
+        <View style={{ paddingTop: insets.top }}>{header}</View>
+        {heroRow && siteLayout ? <Hero rows={heroRows} topInset={0} onFocusTop={toTop} /> : null}
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
@@ -178,7 +178,7 @@ function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header
       // Hold still while the pointer is over it, so Watch opens the show you are looking at.
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
-      style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}
+      style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], siteLayout && [styles.heroCard, styles.heroBanner, depth.poster]]}
     >
       {art ? (
         <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
@@ -188,7 +188,7 @@ function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header
       {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
       {header ? <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} /> : null}
       <LinearGradient
-        colors={realTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : wideWeb ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
+        colors={siteLayout ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
         locations={[0, 0.6, 1]}
         style={styles.heroBottomFade}
       />

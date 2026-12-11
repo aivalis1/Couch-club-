@@ -12,7 +12,7 @@ import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
-import { PAGE_MAX, bigScreen, pageColumn, realTV, useScreen, wideWeb } from '@/lib/layout';
+import { PAGE_MAX, bigScreen, pageColumn, realTV, useScreen, siteLayout } from '@/lib/layout';
 
 const isTV = bigScreen;
 const COLUMNS = isTV ? 6 : 3;
@@ -22,7 +22,7 @@ export default function Saved() {
   const library = useLibrary();
   const [tab, setTab] = useState<'saved' | 'loved'>('saved');
   const screen = useScreen();
-  const width = wideWeb ? Math.min(screen.width, PAGE_MAX) : screen.width;
+  const width = siteLayout ? Math.min(screen.width, PAGE_MAX) : screen.width;
   const pad = isTV ? spacing.xl : spacing.md;
   const tile = Math.floor((width - pad * 2 - spacing.sm * (COLUMNS - 1)) / COLUMNS) - 6;
   const list = (library.data ?? []).filter((e) => (tab === 'saved' ? e.saved : e.loved));

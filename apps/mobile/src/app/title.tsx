@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -33,6 +34,8 @@ export default function TitlePage() {
   const rows = useWatchRows();
   const row = p.row ? rows.rows.find((r) => r.id === p.row) : undefined;
   const [error, setError] = useState<string | null>(null);
+  // The TV can only open apps that are installed and accept links.
+  const [cantOpen, setCantOpen] = useState(false);
   const sendToTv = useSendToTv();
   const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
@@ -72,27 +75,33 @@ export default function TitlePage() {
           {info.error ? <Notice text={errorText(info.error, 'Could not load the details.')} tone="error" /> : null}
 
           <View style={styles.mainButtons}>
-            {realTV ? (
-              <Text style={styles.tvWatch}>{watch ? `${watch.label}: open it in that app` : 'Not streaming on your services'}</Text>
-            ) : null}
-            {!realTV ? <FocusButton
+            <FocusButton
               label={watch?.label ?? 'Where to watch'}
               variant="primary"
               preferFocus
               disabled={!watchLinks.length}
-              onPress={() => {
-                openFirst(watchLinks);
-                actions.startWatching.mutate({ title });
+              onPress={async () => {
+                setCantOpen(false);
+                const opened = await openFirst(watchLinks);
+                if (opened) actions.startWatching.mutate({ title });
+                else setCantOpen(true);
               }}
               style={styles.grow}
-            /> : null}
-            {!realTV && info.data?.trailerKey ? (
+            />
+            {info.data?.trailerKey ? (
               <FocusButton
                 label="Trailer"
-                onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${info.data!.trailerKey}`)}
+                onPress={async () => {
+                  const key = info.data!.trailerKey;
+                  // On a TV the YouTube app plays it; there's no browser.
+                  if (!(await openFirst(realTV ? [`youtube://www.youtube.com/watch?v=${key}`] : [`https://www.youtube.com/watch?v=${key}`]))) setCantOpen(true);
+                }}
               />
             ) : null}
           </View>
+          {cantOpen ? (
+            <Notice text={`Couldn't open it from here. Open ${watch?.label.replace(/^Watch on /, '') ?? 'the app'} on your TV and search for "${title.name}".`} />
+          ) : null}
           {info.data && !watch ? <Text style={styles.note}>Not streaming in your country right now.</Text> : null}
           {watch?.abroad ? <Text style={styles.note}>Streams in {watch.abroad}. It may not play outside {watch.abroad}.</Text> : null}
           {watch && !watch.mine && !watch.abroad && profile.data?.myServices.length ? (
@@ -100,7 +109,7 @@ export default function TitlePage() {
           ) : null}
           {also.length ? <Text style={styles.note}>Streaming on {also.slice(0, 4).join(', ')}</Text> : null}
 
-          <View style={styles.marks}>
+          <FocusRow style={styles.marks}>
             {marks.watching ? (
               <FocusButton
                 label="Done watching"
@@ -158,7 +167,7 @@ export default function TitlePage() {
               }
               style={styles.mark}
             />
-          </View>
+          </FocusRow>
           {realTV ? (
             <View style={styles.tvPrompt}>
               <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>

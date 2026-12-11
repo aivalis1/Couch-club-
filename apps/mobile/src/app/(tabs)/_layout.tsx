@@ -14,7 +14,7 @@ import { useProfile } from '@/lib/profileApi';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { colors } from '@/lib/theme';
-import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, siteLayout } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -57,10 +57,10 @@ export default function TabsLayout() {
         detachInactiveScreens={!Platform.isTV}
         // The website and the TV share the slim bar across the top; the phone
         // keeps its floating bar at the bottom.
-        tabBar={wideWeb || realTV ? (props) => <TopNav {...props} /> : (props) => <FloatingTabBar {...props} />}
+        tabBar={siteLayout ? (props) => <TopNav {...props} /> : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarPosition: wideWeb || realTV ? 'top' : 'bottom',
+          tabBarPosition: siteLayout ? 'top' : 'bottom',
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           sceneStyle: { backgroundColor: 'transparent' },
