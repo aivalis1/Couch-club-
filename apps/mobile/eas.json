@@ -16,13 +16,27 @@
     },
     "simulator_tv": {
       "extends": "preview",
-      "env": { "EXPO_TV": "1" },
+      "env": {
+        "EXPO_TV": "1"
+      },
       "channel": "preview_tv",
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     },
     "production_tv": {
       "extends": "production",
-      "env": { "EXPO_TV": "1" },
+      "env": {
+        "EXPO_TV": "1"
+      },
+      "channel": "production_tv"
+    },
+    "probe_tv": {
+      "extends": "production_tv",
+      "env": {
+        "EXPO_TV": "1",
+        "EXPO_PUBLIC_TV_PROBE": "1"
+      },
       "channel": "production_tv"
     }
   },
@@ -33,6 +47,11 @@
       }
     },
     "production_tv": {
+      "ios": {
+        "ascAppId": "6846129984"
+      }
+    },
+    "probe_tv": {
       "ios": {
         "ascAppId": "6846129984"
       }

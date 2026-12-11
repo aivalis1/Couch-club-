@@ -6,7 +6,11 @@ import { AppRegistry, Platform } from 'react-native';
 
 import { CrashGuard } from './src/components/CrashGuard';
 
-if (Platform.OS === 'web') {
+if (process.env.EXPO_PUBLIC_TV_PROBE === '1') {
+  // Test build: only a line of text, to tell a native startup crash from one in the app.
+  const { ProbeScreen } = require('./src/components/ProbeScreen');
+  AppRegistry.registerComponent('main', () => ProbeScreen);
+} else if (Platform.OS === 'web') {
   require('@expo/metro-runtime');
   require('expo').registerRootComponent(CrashGuard);
 } else {
