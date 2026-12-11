@@ -23,10 +23,12 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
   const art = backdropUrl(post.title.backdropPath) ?? pickPoster(post.title, 'w500');
   const meta = [post.title.year, post.title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ');
   const comment = onComment ?? (() => router.push({ pathname: '/post', params: { id: post.id } }));
+  // The paper plane sends the post to friends (in Messages) or to a group (in its chat).
   const share = () =>
     router.push({
-      pathname: '/share',
+      pathname: '/send',
       params: {
+        post: post.id,
         kind: post.title.kind,
         id: post.title.externalId,
         name: post.title.name,
@@ -38,16 +40,34 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
   return (
     <View style={[styles.card, depth.card]}>
       <View style={styles.head}>
-        <Avatar name={post.author.name} url={post.author.avatarUrl} size={42} />
-        <View style={styles.grow}>
-          <Text style={styles.name} numberOfLines={1}>
-            {post.mine ? 'You' : post.author.name}
-          </Text>
-          <Text style={styles.muted} numberOfLines={1}>
-            {verb} · {timeAgo(post.createdAt)}
-            {post.isPublic ? ' · Public' : ''}
-          </Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${post.mine ? 'your' : `${post.author.name}'s`} profile`}
+          onPress={() => (post.mine ? router.push('/profile') : router.push({ pathname: '/person', params: { id: post.author.id } }))}
+          style={styles.who}
+        >
+          <Avatar name={post.author.name} url={post.author.avatarUrl} size={42} />
+          <View style={styles.grow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {post.mine ? 'You' : post.author.name}
+            </Text>
+            <Text style={styles.muted} numberOfLines={1}>
+              {verb} · {timeAgo(post.createdAt)}
+              {post.isPublic ? ' · 🌐 Public' : ' · 👥 Friends only'}
+            </Text>
+          </View>
+        </Pressable>
+        {!post.mine ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Report or block"
+            hitSlop={8}
+            onPress={() => router.push({ pathname: '/report', params: { kind: 'post', id: post.id, userId: post.author.id, name: post.author.name } })}
+            style={styles.iconButton}
+          >
+            <Ionicons name="flag-outline" size={17} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
         {post.mine ? (
           <Pressable accessibilityLabel="Delete post" hitSlop={8} onPress={() => actions.remove.mutate(post)} style={styles.iconButton}>
             <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
@@ -93,7 +113,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
             <Ionicons name="chatbubble-outline" size={19} color={colors.text} />
             <Text style={styles.countText}>{post.comments}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={styles.count}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send to friends or a group" onPress={share} style={styles.count}>
             <Ionicons name="paper-plane-outline" size={19} color={colors.text} />
           </Pressable>
         </View>
@@ -107,6 +127,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
 
 const styles = themed(() => ({
   grow: { flex: 1 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 28,

@@ -6,20 +6,24 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
-      "environment": "production"
+      "environment": "production",
+      "channel": "production"
     },
     "simulator_tv": {
       "extends": "preview",
       "env": { "EXPO_TV": "1" },
+      "channel": "preview_tv",
       "ios": { "simulator": true }
     },
     "production_tv": {
       "extends": "production",
-      "env": { "EXPO_TV": "1" }
+      "env": { "EXPO_TV": "1" },
+      "channel": "production_tv"
     }
   },
   "submit": {
@@ -29,7 +33,9 @@
       }
     },
     "production_tv": {
-      "ios": {}
+      "ios": {
+        "ascAppId": "6846129984"
+      }
     }
   }
 }

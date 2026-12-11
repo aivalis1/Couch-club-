@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 import { useAuth } from './auth';
 import { importTitle } from './boardApi';
 import { toBoardTitle, type TitleRow } from './catalog';
+import type { SharedPost } from './messagesApi';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
 
-const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id ) )';
+export const TITLE_SELECT = 'titles ( id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id ) )';
 
 export interface Person {
   id: string;
@@ -30,7 +31,7 @@ const toPerson = (p: ProfileRow): Person => ({
   avatarUrl: p.avatar_url,
 });
 
-async function people(ids: string[]): Promise<Map<string, Person>> {
+export async function people(ids: string[]): Promise<Map<string, Person>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
   const { data, error } = await requireSupabase().from('profiles').select('id, display_name, username, avatar_url').in('id', unique);
@@ -38,9 +39,9 @@ async function people(ids: string[]): Promise<Map<string, Person>> {
   return new Map((data as ProfileRow[]).map((p) => [p.id, toPerson(p)]));
 }
 
-const pick = (row: TitleRow | null): PickTitle | undefined => (row ? fromBoardTitle(toBoardTitle(row)) : undefined);
+export const pick = (row: TitleRow | null): PickTitle | undefined => (row ? fromBoardTitle(toBoardTitle(row)) : undefined);
 
-function useMe() {
+export function useMe() {
   const { session } = useAuth();
   return session?.user.id;
 }
@@ -405,6 +406,8 @@ export interface ChatMessage {
   mine: boolean;
   body: string | null;
   title?: PickTitle;
+  /** A feed post someone shared into the group, when you're allowed to see it. */
+  post?: SharedPost;
   createdAt: string;
 }
 
@@ -418,13 +421,22 @@ export function useGroupChat(groupId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const { data, error } = await requireSupabase()
         .from('group_messages')
-        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}`)
+        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, watching, recommend, headline, body )`)
         .eq('group_id', groupId!)
         .order('created_at', { ascending: false })
         .limit(200);
       if (error) throw error;
-      const rows = data as unknown as { id: string; sender_id: string; body: string | null; created_at: string; titles: TitleRow | null }[];
-      const senders = await people(rows.map((r) => r.sender_id));
+      const rows = data as unknown as {
+        id: string;
+        sender_id: string;
+        body: string | null;
+        created_at: string;
+        titles: TitleRow | null;
+        posts: { id: string; author_id: string; watching: boolean; recommend: boolean; headline: string | null; body: string | null } | null;
+      }[];
+      const senders = await people(rows.flatMap((r) => [r.sender_id, ...(r.posts ? [r.posts.author_id] : [])]));
+      const someone = (id: string): Person =>
+        id === me ? { id, name: 'You', username: null, avatarUrl: null } : (senders.get(id) ?? { id, name: 'Couch Club member', username: null, avatarUrl: null });
       return rows
         .map((r) => ({
           id: r.id,
@@ -432,6 +444,9 @@ export function useGroupChat(groupId: string | undefined) {
           mine: r.sender_id === me,
           body: r.body,
           title: pick(r.titles),
+          post: r.posts
+            ? { id: r.posts.id, author: someone(r.posts.author_id), watching: r.posts.watching, recommend: r.posts.recommend, headline: r.posts.headline, body: r.posts.body }
+            : undefined,
           createdAt: r.created_at,
         }))
         .reverse();

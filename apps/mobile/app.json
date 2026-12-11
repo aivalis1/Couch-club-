@@ -3,14 +3,23 @@
     "name": "Couch Club",
     "slug": "couch-club",
     "scheme": "couchclub",
-    "version": "0.1.0",
+    "version": "1.0.1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/63a74d0c-7f0f-4fc5-b2b0-c4cbce028ffc"
+    },
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.couchclub",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "app.couchclub",
@@ -43,10 +52,26 @@
         }
       ],
       "expo-apple-authentication",
-      "@react-native-tvos/config-tv"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Couch Club uses your photos so you can pick a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "@react-native-tvos/config-tv",
+      "expo-font",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "63a74d0c-7f0f-4fc5-b2b0-c4cbce028ffc"
+      }
+    },
+    "owner": "aivalis1"
   }
 }

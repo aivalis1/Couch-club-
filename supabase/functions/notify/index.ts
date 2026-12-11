@@ -1,13 +1,17 @@
 // Edge Function: email someone when they're added to a group or sent a friend request.
 //   POST {kind: "group", groupId, userId} | {kind: "friend", userId}   (signed in)
 // The app calls this right after the action. The function checks the database that the
-// caller really just did it, then sends through Resend from hello@couchclubtv.com.
+// caller really just did it, and that the person hasn't turned that email off under
+// Profile > Notifications, then sends through Resend from hello@couchclubtv.com.
+// Messages don't email from here any more: the scheduled message-emails function
+// emails only when a message has sat unread for 30 minutes. Older app versions still
+// send {kind: "message"}; that's accepted and ignored.
 // Needs the RESEND_API_KEY secret; without it, nothing is sent.
 // Deploy: supabase functions deploy notify
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { bearerToken, corsHeaders, json } from '../_shared/http.ts';
-import { friendEmail, groupEmail, isFresh, parseNotifyRequest } from '../_shared/notify.ts';
+import { friendEmail, groupEmail, isFresh, parseNotifyRequest, wantsEmail } from '../_shared/notify.ts';
 
 function secretKey(): string {
   const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
@@ -41,14 +45,17 @@ Deno.serve(async (req) => {
   const { data: auth } = token ? await admin.auth.getUser(token) : { data: { user: null } };
   const me = auth.user?.id;
   if (!me) return json({ error: 'Sign in first' }, 401);
-  if (request.userId === me) return json({ sent: false });
+  if (request.kind !== 'message' && request.userId === me) return json({ sent: false });
 
   const apiKey = Deno.env.get('RESEND_API_KEY');
   if (!apiKey) return json({ sent: false, reason: 'email not set up' });
 
   try {
     let email: { subject: string; html: string };
-    if (request.kind === 'group') {
+    let userId: string;
+    if (request.kind === 'message') {
+      return json({ sent: false, reason: 'messages email only after 30 minutes unread' });
+    } else if (request.kind === 'group') {
       // The caller is in the group, and the person was added in the last few minutes.
       const { data: rows } = await admin
         .from('group_members')
@@ -60,6 +67,7 @@ Deno.serve(async (req) => {
       if (!mine || !theirs || !isFresh(theirs.joined_at)) return json({ sent: false });
       const { data: group } = await admin.from('groups').select('name').eq('id', request.groupId).single();
       email = groupEmail(await nameOf(me), group?.name ?? 'a group', request.groupId);
+      userId = request.userId;
     } else {
       // A pending request from the caller to them, made in the last few minutes.
       const { data: row } = await admin
@@ -70,9 +78,13 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (!row || row.status !== 'pending' || !isFresh(row.created_at)) return json({ sent: false });
       email = friendEmail(await nameOf(me));
+      userId = request.userId;
     }
 
-    const { data: target } = await admin.auth.admin.getUserById(request.userId);
+    const { data: settings } = await admin.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
+    if (!wantsEmail(settings, request.kind === 'group' ? 'groups' : 'friend_requests')) return json({ sent: false, reason: 'they turned this email off' });
+
+    const { data: target } = await admin.auth.admin.getUserById(userId);
     const to = target.user?.email;
     if (!to) return json({ sent: false });
 

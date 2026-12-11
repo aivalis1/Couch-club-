@@ -6,11 +6,15 @@ import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { bigScreen } from '@/lib/layout';
+import { watchAppFocus } from '@/lib/appFocus';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
 
 // Closes the Google sign-in popup when the app runs on the web.
 if (!Platform.isTV) (require('expo-web-browser') as typeof import('expo-web-browser')).maybeCompleteAuthSession();
+
+// Reload data when the app comes back to the front.
+watchAppFocus();
 
 /** Sends signed-out people to sign-in, and signed-in people away from it. */
 function AuthGate() {
@@ -46,6 +50,8 @@ function AuthGate() {
       <Stack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
       <Stack.Screen name="game" options={{ presentation: 'modal' }} />
       <Stack.Screen name="welcome" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="send" options={{ presentation: 'modal' }} />
       <Stack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

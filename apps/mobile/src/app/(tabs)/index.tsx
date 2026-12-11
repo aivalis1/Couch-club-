@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { useFeed, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
 import { UnreadBadge } from '@/components/UnreadBadge';
+import { useUnreadMessages } from '@/lib/messagesApi';
 import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -31,6 +33,7 @@ export default function Friends() {
   const unread = useUnreadGroups();
   const friends = useFriends();
   const incoming = friends.data?.incoming.length ?? 0;
+  const unreadMessages = useUnreadMessages();
   // An effect, not <Redirect>: a Redirect would fire again every time Friends is opened.
   useEffect(() => {
     if (bigScreen && !landing.onHome) router.replace('/watch');
@@ -42,11 +45,17 @@ export default function Friends() {
         title="Friends"
         narrow
         right={
+          <>
+          <Pressable accessibilityRole="button" accessibilityLabel={unreadMessages ? `Messages, ${unreadMessages} unread` : 'Messages'} onPress={() => router.push('/messages')} hitSlop={8} style={[styles.findButton, styles.iconOnly]}>
+            <Ionicons name="paper-plane-outline" size={isTV ? 20 : 17} color={colors.text} />
+            {unreadMessages ? <Text style={styles.badge}>{unreadMessages > 99 ? '99+' : unreadMessages}</Text> : null}
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} hitSlop={8} style={styles.findButton}>
             <Ionicons name="person-add-outline" size={16} color={colors.text} />
             <Text style={styles.findText}>Add friends</Text>
             {incoming ? <Text style={styles.badge}>{incoming}</Text> : null}
           </Pressable>
+          </>
         }
       />
       <View style={feedColumn}>
@@ -182,13 +191,25 @@ function Feed() {
   const feed = useFeed(scope);
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
+  // Pulling down reloads everything on this screen, not just the posts,
+  // so a friend added on the website shows up here too.
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.refetchQueries({ type: 'active' });
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <FlatList
       data={feed.data ?? []}
       keyExtractor={(p) => p.id}
       contentContainerStyle={styles.feed}
-      refreshing={feed.isRefetching}
-      onRefresh={() => feed.refetch()}
+      refreshing={refreshing}
+      onRefresh={refresh}
       ListHeaderComponent={
         <View>
           {!realTV ? <FriendsRow /> : null}
@@ -282,6 +303,7 @@ const styles = themed(() => ({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  iconOnly: { width: isTV ? 44 : 34, paddingHorizontal: 0, justifyContent: 'center' },
   findText: { color: colors.text, fontSize: isTV ? 17 : 13, fontWeight: '700' },
   badge: {
     position: 'absolute',

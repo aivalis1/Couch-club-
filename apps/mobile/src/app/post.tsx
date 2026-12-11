@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,7 +80,13 @@ export default function PostPage() {
 function CommentRow({ comment, canRemove, onRemove }: { comment: Comment; canRemove: boolean; onRemove: () => void }) {
   return (
     <View style={styles.comment}>
-      <Avatar name={comment.author.name} url={comment.author.avatarUrl} size={30} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${comment.mine ? 'your' : `${comment.author.name}'s`} profile`}
+        onPress={() => (comment.mine ? router.push('/profile') : router.push({ pathname: '/person', params: { id: comment.author.id } }))}
+      >
+        <Avatar name={comment.author.name} url={comment.author.avatarUrl} size={30} />
+      </Pressable>
       <View style={styles.grow}>
         <Text style={styles.commentHead}>
           <Text style={styles.bold}>{comment.mine ? 'You' : comment.author.name}</Text>
@@ -91,6 +97,16 @@ function CommentRow({ comment, canRemove, onRemove }: { comment: Comment; canRem
       {canRemove ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Delete comment" hitSlop={8} onPress={onRemove}>
           <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+      {!comment.mine ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Report or block"
+          hitSlop={8}
+          onPress={() => router.push({ pathname: '/report', params: { kind: 'comment', id: comment.id, userId: comment.author.id, name: comment.author.name } })}
+        >
+          <Ionicons name="flag-outline" size={16} color={colors.textMuted} />
         </Pressable>
       ) : null}
     </View>

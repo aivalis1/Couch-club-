@@ -148,6 +148,17 @@ select pg_temp.expect_eq((select count(*) from group_messages), 2, 'a new member
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 select pg_temp.expect_eq((select count(*) from group_messages), 0, 'outsiders cannot read the chat');
 select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, body) values (%L, auth.uid(), 'hi')$$, :'gid'), 'outsiders cannot write in the chat');
+
+-- Sharing a post into a group chat. Users 1 and 3 are in the Pals group; 4 is not.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into group_messages (group_id, sender_id, post_id, body)
+  select :'gid', auth.uid(), id, 'You have to see this' from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+select pg_temp.expect_eq((select count(*) from group_messages m join posts p on p.id = m.post_id where m.group_id = :'gid'), 1, 'a member shares a post into the group');
+select pg_temp.expect_eq((select count(*) from group_messages where post_id is not null and title_id is not null), 1, 'a post shared to a group brings its show');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, post_id) values (%L, auth.uid(), '20000000-0000-0000-0000-000000000004')$$, :'gid'), 'you cannot share a post you cannot see into a group');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id) values (%L, auth.uid())$$, :'gid'), 'a group message still needs text, a show or a post');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from group_messages m join posts p on p.id = m.post_id), 1, 'other members get the shared post');
 reset role;
 
 -- Sports: following teams from any league.
@@ -212,5 +223,126 @@ reset role;
 set role anon;
 select pg_temp.expect_error($$select * from income$$, 'signed-out visitors cannot read income');
 reset role;
+
+-- Report and block. User 6 asks user 5 to be friends and posts publicly.
+insert into auth.users values ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000005');
+insert into posts (id, author_id, title_id, watching, visibility, body) values ('20000000-0000-0000-0000-000000000004', auth.uid(), '10000000-0000-0000-0000-000000000001', true, 'public', 'rude words');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select pg_temp.expect_eq((select count(*) from posts where id = '20000000-0000-0000-0000-000000000004'), 1, 'a public post is visible before blocking');
+insert into reports (reporter_id, target_kind, target_id, reason) values (auth.uid(), 'post', '20000000-0000-0000-0000-000000000004', 'Harassment');
+insert into reports (reporter_id, target_kind, target_id, reason) values (auth.uid(), 'comment', gen_random_uuid()::text, 'Spam');
+select pg_temp.expect_error($$insert into reports (reporter_id, target_kind, target_id, reason) values ('00000000-0000-0000-0000-000000000006', 'post', 'x', 'y')$$, 'you can only report as yourself');
+select pg_temp.expect_eq((select count(*) from reports), 0, 'people cannot read reports');
+select block_user('00000000-0000-0000-0000-000000000006');
+select pg_temp.expect_eq((select count(*) from friendships where requester_id = '00000000-0000-0000-0000-000000000006'), 0, 'blocking removes their friend request');
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 0, 'blocking hides their posts');
+select pg_temp.expect_eq((select count(*) from blocks), 1, 'you see who you blocked');
+select pg_temp.expect_error($$select block_user(auth.uid())$$, 'you cannot block yourself');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.expect_error($$insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000005')$$, 'a blocked person cannot ask again');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+delete from blocks where blocked_id = '00000000-0000-0000-0000-000000000006';
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 1, 'unblocking shows their posts again');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.expect_error($$select * from owner_reports()$$, 'others cannot read reports');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from owner_reports() where target_kind = 'post' and content like '%rude words%'), 1, 'the owner sees the reported post');
+select owner_resolve_report((select id from owner_reports() where target_kind = 'post'), 'remove');
+select pg_temp.expect_eq((select count(*) from owner_reports()), 1, 'acting on a report closes it');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select pg_temp.expect_eq((select count(*) from posts where author_id = '00000000-0000-0000-0000-000000000006'), 0, 'a removed post is hidden');
+reset role;
+
+-- Direct messages. Users 1 and 3 are friends; 4 is a stranger to both.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', 'Have you seen this?');
+insert into direct_messages (sender_id, recipient_id, post_id)
+  select auth.uid(), '00000000-0000-0000-0000-000000000001', id from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+select pg_temp.expect_eq((select count(*) from direct_messages), 2, 'the sender sees what they sent');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000004', 'hi')$$, 'you can only message friends');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'hi')$$, 'you cannot message as someone else');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', '  ')$$, 'a message needs text, a show or a post');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, post_id) values (auth.uid(), '00000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004')$$, 'you cannot send a post you cannot see');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from direct_messages), 0, 'strangers see no messages');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.expect_eq((select count(*) from direct_messages where read_at is null), 2, 'the friend gets both, unread');
+select pg_temp.expect_eq((select count(*) from direct_messages m join posts p on p.id = m.post_id), 1, 'the shared post comes along');
+select pg_temp.expect_eq((select count(*) from direct_messages where title_id is not null), 1, 'a shared post brings its show');
+update direct_messages set body = 'changed';
+select pg_temp.expect_eq((select count(*) from direct_messages where body = 'changed'), 0, 'messages cannot be edited directly');
+select mark_messages_read('00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_eq((select count(*) from direct_messages where read_at is null), 0, 'opening the chat marks it read');
+delete from direct_messages where sender_id <> auth.uid();
+select pg_temp.expect_eq((select count(*) from direct_messages), 2, 'you cannot delete messages sent to you');
+insert into reports (reporter_id, target_kind, target_id, reason)
+  select auth.uid(), 'message', id::text, 'Spam' from direct_messages where body = 'Have you seen this?';
+select pg_temp.expect_eq((select count(*) from owner_reports() where target_kind = 'message' and content like '%seen this%'), 1, 'the owner sees the reported message');
+select owner_resolve_report((select id from owner_reports() where target_kind = 'message'), 'remove');
+select pg_temp.expect_eq((select count(*) from direct_messages), 1, 'a removed message is hidden');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from direct_messages), 1, 'a removed message is hidden from the sender too');
+-- User 3 passes user 1's friends-only post to their friend 4, who isn't friends with 1.
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000004');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select accept_friend('00000000-0000-0000-0000-000000000003');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into direct_messages (sender_id, recipient_id, post_id)
+  select auth.uid(), '00000000-0000-0000-0000-000000000004', id from posts where author_id = '00000000-0000-0000-0000-000000000001' limit 1;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from direct_messages where title_id is not null and post_id is not null), 1, 'the friend gets the show from a friends-only post');
+select pg_temp.expect_eq((select count(*) from direct_messages m join posts p on p.id = m.post_id), 0, 'but not the friends-only post itself, or who wrote it');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select block_user('00000000-0000-0000-0000-000000000003');
+select pg_temp.expect_eq((select count(*) from direct_messages), 0, 'blocking hides the conversation');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from direct_messages where recipient_id = '00000000-0000-0000-0000-000000000001'), 0, 'the blocked person no longer sees it either');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000001', 'hello?')$$, 'a blocked person cannot message');
+reset role;
+
+-- Notification settings, and message emails only after 30 minutes unread.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+insert into notification_settings (user_id) values (auth.uid());
+update notification_settings set email_groups = false;
+select pg_temp.expect_eq((select count(*) from notification_settings where not email_groups), 1, 'you can change your own notification settings');
+select pg_temp.expect_error($$insert into notification_settings (user_id) values ('00000000-0000-0000-0000-000000000003')$$, 'you cannot change someone else''s settings');
+select pg_temp.expect_error($$select * from message_email_log$$, 'the email log is server only');
+select pg_temp.expect_error($$select * from claim_message_emails()$$, 'the app cannot send message emails');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from notification_settings), 0, 'nobody sees anyone else''s settings');
+reset role;
+-- From here on as the server (the message-emails function).
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'a new message does not email right away');
+update direct_messages set created_at = now() - interval '40 minutes' where recipient_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where recipient_id = '00000000-0000-0000-0000-000000000004'), 1, 'a message unread for 30 minutes emails');
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'and only once');
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'still there?', now() - interval '35 minutes');
+update message_email_log set emailed_at = now() - interval '38 minutes';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'no second email until they open the chat');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'new one', now() - interval '35 minutes');
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where last_body = 'new one'), 1, 'after they open it, the next unread message can email again');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+update message_email_log set emailed_at = now() - interval '1 hour';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'and another', now() - interval '40 minutes');
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', 'on it', now() - interval '20 minutes');
+select pg_temp.expect_eq((select count(*) from claim_message_emails() where recipient_id = '00000000-0000-0000-0000-000000000004'), 0, 'replying counts as seeing it');
+delete from direct_messages where body = 'on it';
+update notification_settings set email_messages = false where user_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'no email when message emails are off');
+update notification_settings set email_messages = true where user_id = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 1, 'and it emails once they turn them back on');
+update direct_messages set read_at = now() where recipient_id = '00000000-0000-0000-0000-000000000004';
+insert into direct_messages (sender_id, recipient_id, body, created_at) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'old', now() - interval '3 days');
+update message_email_log set emailed_at = now() - interval '4 days';
+select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'messages from days ago never email');
 
 \echo ALL ACCESS-RULE TESTS PASSED

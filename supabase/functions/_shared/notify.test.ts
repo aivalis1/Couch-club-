@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { friendEmail, groupEmail, isFresh, parseNotifyRequest } from './notify.ts';
+import { friendEmail, groupEmail, isFresh, messageEmail, parseNotifyRequest, wantsEmail } from './notify.ts';
 
 const id = '8cea5809-ee00-42d1-bca2-4903c7c36d71';
 
@@ -24,4 +24,28 @@ test('only fresh actions count', () => {
   assert.equal(isFresh('2026-12-08T21:58:00Z', now), true);
   assert.equal(isFresh('2026-12-08T21:50:00Z', now), false);
   assert.equal(isFresh(null, now), false);
+});
+
+test('message emails name the show and escape the text', () => {
+  assert.deepEqual(parseNotifyRequest({ kind: 'message', messageId: id }), { kind: 'message', messageId: id });
+  assert.equal(parseNotifyRequest({ kind: 'message', messageId: 'nope' }), null);
+  const e = messageEmail('Jen', id, 'Severance', '<script>x</script> watch it');
+  assert.equal(e.subject, 'Jen sent you Severance');
+  assert.equal(e.html.includes('<script>'), false);
+  assert.equal(e.html.includes(`/chat/${id}`), true);
+  assert.equal(messageEmail('Jen', id, null, 'hi').subject, 'Jen sent you a message');
+});
+
+test('a pile of unread messages says how many', () => {
+  const e = messageEmail('Jen', id, null, 'last one', 3);
+  assert.equal(e.subject, '3 new messages from Jen');
+  assert.equal(e.html.includes('3 new messages'), true);
+  assert.equal(e.html.includes('/notifications'), true);
+});
+
+test('emails are on unless turned off', () => {
+  assert.equal(wantsEmail(null, 'messages'), true);
+  assert.equal(wantsEmail({ email_groups: false }, 'messages'), true);
+  assert.equal(wantsEmail({ email_groups: false }, 'groups'), false);
+  assert.equal(wantsEmail({ email_friend_requests: true }, 'friend_requests'), true);
 });

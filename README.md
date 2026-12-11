@@ -40,6 +40,8 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
 - New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
 
+**Refresh on rows**: your Watch rows and the Trending movies and Trending shows rows each have a **Refresh** button. It swaps in new picks, never ones the row has already shown, nothing already on one of your rows, and nothing you've saved, watched or turned down. Keep tapping and it digs further: a second page of recommendations for what you loved, then what the earlier picks point to. When there's nothing new left it turns into **Start over**.
+
 ## New design: stage 2 (Friends)
 
 - **Feed**: friends' posts about what they're **watching now**, what they **recommend**, or both, with an optional title and description. Like, save or reshare any post.
@@ -64,6 +66,36 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - On a title, the TV asks **Tell your friends you're watching?** and posts it in one press.
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
+
+## Search by mood
+
+Type what you're in the mood for into **Search**, like *murder mystery*, *funny sci-fi*, *true crime* or *time travel*, and above the title matches you get **Recommended for "murder mystery"**: a row of shows and a row of movies. Say *shows* or *movies* to get just one. A title's name, like *Breaking Bad*, still puts that title first.
+
+- The `mood-search` Edge Function (`_shared/moods.ts`) turns genre words (mystery, comedy, scary, sci-fi, documentary and more) into TMDB genres that must all match, and the other words into TMDB keywords (murder, heist, time travel), then asks TMDB for well-rated, popular titles. If that is too narrow it widens to just the keywords, then just the genres. Shows have no horror, thriller or romance genre on TMDB, so those become keywords for shows.
+- Deploy: `supabase functions deploy mood-search` (uses the same `TMDB_READ_TOKEN`).
+
+## Safety and your account
+
+What App Store review asks of an app where people post things:
+
+- **Report**: the flag on any post or comment, and Report on a person's profile (tap their photo or name), sends a report with a reason. The owner sees them under Profile > **Reports** and can take the post down, delete the comment, clear a profile's name and photo, or dismiss the report.
+- **Block**: from the report screen or a person's profile. It hides their posts, comments, chat messages and friend requests, and ends any friendship. Profile > **Blocked people** lists them, with Unblock.
+- **Delete account**: at the bottom of Profile, with a confirm step. The `delete-account` Edge Function deletes the sign-in, its profile photos, and (through the database's cascades) everything else. Deploy it with `supabase functions deploy delete-account`.
+- Migration `20261209000002_report_and_block.sql` adds reports on posts and comments, `block_user`, and the owner's `owner_reports` / `owner_resolve_report`.
+
+## Notifications
+
+Profile > **Notifications** has a switch for each email: **Messages**, **Friend requests** and **Groups**. Everything is on until someone turns it off, and every email links back to that screen.
+
+Message emails work like most chat apps: nothing goes out when a message is sent. If a friend's message is still unread 30 minutes later, one email goes out for that chat, and no more until it's opened. Reading it or replying in time means no email at all, so a back-and-forth never emails.
+
+- Migration `20261210000001_notification_settings.sql` adds `notification_settings`, the server-only `message_email_log`, and `claim_message_emails()`.
+- The `message-emails` Edge Function sends them. Deploy it with `supabase functions deploy message-emails --no-verify-jwt`, then run `supabase/cron/message-emails.sql` once (with your project ref) so it runs every 5 minutes.
+- `notify` still emails friend requests and groups right away, if the person has them on. It ignores the per-message calls older app versions still make, so redeploy it too.
+
+## Over-the-air updates
+
+`expo-updates` is set up with the runtime following the app version (now 1.0.1), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
 
 ## Owner page
 
@@ -107,7 +139,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests
@@ -136,3 +168,11 @@ The same app runs in a browser at **https://couchclubtv.com**, built with Expo's
 - **Share** uses the browser's share sheet where there is one, and otherwise copies the text.
 - Build it yourself: `cd apps/mobile && npx expo export --platform web`. Set `WEB_BASE_URL` (like `/Couch-club-`) only when serving from a folder instead of a domain root.
 - Google sign-in on the web needs `https://couchclubtv.com/auth-callback` in Supabase under Authentication > URL Configuration > Redirect URLs.
+
+## Messages, and public or friends-only posts
+
+- **Messages**: private chats between friends (the paper plane at the top of Friends, or **Message** on a friend's profile). Text, shows and posts can be sent; unread ones show a badge on the Friends tab.
+- **Send to a friend**: the paper plane on any post sends it to one or more friends, with an optional note. A public post arrives in full, with who posted it, so the friend can open their profile and add them. A friends-only post only shows to the author's friends; anyone else just gets the show. Friends get an email for the first unread message (the `notify` function, through Resend).
+- **Public or Friends only**: pick who can see a post when you share it. Posts show which one they are.
+- Report any message (flag, or press and hold); block hides the whole conversation both ways. Hold your own message to unsend it.
+- Migration `20261209000003_direct_messages.sql` (needs `20261209000002_report_and_block.sql` first).

@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { boardKey, importTitle, useBoard } from './boardApi';
 import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
+import { useRefresh } from './refresh';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, fromSearchResult, refKey, toWatchRows, type Offer, type PickTitle, type TitleRef, type WatchRow } from './watch';
 
@@ -135,36 +136,90 @@ export function useWatchRows() {
   return { ...board, rows: board.data ? toWatchRows(board.data) : [] };
 }
 
-/** Watch-next picks for one row, leaving out anything marked Not for me. */
+/** Each title once, first time it appears. */
+function uniqueRefs(refs: TitleRef[]): TitleRef[] {
+  const seen = new Set<string>();
+  return refs.filter((r) => !seen.has(refKey(r)) && !!seen.add(refKey(r))).map(({ kind, externalId }) => ({ kind, externalId }));
+}
+
+/**
+ * Watch-next picks for one row, leaving out anything marked Not for me.
+ * `more.refresh(onScreen)` swaps in new picks: nothing the row has shown
+ * before, nothing already on one of your rows, and nothing you've saved or
+ * watched. `more.startOver()` goes back to the row's first picks.
+ */
 export function useRowPicks(row: WatchRow | undefined) {
   const library = useLibrary();
-  const exclude = (library.data ?? []).filter((e) => e.notForMe).map((e) => e.title);
+  const board = useBoard();
+  const notForMe = (library.data ?? []).filter((e) => e.notForMe).map((e) => e.title);
   const seeds = row?.seeds ?? [];
   const seedKey = seeds.map(refKey).join(',');
-  const excludeKey = exclude.map(refKey).sort().join(',');
-  return useQuery({
-    queryKey: ['row-picks', seedKey, excludeKey],
+  const excludeKey = notForMe.map(refKey).sort().join(',');
+  const more = useRefresh(`row:${row?.id ?? ''}:${seedKey}`);
+  const { round, seen } = more;
+  const query = useQuery({
+    queryKey: ['row-picks', seedKey, excludeKey, round],
     enabled: seeds.length > 0 && !library.isPending,
     staleTime: 6 * HOUR,
+    // While new picks load, the row keeps showing the old ones.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      if (!supabase) return seeds; // demo mode: show what the row learned from
+      if (!supabase) return round ? [] : seeds; // demo mode: show what the row learned from
+      const onMyRows = round && board.data ? toWatchRows(board.data).flatMap((r) => r.seeds) : [];
+      const marked = round ? (library.data ?? []).filter((e) => e.saved || e.watched || e.loved || e.watching).map((e) => e.title) : [];
       const { results } = await invoke<{ results: SearchResult[] }>('row-suggestions', {
         seeds: seeds.map(({ kind, externalId }) => ({ kind, externalId })),
-        exclude: exclude.map(({ kind, externalId }) => ({ kind, externalId })),
+        // Seen titles go in exclude too, so a server from before Refresh still leaves them out.
+        exclude: uniqueRefs([...notForMe, ...seen, ...onMyRows, ...marked]).slice(0, 500),
+        shown: seen,
+        round,
       });
       return results.map(fromSearchResult);
     },
   });
+  return { ...query, more };
 }
 
-/** The week's most-watched shows and films across every service. */
+/** The week's most-watched films and shows across every service, as two lists. */
 export function useTrending() {
   return useQuery({
-    queryKey: ['trending'],
+    queryKey: ['trending', 'split'],
     enabled: !!supabase,
     staleTime: 6 * HOUR,
-    queryFn: async () => (await invoke<{ results: SearchResult[] }>('trending', {})).results.map(fromSearchResult),
+    queryFn: async () => {
+      const data = await invoke<{ movies?: SearchResult[]; shows?: SearchResult[]; results?: SearchResult[] }>('trending', {});
+      // A server from before the split only sends results: sort that by kind instead.
+      const movies = data.movies ?? (data.results ?? []).filter((r) => r.kind === 'movie');
+      const shows = data.shows ?? (data.results ?? []).filter((r) => r.kind === 'show');
+      return { movies: movies.map(fromSearchResult), shows: shows.map(fromSearchResult) };
+    },
   });
+}
+
+/**
+ * More of this week's trending films or shows, for the row's Refresh button:
+ * round 1 is TMDB's page 2, and so on, leaving out what the row already
+ * showed and anything marked Not for me. Round 0 has no data; the row shows
+ * `useTrending`'s first page then.
+ */
+export function useMoreTrending(kind: 'movie' | 'show') {
+  const library = useLibrary();
+  const more = useRefresh(`trending:${kind}`);
+  const { round, seen } = more;
+  const query = useQuery({
+    queryKey: ['trending', kind, round],
+    enabled: !!supabase && round > 0,
+    staleTime: 6 * HOUR,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const data = await invoke<{ results?: SearchResult[]; page?: number }>('trending', { kind, page: round + 1 });
+      // A server from before Refresh answers without a page: it has nothing more to give.
+      if (data.page === undefined) return [];
+      const skip = new Set([...seen, ...(library.data ?? []).filter((e) => e.notForMe).map((e) => e.title)].map(refKey));
+      return (data.results ?? []).map(fromSearchResult).filter((t) => !skip.has(refKey(t)));
+    },
+  });
+  return { ...query, more };
 }
 
 /** Shows and films that fit a row's name, to tick when making the row. */
