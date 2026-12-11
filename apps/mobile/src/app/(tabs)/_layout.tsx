@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { colors } from '@/lib/theme';
 import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -37,6 +38,7 @@ if (Platform.OS === 'web') enableScreens(true);
  * by themselves.
  */
 export default function TabsLayout() {
+  markOnce('5 tabs');
   useTvCasts();
   const unread = useUnreadGroups();
   const unreadMessages = useUnreadMessages();

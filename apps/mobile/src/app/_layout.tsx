@@ -9,6 +9,7 @@ import { bigScreen } from '@/lib/layout';
 import { watchAppFocus } from '@/lib/appFocus';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
+import { markOnce } from '@/lib/probe';
 
 // Closes the Google sign-in popup when the app runs on the web.
 if (!Platform.isTV) (require('expo-web-browser') as typeof import('expo-web-browser')).maybeCompleteAuthSession();
@@ -18,6 +19,7 @@ watchAppFocus();
 
 /** Sends signed-out people to sign-in, and signed-in people away from it. */
 function AuthGate() {
+  markOnce('4 root layout: sign-in check');
   const auth = useAuth();
   const segments = useSegments();
   const onSignIn = segments[0] === 'sign-in';
@@ -58,6 +60,7 @@ function AuthGate() {
 }
 
 export default function RootLayout() {
+  markOnce('4 root layout');
   const [queryClient] = useState(() => new QueryClient());
   // The phone's light or dark setting picks the palette; the TV stays dark.
   // Styles are read when screens render, so a change re-mounts the screens.

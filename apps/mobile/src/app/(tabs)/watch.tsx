@@ -22,12 +22,14 @@ import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, ty
 import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
 const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
 export default function Watch() {
+  markOnce('6 Watch screen');
   landing.onHome = true;
   const { configured } = useAuth();
   const watch = useWatchRows();
