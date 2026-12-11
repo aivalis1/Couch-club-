@@ -99,6 +99,9 @@ export default function TitlePage() {
               />
             ) : null}
           </View>
+          {realTV && watch?.serviceId === 'netflix' ? (
+            <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
+          ) : null}
           {cantOpen ? (
             <Notice text={`Couldn't open it from here. Open ${watch?.label.replace(/^Watch on /, '') ?? 'the app'} on your TV and search for "${title.name}".`} />
           ) : null}

@@ -72,6 +72,9 @@ describe('services', () => {
     expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu', provider: 'Hulu' });
     expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi', provider: 'Tubi TV' });
     expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
+    // Free on YouTube comes after a real service, like Friends on Max.
+    expect(bestWatchOption([{ service: 'YouTube', offer: 'ads' }, { service: 'HBO Max', offer: 'subscription' }], [])).toEqual({ label: 'On Max', mine: false, serviceId: 'max', provider: 'HBO Max' });
+    expect(bestWatchOption([{ service: 'YouTube', offer: 'free' }], [])).toEqual({ label: 'Free on YouTube', mine: false, serviceId: 'youtube', provider: 'YouTube' });
     expect(bestWatchOption([], ['netflix'])).toBeUndefined();
   });
 

@@ -156,7 +156,7 @@ export interface WatchOption {
 
 /**
  * The best way to watch, for the big button: a service the person has first,
- * then anything free, then any subscription, then rent or buy.
+ * then anything free (YouTube last), then any subscription, then rent or buy.
  */
 export function bestWatchOption(offers: Offer[], myServices: string[], country?: string): WatchOption | undefined {
   const streams = (o: Offer) => o.offer === 'subscription' || o.offer === 'free' || o.offer === 'ads';
@@ -179,10 +179,14 @@ export function bestWatchOption(offers: Offer[], myServices: string[], country?:
 }
 
 function pickStreaming(streaming: Offer[]): WatchOption | undefined {
-  const free = streaming.find((o) => o.offer !== 'subscription');
+  // Free YouTube listings are often clips or a few episodes, so a real
+  // streaming service comes first and YouTube only when nothing else has it.
+  const youtube = (o: Offer) => serviceFor(o.service)?.id === 'youtube';
+  const ranked = [...streaming.filter((o) => !youtube(o)), ...streaming.filter(youtube)];
+  const free = ranked.find((o) => o.offer !== 'subscription' && !youtube(o));
   if (free) return withService({ label: `Free on ${serviceFor(free.service)?.name ?? free.service}`, mine: false }, free);
-  const sub = streaming[0];
-  if (sub) return withService({ label: `On ${serviceFor(sub.service)?.name ?? sub.service}`, mine: false }, sub);
+  const first = ranked[0];
+  if (first) return withService({ label: `${first.offer === 'subscription' ? 'On' : 'Free on'} ${serviceFor(first.service)?.name ?? first.service}`, mine: false }, first);
   return undefined;
 }
 
