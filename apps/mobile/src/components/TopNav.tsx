@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { UnreadBadge } from '@/components/UnreadBadge';
 import { LogoMark } from '@/components/Logo';
+import { FocusRow } from '@/components/FocusRow';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { pageColumn } from '@/lib/layout';
@@ -42,7 +43,7 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
 
   return (
     <View style={styles.bar}>
-      <View style={styles.inner}>
+      <FocusRow style={styles.inner}>
         <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={(state) => [styles.brand, (state as Hoverable).focused && styles.focused]}>
           <LogoMark size={30} />
           <Text style={styles.brandText}>
@@ -90,7 +91,7 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
             <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
           </Pressable>
         </View>
-      </View>
+      </FocusRow>
     </View>
   );
 }

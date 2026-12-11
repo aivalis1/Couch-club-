@@ -3,12 +3,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
 import { Chip } from '@/components/Chip';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { PICK_WIDTH, PickPoster } from '@/components/PickPoster';
 import { SportsSection } from '@/components/SportsSection';
@@ -64,7 +65,8 @@ export default function Watch() {
   const heroRow = heroRows[0];
   const chips =
     categories.length > 0 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <FocusRow>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All" on={active === 'all'} onPress={() => setFilter('all')} />
         {categories.map(([id, name]) => (
           <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
@@ -74,16 +76,20 @@ export default function Watch() {
         {configured && active !== 'all' && active !== SPORTS ? (
           <Chip label="+ Subcategory" on={false} onPress={() => router.push({ pathname: '/row', params: { category: active } })} />
         ) : null}
-      </ScrollView>
+        </ScrollView>
+      </FocusRow>
     ) : null;
   const firstName = profile.data?.displayName?.split(/\s+/)[0];
+  // On a TV, moving onto the top pick's buttons brings the whole top back into view.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.body, pageColumn]}>
+      <ScrollView ref={scroller} contentContainerStyle={[styles.body, pageColumn]}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
-        {heroRow && realTV ? <Hero rows={heroRows} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
+        {heroRow && realTV ? <Hero rows={heroRows} header={header} topInset={insets.top} onFocusTop={toTop} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
         {heroRow && wideWeb ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero rows={heroRows} topInset={0} /> : null}
@@ -133,7 +139,7 @@ export default function Watch() {
  * with the title and a Watch button that opens the streaming app. Every few seconds it
  * moves on: to the next row's top show, and once round the rows, to each row's next show.
  */
-function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode; topInset: number }) {
+function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header?: ReactNode; topInset: number; onFocusTop?: () => void }) {
   const [turn, setTurn] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -235,22 +241,24 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
             {title.name}
           </Text>
           {meta ? <Text style={styles.heroMeta}>{meta}</Text> : null}
-          <View style={styles.heroButtons}>
+          <FocusRow style={styles.heroButtons}>
             <FocusButton
               label={watch?.label ?? 'Details'}
               variant="light"
               preferFocus
               onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               style={styles.heroWatch}
+              onFocus={onFocusTop}
             />
             <FocusButton
               label={marks.saved ? 'Saved ✓' : '+ Save'}
               variant="photoGlass"
               busy={actions.setSaved.isPending}
               onPress={() => actions.setSaved.mutate({ title, saved: !marks.saved })}
+              onFocus={onFocusTop}
             />
-            <FocusButton label="More" variant="photoGlass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} />
-          </View>
+            <FocusButton label="More" variant="photoGlass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} onFocus={onFocusTop} />
+          </FocusRow>
         </View>
       ) : null}
     </View>
@@ -415,6 +423,7 @@ function QueueRow({
       {titles.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
       ) : (
+        <FocusRow>
         <FlatList<PickTitle>
           key={listKey}
           horizontal
@@ -425,6 +434,7 @@ function QueueRow({
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
           renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item)} />}
         />
+        </FocusRow>
       )}
     </View>
   );
@@ -468,6 +478,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
           <Text style={styles.rowEmptyText}>That's every new pick for now. Tap Start over to see the first picks again, or love a few more to widen the row.</Text>
         </Pressable>
       ) : (
+        <FocusRow>
         <FlatList<PickTitle>
           key={String(round)}
           horizontal
@@ -485,6 +496,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
             index,
           })}
         />
+        </FocusRow>
       )}
     </View>
   );
