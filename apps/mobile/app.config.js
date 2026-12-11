@@ -31,6 +31,9 @@ module.exports = ({ config }) => ({
     ? {
         ios: { ...config.ios, bundleIdentifier: 'app.couchclub.tv', usesAppleSignIn: false, supportsTablet: false },
         plugins: tvPlugins(config.plugins),
+        // Over-the-air updates are off on the TV for now: the TV app closed at
+        // launch, and this takes expo-updates out of the startup path.
+        updates: { ...config.updates, enabled: false },
       }
     : {}),
   experiments: {

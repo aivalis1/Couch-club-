@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import React, { Component, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 type Listener = (error: Error) => void;
@@ -24,6 +24,17 @@ function hideSplash() {
   } catch {
     // No splash screen module: nothing to hide.
   }
+}
+
+let LoadedApp: React.ComponentType | null = null;
+
+/** Loads Expo and the routes the first time the app draws, so their errors are caught. */
+function loadApp(): React.ComponentType {
+  if (!LoadedApp) {
+    require('expo');
+    LoadedApp = (require('expo-router/build/qualified-entry') as typeof import('expo-router/build/qualified-entry')).App;
+  }
+  return LoadedApp;
 }
 
 interface State {
@@ -61,7 +72,7 @@ export class CrashGuard extends Component<object, State> {
         </View>
       );
     }
-    const { App } = require('expo-router/build/qualified-entry') as typeof import('expo-router/build/qualified-entry');
+    const App = loadApp();
     return <App />;
   }
 }
