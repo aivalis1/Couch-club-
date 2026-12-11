@@ -10,6 +10,11 @@ import { watchAppFocus } from '@/lib/appFocus';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
 import { markOnce } from '@/lib/probe';
+import { TvStack } from '@/components/TvStack';
+
+// The native screen stack closes the app on the Apple TV, so the TV uses a
+// plain one with the same screens.
+const AppStack = (Platform.isTV ? TvStack : Stack) as typeof Stack;
 
 // Closes the Google sign-in popup when the app runs on the web.
 if (!Platform.isTV) (require('expo-web-browser') as typeof import('expo-web-browser')).maybeCompleteAuthSession();
@@ -39,23 +44,23 @@ function AuthGate() {
   }
 
   return (
-    <Stack
+    <AppStack
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="title" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="row" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="share" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="game" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="welcome" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="report" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="send" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-    </Stack>
+      <AppStack.Screen name="(tabs)" />
+      <AppStack.Screen name="title" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="row" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="share" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="game" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="welcome" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="report" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="send" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+    </AppStack>
   );
 }
 

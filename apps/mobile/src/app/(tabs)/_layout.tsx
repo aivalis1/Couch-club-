@@ -53,6 +53,8 @@ export default function TabsLayout() {
   return (
     <GradientBackground>
       <Tabs
+        // Native screens close the app on the Apple TV; plain Views there.
+        detachInactiveScreens={!Platform.isTV}
         tabBar={wideWeb ? (props) => <TopNav {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
