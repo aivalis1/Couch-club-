@@ -95,7 +95,7 @@ Message emails work like most chat apps: nothing goes out when a message is sent
 
 ## Over-the-air updates
 
-`expo-updates` is set up with the runtime following the app version (1.0.0), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
+`expo-updates` is set up with the runtime following the app version (now 1.0.1), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
 
 ## Owner page
 
