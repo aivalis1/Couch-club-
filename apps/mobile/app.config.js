@@ -34,6 +34,9 @@ module.exports = ({ config }) => ({
         // Over-the-air updates are off on the TV for now: the TV app closed at
         // launch, and this takes expo-updates out of the startup path.
         updates: { ...config.updates, enabled: false },
+        // react-native-screens' experimental synchronous updates, which
+        // expo-router turns on, close the app on tvOS.
+        extra: { ...config.extra, router: { ...config.extra?.router, disableSynchronousScreensUpdates: true } },
       }
     : {}),
   experiments: {
