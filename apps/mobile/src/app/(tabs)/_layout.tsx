@@ -55,21 +55,14 @@ export default function TabsLayout() {
       <Tabs
         // Native screens close the app on the Apple TV; plain Views there.
         detachInactiveScreens={!Platform.isTV}
-        tabBar={wideWeb ? (props) => <TopNav {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
+        // The website and the TV share the slim bar across the top; the phone
+        // keeps its floating bar at the bottom.
+        tabBar={wideWeb || realTV ? (props) => <TopNav {...props} /> : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarPosition: wideWeb ? 'top' : isTV ? 'left' : 'bottom',
-          tabBarLabelStyle: isTV ? { fontSize: 22, fontWeight: '700' } : undefined,
+          tabBarPosition: wideWeb || realTV ? 'top' : 'bottom',
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle: isTV
-            ? {
-                backgroundColor: colors.surface,
-                borderRightColor: colors.border,
-                width: 240,
-                paddingTop: 40,
-              }
-            : undefined,
           sceneStyle: { backgroundColor: 'transparent' },
         }}
       >

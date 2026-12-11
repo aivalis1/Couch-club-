@@ -17,7 +17,10 @@ const LINKS: [route: string, label: string][] = [
   ['saved', 'Saved'],
 ];
 
-type Hoverable = { hovered?: boolean };
+type Hoverable = { hovered?: boolean; focused?: boolean };
+
+/** Pointed at: the mouse on the website, the remote's focus on a TV. */
+const lit = (state: unknown) => !!((state as Hoverable).hovered || (state as Hoverable).focused);
 
 /**
  * The website's navigation on a computer: one slim bar across the top, like
@@ -40,7 +43,7 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
   return (
     <View style={styles.bar}>
       <View style={styles.inner}>
-        <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={styles.brand}>
+        <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={(state) => [styles.brand, (state as Hoverable).focused && styles.focused]}>
           <LogoMark size={30} />
           <Text style={styles.brandText}>
             COUCH <Text style={styles.brandAccent}>CLUB</Text>
@@ -57,12 +60,12 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={label}
                 onPress={() => go(name)}
-                style={styles.link}
+                style={(state) => [styles.link, (state as Hoverable).focused && styles.focused]}
               >
                 {(state) => (
                   <>
                     <View style={styles.linkRow}>
-                      <Text style={[styles.linkText, (on || (state as Hoverable).hovered) && styles.linkOn]}>{label}</Text>
+                      <Text style={[styles.linkText, (on || lit(state)) && styles.linkOn]}>{label}</Text>
                       <UnreadBadge count={badgeFor(name)} />
                     </View>
                     <View style={[styles.underline, !on && styles.hidden]} />
@@ -74,16 +77,16 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
         </View>
 
         <View style={styles.right}>
-          <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={styles.iconButton}>
+          <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={(state) => [styles.iconButton, (state as Hoverable).focused && styles.focused]}>
             {(state) => (
               <Ionicons
                 name="search-outline"
                 size={21}
-                color={current === 'search' ? colors.accent : (state as Hoverable).hovered ? colors.text : colors.textMuted}
+                color={current === 'search' ? colors.accent : lit(state) ? colors.text : colors.textMuted}
               />
             )}
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} style={(state) => [styles.avatarButton, (state as Hoverable).focused && styles.focused]}>
             <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
           </Pressable>
         </View>
@@ -102,16 +105,19 @@ const styles = themed(() => ({
     borderBottomColor: colors.glassBorder,
   },
   inner: { ...pageColumn, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.xl },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: spacing.md },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: spacing.md, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12 },
   brandText: { color: colors.text, fontSize: 19, fontWeight: '900', letterSpacing: 0.6 },
   brandAccent: { color: colors.accent },
   links: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  link: { paddingVertical: 8, alignItems: 'center' },
+  link: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkText: { color: colors.textMuted, fontSize: 17, fontWeight: '500' },
   linkOn: { color: colors.text, fontWeight: '700' },
   underline: { marginTop: 6, width: 22, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   hidden: { opacity: 0 },
   right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  iconButton: { padding: 6 },
+  iconButton: { padding: 6, borderRadius: 999 },
+  avatarButton: { padding: 4, borderRadius: 999 },
+  // The remote's highlight on a TV: a soft pill behind what it points at.
+  focused: { backgroundColor: colors.glassBorder, transform: [{ scale: 1.08 }] },
 }));
