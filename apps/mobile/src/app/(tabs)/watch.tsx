@@ -306,7 +306,7 @@ function QueueRows() {
   );
 }
 
-/** Popular with friends, and what's trending on every service this week. */
+/** Popular with friends, and what's trending this week: on your services when you've ticked some. */
 function DiscoverRows() {
   const friends = useFriendsTop();
   const trending = useTrending();
@@ -321,25 +321,28 @@ function DiscoverRows() {
         />
       ) : null}
       {trending.data?.movies.length ? (
-        <TrendingRow kind="movie" name="Trending movies" why="The most-watched films on every service this week" first={trending.data.movies} />
+        <TrendingRow kind="movie" name="Trending movies" onServices={trending.data.onServices.movie} first={trending.data.movies} />
       ) : null}
       {trending.data?.shows.length ? (
-        <TrendingRow kind="show" name="Trending shows" why="The most-watched shows on every service this week" first={trending.data.shows} />
+        <TrendingRow kind="show" name="Trending shows" onServices={trending.data.onServices.show} first={trending.data.shows} />
       ) : null}
     </>
   );
 }
 
 /** A trending row with a Refresh button that brings the next most-watched titles. */
-function TrendingRow({ kind, name, why, first }: { kind: 'movie' | 'show'; name: string; why: string; first: PickTitle[] }) {
-  const more = useMoreTrending(kind);
+function TrendingRow({ kind, name, onServices, first }: { kind: 'movie' | 'show'; name: string; onServices: boolean; first: PickTitle[] }) {
+  const more = useMoreTrending(kind, onServices);
+  const what = kind === 'movie' ? 'films' : 'shows';
+  const where = onServices ? 'on your services' : 'on every service';
+  const why = `The most-watched ${what} ${where} this week`;
   const { round } = more.more;
   // Until the next page arrives, keep showing what was there.
   const titles = round === 0 || !more.data ? first : more.data;
   return (
     <QueueRow
       name={name}
-      why={round ? `More of the most-watched ${kind === 'movie' ? 'films' : 'shows'} this week` : why}
+      why={round ? `More of the most-watched ${what} ${where} this week` : why}
       titles={titles}
       listKey={String(round)}
       empty="That's everything trending for now."

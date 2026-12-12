@@ -6,7 +6,9 @@ import {
   parseDetailsRequest,
   parseStartersRequest,
   parseSuggestionsRequest,
+  parseTrendingFilter,
   parseTrendingPage,
+  trendingOnServices,
   rowStarters,
   rowSuggestions,
   themeTerms,
@@ -127,4 +129,20 @@ test('starters come from keywords that match the row name, shows and films mixed
 
 test('no matching keywords means no starters', async () => {
   assert.deepEqual(await rowStarters(fake({}), 'zzzz'), []);
+});
+
+test('trending filter keeps only service ids and a two-letter country', () => {
+  assert.deepEqual(parseTrendingFilter(null), { services: [], country: 'US' });
+  assert.deepEqual(parseTrendingFilter({ services: ['netflix', 'netflix', 7, 'Bad Id!', 'disney+'], country: 'gb' }), {
+    services: ['netflix', 'disney+'],
+    country: 'GB',
+  });
+  assert.equal(parseTrendingFilter({ country: 'USA' }).country, 'US');
+});
+
+test('trending on services: trending titles on the services first, then recent ones, each once', () => {
+  const a = t('show', '1'), b = t('show', '2'), c = t('show', '3'), d = t('show', '4');
+  // b and c trend, but only c is on the services; d is recent on them.
+  const out = trendingOnServices([b, c], [a, c, d], [d, c, a]);
+  assert.deepEqual(out.map((x) => x.externalId), ['3', '4', '1']);
 });
