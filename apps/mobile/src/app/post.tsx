@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/TvPressable';
+import { TextField } from '@/components/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -11,7 +12,7 @@ import { PostCard } from '@/components/PostCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { timeAgo, useCommentActions, useFeed, usePostComments, type Comment } from '@/lib/friendsApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { feedColumn, siteLayout } from '@/lib/layout';
+import { feedColumn, realTV, siteLayout } from '@/lib/layout';
 
 /** One post with its comments, and a box to add yours. Your own posts too. */
 export default function PostPage() {
@@ -22,7 +23,7 @@ export default function PostPage() {
   const actions = useCommentActions(id);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = useRef<ComponentRef<typeof TextField>>(null);
 
   const send = () => {
     if (!text.trim()) return;
@@ -33,20 +34,21 @@ export default function PostPage() {
   // On the website and the TV the box sits right under the post, like Facebook; on a phone it stays at the bottom by the keyboard.
   const commentBox = (
     <View style={[styles.inputRow, siteLayout ? styles.inputUnder : feedColumn]}>
-      <TextInput
+      <TextField
         ref={input}
         value={text}
         onChangeText={setText}
         placeholder="Add a comment"
-        placeholderTextColor={colors.textMuted}
         style={styles.input}
         multiline
+        returnKeyType="send"
+        onSubmitEditing={send}
         maxLength={500}
       />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Post comment"
-        disabled={!text.trim() || actions.add.isPending}
+        disabled={!realTV && (!text.trim() || actions.add.isPending)}
         onPress={send}
         style={[styles.send, !text.trim() && styles.sendOff]}
       >

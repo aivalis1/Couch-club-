@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/TvPressable';
+import { TextField } from '@/components/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -92,16 +93,17 @@ function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] 
         <Pressable accessibilityRole="button" accessibilityLabel="Add a show" onPress={() => router.push({ pathname: '/share', params: { group: groupId } })} style={styles.addShow}>
           <Ionicons name="film-outline" size={22} color={colors.accent} />
         </Pressable>
-        <TextInput
+        <TextField
           value={text}
           onChangeText={setText}
           placeholder="Message"
-          placeholderTextColor={colors.textMuted}
           style={styles.input}
           multiline
+          returnKeyType="send"
+          onSubmitEditing={() => post(text)}
           maxLength={2000}
         />
-        <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!text.trim() || send.isPending} onPress={() => post(text)} style={[styles.send, !text.trim() && styles.sendOff]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!realTV && (!text.trim() || send.isPending)} onPress={() => post(text)} style={[styles.send, !text.trim() && styles.sendOff]}>
           <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
         </Pressable>
       </View>
