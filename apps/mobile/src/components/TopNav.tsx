@@ -12,7 +12,7 @@ import { colors, spacing, themed } from '@/lib/theme';
 import { pageColumn, realTV } from '@/lib/layout';
 
 /** The TV is seen from the couch, so the bar is bigger there. */
-const k = realTV ? 1.6 : 1;
+const k = realTV ? 1.15 : 1;
 
 /** The menu's order and names; Search sits on the right as an icon. */
 const LINKS: [route: string, label: string][] = [

@@ -11,6 +11,7 @@ import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { colors, setScheme, themed } from '@/lib/theme';
 import { markOnce } from '@/lib/probe';
 import { TvStack } from '@/components/TvStack';
+import { TvScale } from '@/components/TvScale';
 
 // The native screen stack closes the app on the Apple TV, so the TV uses a
 // plain one with the same screens.
@@ -77,7 +78,9 @@ export default function RootLayout() {
       <AuthProvider>
         <SafeAreaProvider>
           <StatusBar style={colors.scheme === 'dark' ? 'light' : 'dark'} />
-          <AuthGate key={colors.scheme} />
+          <TvScale>
+            <AuthGate key={colors.scheme} />
+          </TvScale>
         </SafeAreaProvider>
       </AuthProvider>
     </QueryClientProvider>

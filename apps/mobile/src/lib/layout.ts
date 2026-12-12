@@ -22,7 +22,12 @@ export const siteLayout = wideWeb || realTV;
  */
 const DESIGN_WIDTH = 1600;
 const MAX_ZOOM = 0.8;
-let zoom = 1;
+/**
+ * On a TV the whole app is drawn larger, so it reads from the couch like the
+ * streaming apps do: about 1370 of the app's units across a 1920-wide screen.
+ */
+export const TV_ZOOM = 1.4;
+let zoom = realTV ? TV_ZOOM : 1;
 
 /**
  * On a computer the page sits in a centred column at most this wide (in the
