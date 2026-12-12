@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/TvPressable';
 
 import { openTeam } from '@/lib/openTeam';
 import { useFollows, useMyGames } from '@/lib/sportsApi';

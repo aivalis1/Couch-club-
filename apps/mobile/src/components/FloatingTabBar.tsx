@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '@/components/TvPressable';
 import { UnreadBadge } from '@/components/UnreadBadge';
 
 import { colors, depth, spacing, themed } from '@/lib/theme';

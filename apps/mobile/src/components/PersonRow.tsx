@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/TvPressable';
 
 import type { Person } from '@/lib/friendsApi';
 import { colors, spacing, themed } from '@/lib/theme';
