@@ -107,6 +107,19 @@ export function parseTrendingPage(body: unknown): { kind: TitleKind; page: numbe
   return { kind, page: n };
 }
 
+/**
+ * Which services to narrow trending to, and where: the ids ticked under My
+ * services and the person's country. No services means every service.
+ */
+export function parseTrendingFilter(body: unknown): { services: string[]; country: string } {
+  const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const services = Array.isArray(b.services)
+    ? [...new Set(b.services.filter((s): s is string => typeof s === 'string' && /^[a-z0-9+]{1,30}$/.test(s)))].slice(0, 40)
+    : [];
+  const country = typeof b.country === 'string' && /^[A-Za-z]{2}$/.test(b.country) ? b.country.toUpperCase() : 'US';
+  return { services, country };
+}
+
 export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const { theme, page } = body as Record<string, unknown>;

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { boardKey, importTitle, useBoard } from './boardApi';
 import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
+import { useProfile } from './profileApi';
 import { useRefresh } from './refresh';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, fromSearchResult, refKey, toWatchRows, type Offer, type PickTitle, type TitleRef, type WatchRow } from './watch';
@@ -181,17 +182,39 @@ export function useRowPicks(row: WatchRow | undefined) {
 }
 
 /** The week's most-watched films and shows across every service, as two lists. */
+/** The services ticked under My services and the person's country, for narrowing trending. */
+function useTrendingFilter() {
+  const profile = useProfile();
+  const services = [...(profile.data?.myServices ?? [])].sort();
+  return { services, country: profile.data?.country ?? 'US', ready: !profile.isPending };
+}
+
+/**
+ * This week's trending films and shows. With services ticked under My
+ * services, only what streams on them; `onServices` says, per row, whether
+ * that worked or the row fell back to every service.
+ */
 export function useTrending() {
+  const { services, country, ready } = useTrendingFilter();
   return useQuery({
-    queryKey: ['trending', 'split'],
-    enabled: !!supabase,
+    queryKey: ['trending', 'split', services.join(','), country],
+    enabled: !!supabase && ready,
     staleTime: 6 * HOUR,
     queryFn: async () => {
-      const data = await invoke<{ movies?: SearchResult[]; shows?: SearchResult[]; results?: SearchResult[] }>('trending', {});
+      const data = await invoke<{
+        movies?: SearchResult[];
+        shows?: SearchResult[];
+        results?: SearchResult[];
+        onServices?: { movie?: boolean; show?: boolean };
+      }>('trending', services.length ? { services, country } : {});
       // A server from before the split only sends results: sort that by kind instead.
       const movies = data.movies ?? (data.results ?? []).filter((r) => r.kind === 'movie');
       const shows = data.shows ?? (data.results ?? []).filter((r) => r.kind === 'show');
-      return { movies: movies.map(fromSearchResult), shows: shows.map(fromSearchResult) };
+      return {
+        movies: movies.map(fromSearchResult),
+        shows: shows.map(fromSearchResult),
+        onServices: { movie: !!data.onServices?.movie, show: !!data.onServices?.show },
+      };
     },
   });
 }
@@ -200,19 +223,25 @@ export function useTrending() {
  * More of this week's trending films or shows, for the row's Refresh button:
  * round 1 is TMDB's page 2, and so on, leaving out what the row already
  * showed and anything marked Not for me. Round 0 has no data; the row shows
- * `useTrending`'s first page then.
+ * `useTrending`'s first page then. `onServices` keeps Refresh on the
+ * person's services when the first page was.
  */
-export function useMoreTrending(kind: 'movie' | 'show') {
+export function useMoreTrending(kind: 'movie' | 'show', onServices: boolean) {
   const library = useLibrary();
-  const more = useRefresh(`trending:${kind}`);
+  const filter = useTrendingFilter();
+  const services = onServices ? filter.services : [];
+  const more = useRefresh(`trending:${kind}:${services.join(',')}`);
   const { round, seen } = more;
   const query = useQuery({
-    queryKey: ['trending', kind, round],
+    queryKey: ['trending', kind, round, services.join(','), filter.country],
     enabled: !!supabase && round > 0,
     staleTime: 6 * HOUR,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const data = await invoke<{ results?: SearchResult[]; page?: number }>('trending', { kind, page: round + 1 });
+      const data = await invoke<{ results?: SearchResult[]; page?: number }>(
+        'trending',
+        services.length ? { kind, page: round + 1, services, country: filter.country } : { kind, page: round + 1 },
+      );
       // A server from before Refresh answers without a page: it has nothing more to give.
       if (data.page === undefined) return [];
       const skip = new Set([...seen, ...(library.data ?? []).filter((e) => e.notForMe).map((e) => e.title)].map(refKey));

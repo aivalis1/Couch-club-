@@ -6,6 +6,7 @@ import {
   parseDetailsRequest,
   parseStartersRequest,
   parseSuggestionsRequest,
+  parseTrendingFilter,
   parseTrendingPage,
   rowStarters,
   rowSuggestions,
@@ -127,4 +128,13 @@ test('starters come from keywords that match the row name, shows and films mixed
 
 test('no matching keywords means no starters', async () => {
   assert.deepEqual(await rowStarters(fake({}), 'zzzz'), []);
+});
+
+test('trending filter keeps only service ids and a two-letter country', () => {
+  assert.deepEqual(parseTrendingFilter(null), { services: [], country: 'US' });
+  assert.deepEqual(parseTrendingFilter({ services: ['netflix', 'netflix', 7, 'Bad Id!', 'disney+'], country: 'gb' }), {
+    services: ['netflix', 'disney+'],
+    country: 'GB',
+  });
+  assert.equal(parseTrendingFilter({ country: 'USA' }).country, 'US');
 });
