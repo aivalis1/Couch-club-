@@ -53,7 +53,7 @@ export default function TitlePage() {
   // When it plays in more than one place, the others get their own buttons.
   const others = info.data ? watchOptions(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US').filter((o) => o.serviceId !== watch?.serviceId || o.provider !== watch?.provider).slice(0, 3) : [];
   const serviceName = (o: WatchOption) => o.label.replace(/^(Watch on|On|Free on) /, '');
-  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink);
+  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink, realTV);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
     .join(' · ');
@@ -64,7 +64,7 @@ export default function TitlePage() {
   const appleTvPage = useAppleTvPage(title.name, kind, title.year, anyViaAppleTv);
   const openLinks = viaAppleTv && appleTvPage.data ? [appleTvPage.data, ...watchLinks] : watchLinks;
   const linksFor = (o: WatchOption) => {
-    const urls = watchUrls(o, title.name, info.data?.watchLink);
+    const urls = watchUrls(o, title.name, info.data?.watchLink, realTV);
     const apple = realTV && appleTvPage.data && o.serviceId && !['netflix', 'youtube'].includes(o.serviceId);
     return apple ? [appleTvPage.data!, ...urls] : urls;
   };

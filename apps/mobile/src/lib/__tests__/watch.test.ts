@@ -72,6 +72,8 @@ describe('services', () => {
     expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu', provider: 'Hulu' });
     expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi', provider: 'Tubi TV' });
     expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
+    // On a TV the app's own link comes last, so Fubo at least opens.
+    expect(watchUrls({ label: 'On Fubo', mine: false, serviceId: 'fubo', provider: 'fuboTV' }, 'Elf', undefined, true)).toEqual(['https://www.fubo.tv/', 'fubotv://']);
     // Even when YouTube is one of yours, another of yours comes first.
     expect(bestWatchOption([{ service: 'YouTube', offer: 'ads' }, { service: 'HBO Max', offer: 'subscription' }], ['youtube', 'max'])?.serviceId).toBe('max');
     expect(watchOptions([{ service: 'YouTube', offer: 'ads' }, { service: 'HBO Max', offer: 'subscription' }, { service: 'Max Amazon Channel', offer: 'subscription' }], []).map((o) => o.serviceId)).toEqual(['max', 'youtube']);
