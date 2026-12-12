@@ -10,7 +10,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useFriendActions, useFriends, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
 import { useBlockedIds } from '@/lib/safetyApi';
-import { appLink, shareOut } from '@/lib/shareOut';
+import { inviteText, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
 
@@ -95,7 +95,7 @@ export default function FindFriends() {
         <FocusButton
           label={inviteCopied ? 'Invite link copied' : 'Invite friends to Couch Club'}
           onPress={async () => {
-            const result = await shareOut(`Join me on Couch Club so we can share what we are watching: ${appLink()}`);
+            const result = await shareOut(inviteText());
             setInviteCopied(result === 'copied');
           }}
         />
