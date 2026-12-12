@@ -85,6 +85,35 @@ export interface Service {
   app?: string;
 }
 
+/**
+ * Links that at least open each app on an Apple TV, tried last there: a TV has
+ * no web browser, so a web link only works when the app claims it. Several
+ * guesses where the app has had more than one; the first that opens wins.
+ */
+export const TV_APP_LINKS: Record<string, string[]> = {
+  netflix: ['nflx://'],
+  prime: ['aiv://', 'primevideo://'],
+  disney: ['disneyplus://'],
+  max: ['wbdstreaming://', 'hbomax://', 'max://'],
+  hulu: ['hulu://'],
+  apple: ['videos://', 'com.apple.tv://'],
+  peacock: ['peacock://', 'peacocktv://'],
+  paramount: ['pplus://', 'cbsaa://', 'paramountplus://'],
+  youtube: ['youtube://'],
+  espn: ['sportscenter://'],
+  starz: ['starz://'],
+  mgm: ['mgmplus://', 'epix://'],
+  amc: ['AMCTVOSAPP://', 'amcplus://'],
+  britbox: ['britbox://'],
+  crunchyroll: ['crunchyroll://'],
+  tubi: ['tubitv://', 'tubi://'],
+  pluto: ['plutotv://'],
+  fubo: ['fubotv://'],
+  sling: ['slingtv://', 'sling://'],
+  dazn: ['dazn://'],
+  youtubetv: ['youtubetv://'],
+};
+
 export const SERVICES: Service[] = [
   { id: 'netflix', name: 'Netflix', matches: ['netflix'], app: 'nflx://www.netflix.com/search?q={q}', search: 'https://www.netflix.com/search?q={q}' },
   { id: 'prime', name: 'Prime Video', matches: ['amazonprimevideo', 'primevideo', 'amazonvideo'], search: 'https://www.primevideo.com/search?phrase={q}' },
@@ -156,15 +185,18 @@ export interface WatchOption {
 
 /**
  * The best way to watch, for the big button: a service the person has first,
- * then anything free, then any subscription, then rent or buy.
+ * then anything free (YouTube last), then any subscription, then rent or buy.
  */
 export function bestWatchOption(offers: Offer[], myServices: string[], country?: string): WatchOption | undefined {
   const streams = (o: Offer) => o.offer === 'subscription' || o.offer === 'free' || o.offer === 'ads';
   const isHome = (o: Offer) => !country || !o.country || o.country.toUpperCase() === country.toUpperCase();
-  const mine = offers.filter(streams).find((o) => {
+  const isMine = (o: Offer) => {
     const s = serviceFor(o.service);
-    return s && myServices.includes(s.id);
-  });
+    return !!s && myServices.includes(s.id);
+  };
+  // Your own services first, with YouTube after the others (its free listings are often partial).
+  const yours = offers.filter((o) => streams(o) && isMine(o));
+  const mine = yours.find((o) => serviceFor(o.service)?.id !== 'youtube') ?? yours[0];
   if (mine) return withService({ label: `Watch on ${serviceFor(mine.service)!.name}`, mine: true }, mine);
   const home = offers.filter(isHome);
   const best = pickStreaming(home.filter(streams));
@@ -179,10 +211,14 @@ export function bestWatchOption(offers: Offer[], myServices: string[], country?:
 }
 
 function pickStreaming(streaming: Offer[]): WatchOption | undefined {
-  const free = streaming.find((o) => o.offer !== 'subscription');
+  // Free YouTube listings are often clips or a few episodes, so a real
+  // streaming service comes first and YouTube only when nothing else has it.
+  const youtube = (o: Offer) => serviceFor(o.service)?.id === 'youtube';
+  const ranked = [...streaming.filter((o) => !youtube(o)), ...streaming.filter(youtube)];
+  const free = ranked.find((o) => o.offer !== 'subscription' && !youtube(o));
   if (free) return withService({ label: `Free on ${serviceFor(free.service)?.name ?? free.service}`, mine: false }, free);
-  const sub = streaming[0];
-  if (sub) return withService({ label: `On ${serviceFor(sub.service)?.name ?? sub.service}`, mine: false }, sub);
+  const first = ranked[0];
+  if (first) return withService({ label: `${first.offer === 'subscription' ? 'On' : 'Free on'} ${serviceFor(first.service)?.name ?? first.service}`, mine: false }, first);
   return undefined;
 }
 
@@ -196,13 +232,15 @@ function withService(option: WatchOption, offer: Offer): WatchOption {
  * service's own site. For a service we have no link for, a web search for the title on that
  * service, whose top results are the service's own page. Never TMDB: it only lists services.
  */
-export function watchUrls(option: WatchOption | undefined, titleName: string, _fallback?: string): string[] {
+export function watchUrls(option: WatchOption | undefined, titleName: string, _fallback?: string, tv = false): string[] {
   if (!option) return [];
   const service = SERVICES.find((s) => s.id === option.serviceId);
   const name = titleName.trim();
   const q = encodeURIComponent(name);
   if (!q) return [];
   const urls = service ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q)) : [];
+  // On a TV, the app's own links come last so the app opens even when its web link doesn't.
+  if (tv && service) urls.push(...(TV_APP_LINKS[service.id] ?? []));
   if (!urls.some((u) => /^https?:/i.test(u))) {
     const where = service?.name ?? option.provider;
     urls.push(`https://www.google.com/search?q=${encodeURIComponent(where ? `watch ${name} on ${where}` : `watch ${name}`)}`);
@@ -221,6 +259,27 @@ export function serviceNames(offers: Offer[]): string[] {
       seen.add(name);
       out.push(name);
     }
+  }
+  return out;
+}
+
+/**
+ * Every streaming service a title is on where the person is, best first (the
+ * same order as the big button), one per service. For "Also open in" buttons.
+ */
+export function watchOptions(offers: Offer[], myServices: string[], country?: string): WatchOption[] {
+  const out: WatchOption[] = [];
+  const seen = new Set<string>();
+  let rest = offers;
+  for (;;) {
+    const best = bestWatchOption(rest, myServices, country);
+    if (!best || best.abroad || !best.provider) break;
+    const key = best.serviceId ?? best.provider;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(best);
+    }
+    rest = rest.filter((o) => (serviceFor(o.service)?.id ?? o.service) !== key);
   }
   return out;
 }

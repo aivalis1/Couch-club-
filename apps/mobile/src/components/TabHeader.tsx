@@ -6,7 +6,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
-import { bigScreen, feedColumn, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, feedColumn, pageColumn, realTV, siteLayout } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -18,7 +18,7 @@ export function TabHeader({ title, right, narrow }: { title: string; right?: Rea
     <View style={[styles.bar, narrow && feedColumn]}>
       <View>
         {/* In a browser the top menu already carries the logo and your photo. */}
-        {!wideWeb ? (
+        {!siteLayout ? (
           <View style={styles.left}>
             <LogoMark size={isTV ? 36 : 22} />
             <Text style={styles.brand}>Couch Club</Text>
@@ -30,7 +30,7 @@ export function TabHeader({ title, right, narrow }: { title: string; right?: Rea
       </View>
       <View style={styles.right}>
         {right}
-        {!wideWeb ? (
+        {!siteLayout ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} hitSlop={8}>
             <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={isTV ? 52 : 34} />
           </Pressable>
@@ -46,7 +46,7 @@ const styles = themed(() => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: isTV ? spacing.xl : spacing.md,
-    paddingTop: wideWeb ? spacing.lg : spacing.sm,
+    paddingTop: siteLayout ? spacing.lg : spacing.sm,
     ...pageColumn,
     paddingBottom: spacing.sm,
   },

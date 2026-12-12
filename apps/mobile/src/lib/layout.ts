@@ -12,6 +12,9 @@ export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >
  */
 export const bigScreen = realTV || wideWeb;
 
+/** The website's layout: a computer's browser, and the TV (which looks like the website). */
+export const siteLayout = wideWeb || realTV;
+
 /**
  * The TV layout is drawn for a room-sized screen, so a browser shows it smaller.
  * It shrinks with narrow windows but never grows past MAX_ZOOM, so widening the
@@ -19,7 +22,12 @@ export const bigScreen = realTV || wideWeb;
  */
 const DESIGN_WIDTH = 1600;
 const MAX_ZOOM = 0.8;
-let zoom = 1;
+/**
+ * On a TV the whole app is drawn larger, so it reads from the couch like the
+ * streaming apps do: about 1370 of the app's units across a 1920-wide screen.
+ */
+export const TV_ZOOM = 1.4;
+let zoom = realTV ? TV_ZOOM : 1;
 
 /**
  * On a computer the page sits in a centred column at most this wide (in the
@@ -29,11 +37,11 @@ let zoom = 1;
 export const PAGE_MAX = 1440;
 
 /** Centres a screen's content in the page column on a computer; nothing elsewhere. */
-export const pageColumn = wideWeb ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
+export const pageColumn = siteLayout ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
 
 /** The Friends feed is narrower still, like a social feed (about 680 browser pixels). */
 export const FEED_MAX = 850;
-export const feedColumn = wideWeb ? ({ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' } as const) : {};
+export const feedColumn = siteLayout ? ({ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' } as const) : {};
 
 function applyZoom() {
   const root = document.getElementById('root');

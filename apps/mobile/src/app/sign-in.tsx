@@ -1,4 +1,3 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,11 +23,16 @@ import {
 import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 import { bigScreen, realTV } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
+
+// Sign in with Apple isn't part of the Apple TV app.
+const AppleAuthentication = (Platform.isTV ? null : require('expo-apple-authentication')) as typeof import('expo-apple-authentication');
 
 const isTV = bigScreen;
 type Mode = 'password' | 'create' | 'reset' | 'code';
 
 export default function SignIn() {
+  markOnce('5 sign-in screen');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPasswordText] = useState('');

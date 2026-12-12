@@ -20,6 +20,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 import { bigScreen, feedColumn, landing, realTV } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -28,6 +29,7 @@ type Segment = 'feed' | 'groups';
 
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
+  markOnce('6 Friends screen');
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
   const unread = useUnreadGroups();
