@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { bigScreen } from '@/lib/layout';
 import { watchAppFocus } from '@/lib/appFocus';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
+import { rememberReturnTo, takeReturnTo } from '@/lib/returnTo';
 import { colors, setScheme, themed } from '@/lib/theme';
 
 // Closes the Google sign-in popup when the app runs on the web.
@@ -25,8 +26,14 @@ function AuthGate() {
   const next = authRedirect(auth, onSignIn);
 
   useEffect(() => {
-    if (next === 'sign-in') router.replace('/sign-in');
-    if (next === 'home') router.replace(bigScreen ? '/watch' : '/');
+    if (next === 'sign-in') {
+      rememberReturnTo();
+      router.replace('/sign-in');
+    }
+    if (next === 'home') {
+      const back = takeReturnTo();
+      router.replace((back ?? (bigScreen ? '/watch' : '/')) as never);
+    }
   }, [next]);
 
   if (auth.loading) {

@@ -46,3 +46,16 @@ export function appLink(): string {
 export function inviteText(): string {
   return `Join me on Couch Club so we can share what we are watching. Get the iPhone app: ${APP_STORE_URL} or use it on the web: ${appLink()}`;
 }
+
+/** The website page for a title. It opens the title after sign-in, and iPhones see the App Store banner. */
+export function titleLink(title: { kind: string; externalId: string; name?: string; year?: number }): string {
+  const q = new URLSearchParams({ kind: title.kind === 'movie' ? 'movie' : 'show', id: String(title.externalId) });
+  if (title.name) q.set('name', title.name);
+  if (title.year) q.set('year', String(title.year));
+  return `${SITE_URL}/title?${q.toString()}`;
+}
+
+/** What friends get when a title is sent outside Couch Club: the title, and a Couch Club link to it. */
+export function titleShareText(title: { kind: string; externalId: string; name: string; year?: number }): string {
+  return `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. See it on Couch Club: ${titleLink(title)}`;
+}
