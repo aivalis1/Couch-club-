@@ -13,11 +13,13 @@ export interface Profile {
   avatarUrl: string | null;
   country: string;
   myServices: string[];
+  /** Friends see your Loved it taps in their feed. */
+  shareLoves: boolean;
 }
 
 export const profileKey = ['profile'] as const;
 
-const DEMO: Profile = { id: 'demo', displayName: 'You', hasName: true, username: null, avatarUrl: null, country: 'US', myServices: ['netflix'] };
+const DEMO: Profile = { id: 'demo', displayName: 'You', hasName: true, username: null, avatarUrl: null, country: 'US', myServices: ['netflix'], shareLoves: true };
 
 /** The signed-in person's profile. */
 export function useProfile() {
@@ -29,7 +31,7 @@ export function useProfile() {
       if (!supabase || !userId) return DEMO;
       const { data, error } = await requireSupabase()
         .from('profiles')
-        .select('id, display_name, username, avatar_url, country, my_services')
+        .select('id, display_name, username, avatar_url, country, my_services, share_loves')
         .eq('id', userId)
         .single();
       if (error) throw error;
@@ -50,6 +52,7 @@ export function useProfile() {
         avatarUrl: data.avatar_url,
         country: data.country ?? 'US',
         myServices: data.my_services ?? [],
+        shareLoves: data.share_loves ?? true,
       };
     },
   });
@@ -70,6 +73,22 @@ export function useProfileActions() {
   return {
     setName: useMutation({ onSettled: refresh, mutationFn: (name: string) => update({ display_name: name.trim().slice(0, 50) || null }) }),
     setServices: useMutation({ onSettled: refresh, mutationFn: (ids: string[]) => update({ my_services: ids }) }),
+    /** "Share what I love": whether friends see your Loved it taps in their feed. */
+    setShareLoves: useMutation({
+      mutationFn: (on: boolean) => update({ share_loves: on }),
+      // Flip the switch at once; put it back if saving fails.
+      onMutate: async (on: boolean) => {
+        const k = [...profileKey, session?.user.id ?? 'demo'];
+        await queryClient.cancelQueries({ queryKey: k });
+        const before = queryClient.getQueryData<Profile>(k);
+        if (before) queryClient.setQueryData<Profile>(k, { ...before, shareLoves: on });
+        return { before };
+      },
+      onError: (_err, _on, ctx) => {
+        if (ctx?.before) queryClient.setQueryData([...profileKey, session?.user.id ?? 'demo'], ctx.before);
+      },
+      onSettled: refresh,
+    }),
     /** Picks a photo from the library, crops it square, uploads it and puts it on the profile. */
     pickPhoto: useMutation({
       onSettled: refresh,
