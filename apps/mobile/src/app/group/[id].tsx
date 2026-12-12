@@ -17,7 +17,7 @@ import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
-import { appLink, shareOut } from '@/lib/shareOut';
+import { inviteText, shareOut } from '@/lib/shareOut';
 
 const isTV = bigScreen;
 type Tab = 'chat' | 'shows' | 'people';
@@ -186,7 +186,7 @@ function People({ groupId }: { groupId: string }) {
         <FocusButton
           label={copied ? 'Invite link copied' : 'Invite to Couch Club'}
           variant={addable.length ? 'secondary' : 'primary'}
-          onPress={async () => setCopied((await shareOut(`Join me on Couch Club so we can share what we are watching: ${appLink()}`)) === 'copied')}
+          onPress={async () => setCopied((await shareOut(inviteText())) === 'copied')}
         />
         <FocusButton label="Find friends" variant="secondary" onPress={() => router.push('/find')} />
       </View>
