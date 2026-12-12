@@ -36,6 +36,8 @@ export default function TitlePage() {
   const sendToTv = useSendToTv();
   const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
+  // A shared link opens this page first, with nothing to go back to.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const title: PickTitle = {
     ...ref,
@@ -59,7 +61,7 @@ export default function TitlePage() {
         <View style={styles.art}>
           {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
           <View style={styles.artShade} />
-          <FocusButton label="Close" size="small" variant="secondary" onPress={() => router.back()} style={styles.close} />
+          <FocusButton label="Close" size="small" variant="secondary" onPress={leave} style={styles.close} />
         </View>
 
         <View style={styles.content}>
@@ -131,7 +133,7 @@ export default function TitlePage() {
               onPress={() =>
                 actions.setNotForMe.mutate(
                   { title, notForMe: !marks.notForMe },
-                  { ...report, onSuccess: () => !marks.notForMe && router.back() },
+                  { ...report, onSuccess: () => !marks.notForMe && leave() },
                 )
               }
               style={styles.mark}

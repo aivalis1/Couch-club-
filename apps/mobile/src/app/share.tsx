@@ -13,7 +13,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { shareOut } from '@/lib/shareOut';
+import { shareOut, titleShareText } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -122,7 +122,7 @@ export default function ShareScreen() {
             accessibilityRole="button"
             onPress={async () => {
               const result = await shareOut(
-                `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. https://www.themoviedb.org/${title.kind === 'movie' ? 'movie' : 'tv'}/${title.externalId}`,
+                titleShareText(title),
               );
               setCopied(result === 'copied');
             }}
