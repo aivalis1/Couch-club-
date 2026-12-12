@@ -13,7 +13,7 @@ import { SharedItem } from '@/components/SharedItem';
 import { TextField } from '@/components/TextField';
 import { useFeed, useFriends, useGroups } from '@/lib/friendsApi';
 import { useMessageActions } from '@/lib/messagesApi';
-import { shareOut } from '@/lib/shareOut';
+import { shareOut, titleShareText } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import type { PickTitle } from '@/lib/watch';
 
@@ -187,7 +187,7 @@ export default function SendScreen() {
                     onPress={async () =>
                       setCopied(
                         (await shareOut(
-                          `${shown.name}${shown.year ? ` (${shown.year})` : ''} is worth a watch. https://www.themoviedb.org/${shown.kind === 'movie' ? 'movie' : 'tv'}/${shown.externalId}`,
+                          titleShareText(shown),
                         )) === 'copied',
                       )
                     }

@@ -36,11 +36,13 @@ jobs:
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm ci
       - run: npx expo export --platform web
-      # Safari on iPhone shows a banner to open or get the App Store app.
-      - run: sed -i 's|</head>|<meta name="apple-itunes-app" content="app-id=6845072300"></head>|' dist/index.html && grep -q apple-itunes-app dist/index.html
-      # GitHub Pages has no rewrites, so unknown paths (like /title or
-      # /auth-callback) serve the app too, and the router takes it from there.
-      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll && echo couchclubtv.com > dist/CNAME
+      # Link previews (iMessage, WhatsApp...) show Couch Club's name and logo,
+      # and Safari on iPhone shows a banner to open or get the App Store app.
+      - run: node -e "const f=require('fs');const h=f.readFileSync('web-head.html','utf8');const p='dist/index.html';f.writeFileSync(p,f.readFileSync(p,'utf8').replace('</head>',h+'</head>'))" && grep -q og:image dist/index.html && test -f dist/og-image.png
+      # GitHub Pages has no rewrites, so unknown paths (like /auth-callback) serve
+      # the app from 404.html and the router takes it from there. Shared title links get a real page (title.html)
+      # so link previews, which skip "not found" pages, still show Couch Club.
+      - run: cp dist/index.html dist/404.html && cp dist/index.html dist/title.html && touch dist/.nojekyll && echo couchclubtv.com > dist/CNAME
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/mobile/dist
