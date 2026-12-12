@@ -41,9 +41,14 @@ interface LibraryRow {
 export const libraryKey = ['library'] as const;
 
 async function fetchLibrary(): Promise<LibraryEntry[]> {
+  // Only your own: group mates' entries can be readable too, and must not land in your Saved.
+  const { data: auth } = await requireSupabase().auth.getSession();
+  const me = auth.session?.user.id;
+  if (!me) return [];
   const { data, error } = await requireSupabase()
     .from('library_entries')
     .select('title_id, saved, favorite, status, updated_at, titles ( id, kind, name, year, poster_path, external_ids ( provider, external_id ) )')
+    .eq('user_id', me)
     .order('updated_at', { ascending: false });
   if (error) throw error;
   return ((data ?? []) as unknown as LibraryRow[]).flatMap((r) => {
