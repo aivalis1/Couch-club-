@@ -10,7 +10,7 @@ import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
+import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchOptions, watchUrls, type PickTitle, type WatchOption } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
@@ -50,6 +50,9 @@ export default function TitlePage() {
   };
   const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US') : undefined;
   const also = info.data ? serviceNames(info.data.offers) : [];
+  // When it plays in more than one place, the others get their own buttons.
+  const others = info.data ? watchOptions(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US').filter((o) => o.serviceId !== watch?.serviceId || o.provider !== watch?.provider).slice(0, 3) : [];
+  const serviceName = (o: WatchOption) => o.label.replace(/^(Watch on|On|Free on) /, '');
   const watchLinks = watchUrls(watch, title.name, info.data?.watchLink);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
@@ -57,8 +60,19 @@ export default function TitlePage() {
   // On the TV, Prime Video, Max and the rest don't take links to a show, but
   // Apple's TV app does and plays it in them. Netflix and YouTube aren't in it.
   const viaAppleTv = realTV && !!watch?.serviceId && !['netflix', 'youtube'].includes(watch.serviceId);
-  const appleTvPage = useAppleTvPage(title.name, kind, title.year, viaAppleTv);
+  const anyViaAppleTv = realTV && [watch, ...others].some((o) => !!o?.serviceId && !['netflix', 'youtube'].includes(o.serviceId));
+  const appleTvPage = useAppleTvPage(title.name, kind, title.year, anyViaAppleTv);
   const openLinks = viaAppleTv && appleTvPage.data ? [appleTvPage.data, ...watchLinks] : watchLinks;
+  const linksFor = (o: WatchOption) => {
+    const urls = watchUrls(o, title.name, info.data?.watchLink);
+    const apple = realTV && appleTvPage.data && o.serviceId && !['netflix', 'youtube'].includes(o.serviceId);
+    return apple ? [appleTvPage.data!, ...urls] : urls;
+  };
+  const openOption = async (urls: string[]) => {
+    setCantOpen(false);
+    if (await openFirst(urls)) actions.startWatching.mutate({ title });
+    else setCantOpen(true);
+  };
   const report = { onError: (err: unknown) => setError(errorText(err)) };
   const art = backdropUrl(title.backdropPath) ?? pickPoster(title, 'w500');
 
@@ -86,12 +100,7 @@ export default function TitlePage() {
               variant="primary"
               preferFocus
               disabled={!watchLinks.length}
-              onPress={async () => {
-                setCantOpen(false);
-                const opened = await openFirst(openLinks);
-                if (opened) actions.startWatching.mutate({ title });
-                else setCantOpen(true);
-              }}
+              onPress={() => openOption(openLinks)}
               style={styles.grow}
             />
             {info.data?.trailerKey ? (
@@ -106,6 +115,13 @@ export default function TitlePage() {
             ) : null}
           </View>
           {viaAppleTv && appleTvPage.data ? <Text style={styles.note}>Opens in Apple's TV app. Choose Play there to watch it in {watch?.label.replace(/^(Watch on|On|Free on) /, '')}.</Text> : null}
+          {others.length ? (
+            <FocusRow style={styles.marks}>
+              {others.map((o) => (
+                <FocusButton key={o.serviceId ?? o.provider} label={`Open in ${serviceName(o)}`} size="small" onPress={() => openOption(linksFor(o))} style={styles.mark} />
+              ))}
+            </FocusRow>
+          ) : null}
           {realTV && watch?.serviceId === 'netflix' ? (
             <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
           ) : null}

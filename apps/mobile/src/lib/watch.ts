@@ -161,10 +161,13 @@ export interface WatchOption {
 export function bestWatchOption(offers: Offer[], myServices: string[], country?: string): WatchOption | undefined {
   const streams = (o: Offer) => o.offer === 'subscription' || o.offer === 'free' || o.offer === 'ads';
   const isHome = (o: Offer) => !country || !o.country || o.country.toUpperCase() === country.toUpperCase();
-  const mine = offers.filter(streams).find((o) => {
+  const isMine = (o: Offer) => {
     const s = serviceFor(o.service);
-    return s && myServices.includes(s.id);
-  });
+    return !!s && myServices.includes(s.id);
+  };
+  // Your own services first, with YouTube after the others (its free listings are often partial).
+  const yours = offers.filter((o) => streams(o) && isMine(o));
+  const mine = yours.find((o) => serviceFor(o.service)?.id !== 'youtube') ?? yours[0];
   if (mine) return withService({ label: `Watch on ${serviceFor(mine.service)!.name}`, mine: true }, mine);
   const home = offers.filter(isHome);
   const best = pickStreaming(home.filter(streams));
@@ -225,6 +228,27 @@ export function serviceNames(offers: Offer[]): string[] {
       seen.add(name);
       out.push(name);
     }
+  }
+  return out;
+}
+
+/**
+ * Every streaming service a title is on where the person is, best first (the
+ * same order as the big button), one per service. For "Also open in" buttons.
+ */
+export function watchOptions(offers: Offer[], myServices: string[], country?: string): WatchOption[] {
+  const out: WatchOption[] = [];
+  const seen = new Set<string>();
+  let rest = offers;
+  for (;;) {
+    const best = bestWatchOption(rest, myServices, country);
+    if (!best || best.abroad || !best.provider) break;
+    const key = best.serviceId ?? best.provider;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(best);
+    }
+    rest = rest.filter((o) => (serviceFor(o.service)?.id ?? o.service) !== key);
   }
   return out;
 }
