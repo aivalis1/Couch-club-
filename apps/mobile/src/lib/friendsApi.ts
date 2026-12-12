@@ -285,30 +285,53 @@ export interface ShareDraft {
   headline: string;
   body: string;
   groupIds: string[];
+  /** Friends to send it to, each in a one-to-one chat in Messages. */
+  friendIds?: string[];
   /** Post for everyone on Couch Club, not just friends. */
   isPublic?: boolean;
 }
 
-/** One way to share: a post on the feed (if watching or recommend is ticked) and a message in each picked group. */
+/**
+ * One way to share: a post on the feed (if watching or recommend is ticked), a
+ * message in each picked group, and a message to each picked friend. When there
+ * is a post, the messages carry it, so people see the full post card.
+ */
 export function useShare() {
   const queryClient = useQueryClient();
   const me = useMe();
   return useMutation({
     onSettled: () =>
-      Promise.all([queryClient.invalidateQueries({ queryKey: feedKey }), queryClient.invalidateQueries({ queryKey: ['group-chat'] }), queryClient.invalidateQueries({ queryKey: groupsKey })]),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: feedKey }),
+        queryClient.invalidateQueries({ queryKey: ['group-chat'] }),
+        queryClient.invalidateQueries({ queryKey: groupsKey }),
+        queryClient.invalidateQueries({ queryKey: ['messages'] }),
+      ]),
     mutationFn: async (d: ShareDraft) => {
       if (!me) throw new Error('Sign in first');
       const titleId = await importTitle(d.title);
       const db = requireSupabase();
       const headline = d.headline.trim() || null;
       const body = d.body.trim() || null;
+      let postId: string | null = null;
       if (d.watching || d.recommend) {
-        const { error } = await db.from('posts').insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body, visibility: d.isPublic ? 'public' : 'friends' });
+        const { data, error } = await db
+          .from('posts')
+          .insert({ author_id: me, title_id: titleId, watching: d.watching, recommend: d.recommend, headline, body, visibility: d.isPublic ? 'public' : 'friends' })
+          .select('id')
+          .single();
+        if (error) throw error;
+        postId = (data as { id: string }).id;
+      }
+      // With a post, the card already shows the title and text, so the message adds nothing more.
+      const text = postId ? null : [headline, body].filter(Boolean).join('\n') || null;
+      if (d.groupIds.length) {
+        const { error } = await db.from('group_messages').insert(d.groupIds.map((g) => ({ group_id: g, sender_id: me, title_id: titleId, post_id: postId, body: text })));
         if (error) throw error;
       }
-      if (d.groupIds.length) {
-        const text = [headline, body].filter(Boolean).join('\n') || null;
-        const { error } = await db.from('group_messages').insert(d.groupIds.map((g) => ({ group_id: g, sender_id: me, title_id: titleId, body: text })));
+      const friendIds = d.friendIds ?? [];
+      if (friendIds.length) {
+        const { error } = await db.from('direct_messages').insert(friendIds.map((id) => ({ sender_id: me, recipient_id: id, title_id: titleId, post_id: postId, body: text })));
         if (error) throw error;
       }
     },

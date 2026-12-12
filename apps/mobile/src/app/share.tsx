@@ -11,7 +11,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SearchResultRow } from '@/components/SearchResultRow';
 import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
-import { useGroups, useShare } from '@/lib/friendsApi';
+import { useFriends, useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
 import { shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -23,10 +23,10 @@ const isTV = bigScreen;
 /**
  * Share a show: tick "Watching now", "I recommend this" or both to post it
  * on the feed, add an optional title and description, and send it to any of
- * your groups too.
+ * your friends (in Messages) and groups (in their chat) too.
  */
 export default function ShareScreen() {
-  const p = useLocalSearchParams<{ kind?: string; id?: string; name?: string; poster?: string; year?: string; group?: string }>();
+  const p = useLocalSearchParams<{ kind?: string; id?: string; name?: string; poster?: string; year?: string; group?: string; to?: string }>();
   const [title, setTitle] = useState<PickTitle | undefined>(
     p.id && p.kind ? { kind: p.kind === 'movie' ? 'movie' : 'show', externalId: p.id, name: p.name ?? '', posterPath: p.poster || undefined, year: p.year ? Number(p.year) : undefined } : undefined,
   );
@@ -37,6 +37,10 @@ export default function ShareScreen() {
   const [body, setBody] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [groupIds, setGroupIds] = useState<string[]>(p.group ? [p.group] : []);
+  const [friendIds, setFriendIds] = useState<string[]>(p.to ? [p.to] : []);
+  const [friendFilter, setFriendFilter] = useState('');
+  const [showAllFriends, setShowAllFriends] = useState(false);
+  const friends = useFriends();
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const groups = useGroups();
@@ -44,9 +48,20 @@ export default function ShareScreen() {
   const search = useTitleSearch(title ? '' : query);
 
   const toggleGroup = (id: string) => setGroupIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const toggleFriend = (id: string) => setFriendIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   const posting = watching || recommend;
-  const canSend = !!title && (posting || groupIds.length > 0);
-  const sendLabel = posting && groupIds.length ? 'Post and send' : posting ? 'Post to feed' : groupIds.length ? `Send to ${groupIds.length === 1 ? 'group' : `${groupIds.length} groups`}` : 'Pick where to share';
+  const sending = groupIds.length + friendIds.length;
+  const canSend = !!title && (posting || sending > 0);
+  const allFriends = friends.data?.friends ?? [];
+  const matching = allFriends.filter((f) => !friendFilter.trim() || f.name.toLowerCase().includes(friendFilter.trim().toLowerCase()));
+  // Keep the list short: picked friends always show, then the first few unless "Show all" or a search.
+  const shownFriends = showAllFriends || friendFilter.trim() ? matching : matching.filter((f, i) => i < 5 || friendIds.includes(f.id));
+  const pickedNames = [
+    ...allFriends.filter((f) => friendIds.includes(f.id)).map((f) => f.name.split(/\s+/)[0]),
+    ...(groups.data ?? []).filter((g) => groupIds.includes(g.id)).map((g) => g.name),
+  ];
+  const sendTo = sending === 1 && pickedNames[0] ? pickedNames[0] : `${sending} ${friendIds.length && groupIds.length ? 'chats' : friendIds.length ? 'friends' : 'groups'}`;
+  const sendLabel = posting && sending ? `Post and send to ${sendTo}` : posting ? 'Post to feed' : sending ? `Send to ${sendTo}` : 'Pick where to share';
 
   if (!title) {
     return (
@@ -97,6 +112,19 @@ export default function ShareScreen() {
           <TextField value={headline} onChangeText={setHeadline} placeholder="Title (optional)" maxLength={80} />
           <TextField value={body} onChangeText={setBody} placeholder="Say something about it (optional)" maxLength={1000} multiline style={styles.multiline} />
 
+          <Text style={styles.label}>Send to friends</Text>
+          {friends.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
+          {allFriends.length > 6 ? <TextField value={friendFilter} onChangeText={setFriendFilter} placeholder="Search your friends" autoCorrect={false} /> : null}
+          {shownFriends.map((f) => (
+            <Tick key={f.id} label={f.name} on={friendIds.includes(f.id)} onPress={() => toggleFriend(f.id)} />
+          ))}
+          {!showAllFriends && !friendFilter.trim() && shownFriends.length < matching.length ? (
+            <Pressable onPress={() => setShowAllFriends(true)} hitSlop={8}>
+              <Text style={styles.link}>Show all {allFriends.length} friends</Text>
+            </Pressable>
+          ) : null}
+          {friends.isSuccess && !allFriends.length ? <Text style={styles.muted}>No friends yet. Find people on the Friends tab.</Text> : null}
+
           <Text style={styles.label}>Send to a group</Text>
           {groups.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
           {(groups.data ?? []).map((g) => (
@@ -113,7 +141,7 @@ export default function ShareScreen() {
             onPress={() => {
               setError(null);
               share.mutate(
-                { title, watching, recommend, headline, body, groupIds, isPublic },
+                { title, watching, recommend, headline, body, groupIds, friendIds, isPublic },
                 { onSuccess: () => router.back(), onError: (err) => setError(errorText(err, 'Could not share that.')) },
               );
             }}
