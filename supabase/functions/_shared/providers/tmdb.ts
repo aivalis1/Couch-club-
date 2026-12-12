@@ -243,12 +243,11 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
   }
 
   /**
-   * The most popular films or shows right now that stream (subscription, free
-   * or with ads) on any of these providers in a country. TMDB's popularity
-   * follows what people are watching this week, so this is trending, narrowed
-   * to the person's services.
+   * The most popular films or shows that stream (subscription, free or with
+   * ads) on any of these providers in a country. `since` (YYYY-MM-DD) keeps
+   * to films released, or shows with an episode aired, from that day on.
    */
-  async trendingOn(kind: 'movie' | 'show', providerIds: number[], region: string, page = 1): Promise<ProviderTitle[]> {
+  async popularOn(kind: 'movie' | 'show', providerIds: number[], region: string, page = 1, since?: string): Promise<ProviderTitle[]> {
     if (!providerIds.length) return [];
     const params = new URLSearchParams({
       sort_by: 'popularity.desc',
@@ -261,6 +260,7 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       with_watch_monetization_types: 'flatrate|free|ads',
       page: String(Math.max(1, Math.floor(page))),
     });
+    if (since) params.set(kind === 'movie' ? 'primary_release_date.gte' : 'air_date.gte', since);
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }

@@ -120,6 +120,24 @@ export function parseTrendingFilter(body: unknown): { services: string[]; countr
   return { services, country };
 }
 
+/**
+ * Trending on the person's services: this week's trending titles that are on
+ * their services, in trending order, then what's popular and recent on their
+ * services, so the row stays full. Each title once.
+ */
+export function trendingOnServices(trending: ProviderTitle[], onServices: ProviderTitle[], recentOnServices: ProviderTitle[]): ProviderTitle[] {
+  const available = new Set(onServices.map(refKey));
+  const seen = new Set<string>();
+  const out: ProviderTitle[] = [];
+  for (const t of [...trending.filter((t) => available.has(refKey(t))), ...recentOnServices]) {
+    const key = refKey(t);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
 export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const { theme, page } = body as Record<string, unknown>;

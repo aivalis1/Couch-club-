@@ -11,14 +11,23 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { TmdbProvider } from '../_shared/providers/tmdb.ts';
 import type { ProviderTitle } from '../_shared/providers/types.ts';
 import { providerIdsFor } from '../_shared/services.ts';
-import { parseTrendingFilter, parseTrendingPage } from '../_shared/watch.ts';
+import { parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
 
 type Kind = 'movie' | 'show';
 // Fewer than this on the person's services, and the row shows every service instead.
 const ENOUGH = 4;
+// TMDB pages read to find this week's trending titles on someone's services.
+const PAGES = 5;
+const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 
-// TMDB's provider list per country hardly changes: keep it while this instance lives.
+// Kept while this instance lives: TMDB's provider list per country hardly
+// changes, and a row's whole list on some services lasts an hour.
 const providerCache = new Map<string, Promise<{ provider_id: number; provider_name: string }[]>>();
+const listCache = new Map<string, { at: number; list: Promise<ProviderTitle[]> }>();
+
+const pages = (read: (page: number) => Promise<ProviderTitle[]>) =>
+  Promise.all(Array.from({ length: PAGES }, (_, i) => read(i + 1).catch(() => []))).then((p) => p.flat());
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -38,17 +47,36 @@ Deno.serve(async (req) => {
       return providerIdsFor(await providerCache.get(key)!, services);
     };
 
+    // Everything trending on these providers, best first: about 100 titles.
+    const onServices = (kind: Kind, ids: number[]): Promise<ProviderTitle[]> => {
+      const key = `${kind}:${country}:${ids.join(',')}`;
+      const hit = listCache.get(key);
+      if (hit && Date.now() - hit.at < HOUR) return hit.list;
+      // Films out in the last year; shows with an episode in the last month.
+      const since = new Date(Date.now() - (kind === 'movie' ? 365 : 30) * DAY).toISOString().slice(0, 10);
+      const list = Promise.all([
+        pages((p) => tmdb.trendingOf(kind, p)),
+        pages((p) => tmdb.popularOn(kind, ids, country, p)),
+        pages((p) => tmdb.popularOn(kind, ids, country, p, since)),
+      ]).then(([trending, available, recent]) => trendingOnServices(trending, available, recent));
+      list.catch(() => listCache.delete(key));
+      listCache.set(key, { at: Date.now(), list });
+      return list;
+    };
+
     const one = parseTrendingPage(body);
     if (one) {
       const ids = await providerIds(one.kind);
-      const list = ids.length ? await tmdb.trendingOn(one.kind, ids, country, one.page) : await tmdb.trendingOf(one.kind, one.page);
+      const list = ids.length
+        ? (await onServices(one.kind, ids)).slice((one.page - 1) * 20, one.page * 20)
+        : await tmdb.trendingOf(one.kind, one.page);
       return json({ results: list.slice(0, 20), page: one.page });
     }
 
     const row = async (kind: Kind): Promise<{ titles: ProviderTitle[]; onServices: boolean }> => {
       const ids = await providerIds(kind).catch(() => []);
       if (ids.length) {
-        const mine = await tmdb.trendingOn(kind, ids, country).catch(() => []);
+        const mine = await onServices(kind, ids).catch(() => []);
         if (mine.length >= ENOUGH) return { titles: mine.slice(0, 20), onServices: true };
       }
       return { titles: (await tmdb.trendingOf(kind)).slice(0, 20), onServices: false };

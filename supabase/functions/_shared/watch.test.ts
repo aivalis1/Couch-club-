@@ -8,6 +8,7 @@ import {
   parseSuggestionsRequest,
   parseTrendingFilter,
   parseTrendingPage,
+  trendingOnServices,
   rowStarters,
   rowSuggestions,
   themeTerms,
@@ -137,4 +138,11 @@ test('trending filter keeps only service ids and a two-letter country', () => {
     country: 'GB',
   });
   assert.equal(parseTrendingFilter({ country: 'USA' }).country, 'US');
+});
+
+test('trending on services: trending titles on the services first, then recent ones, each once', () => {
+  const a = t('show', '1'), b = t('show', '2'), c = t('show', '3'), d = t('show', '4');
+  // b and c trend, but only c is on the services; d is recent on them.
+  const out = trendingOnServices([b, c], [a, c, d], [d, c, a]);
+  assert.deepEqual(out.map((x) => x.externalId), ['3', '4', '1']);
 });
