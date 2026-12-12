@@ -9,7 +9,10 @@ import { LogoMark } from '@/components/Logo';
 import { FocusRow } from '@/components/FocusRow';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { pageColumn } from '@/lib/layout';
+import { pageColumn, realTV } from '@/lib/layout';
+
+/** The TV is seen from the couch, so the bar is bigger there. */
+const k = realTV ? 1.6 : 1;
 
 /** The menu's order and names; Search sits on the right as an icon. */
 const LINKS: [route: string, label: string][] = [
@@ -45,7 +48,7 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
     <View style={styles.bar}>
       <FocusRow style={styles.inner}>
         <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={(state) => [styles.brand, (state as Hoverable).focused && styles.focused]}>
-          <LogoMark size={30} />
+          <LogoMark size={30 * k} />
           <Text style={styles.brandText}>
             COUCH <Text style={styles.brandAccent}>CLUB</Text>
           </Text>
@@ -82,13 +85,13 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
             {(state) => (
               <Ionicons
                 name="search-outline"
-                size={21}
+                size={21 * k}
                 color={current === 'search' ? colors.accent : lit(state) ? colors.text : colors.textMuted}
               />
             )}
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} style={(state) => [styles.avatarButton, (state as Hoverable).focused && styles.focused]}>
-            <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32} />
+            <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32 * k} />
           </Pressable>
         </View>
       </FocusRow>
@@ -99,7 +102,7 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
 const styles = themed(() => ({
   // The bar's colour runs edge to edge; its contents line up with the page column.
   bar: {
-    height: 76,
+    height: 76 * k,
     justifyContent: 'center',
     backgroundColor: colors.tabBar,
     borderBottomWidth: 1,
@@ -107,14 +110,14 @@ const styles = themed(() => ({
   },
   inner: { ...pageColumn, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.xl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: spacing.md, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12 },
-  brandText: { color: colors.text, fontSize: 19, fontWeight: '900', letterSpacing: 0.6 },
+  brandText: { color: colors.text, fontSize: 19 * k, fontWeight: '900', letterSpacing: 0.6 },
   brandAccent: { color: colors.accent },
   links: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   link: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  linkText: { color: colors.textMuted, fontSize: 17, fontWeight: '500' },
+  linkText: { color: colors.textMuted, fontSize: 17 * k, fontWeight: '500' },
   linkOn: { color: colors.text, fontWeight: '700' },
-  underline: { marginTop: 6, width: 22, height: 2, borderRadius: 1, backgroundColor: colors.accent },
+  underline: { marginTop: 6, width: 22 * k, height: 2 * k, borderRadius: 1, backgroundColor: colors.accent },
   hidden: { opacity: 0 },
   right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   iconButton: { padding: 6, borderRadius: 999 },
