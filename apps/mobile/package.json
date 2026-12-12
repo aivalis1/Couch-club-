@@ -49,7 +49,8 @@
     "tv:ios": "EXPO_TV=1 expo run:ios",
     "tv:build": "EXPO_TV=1 eas build --platform ios --profile production_tv --auto-submit",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "eas-build-pre-install": "node scripts/tv-skip-updates.js"
   },
   "private": true,
   "jest": {
