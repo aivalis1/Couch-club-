@@ -14,6 +14,7 @@ import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type
 import { useShare } from '@/lib/friendsApi';
 import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
+import { useAppleTvPage } from '@/lib/appleTv';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { bigScreen, realTV } from '@/lib/layout';
 
@@ -53,6 +54,11 @@ export default function TitlePage() {
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
     .join(' · ');
+  // On the TV, Prime Video, Max and the rest don't take links to a show, but
+  // Apple's TV app does and plays it in them. Netflix and YouTube aren't in it.
+  const viaAppleTv = realTV && !!watch?.serviceId && !['netflix', 'youtube'].includes(watch.serviceId);
+  const appleTvPage = useAppleTvPage(title.name, kind, title.year, viaAppleTv);
+  const openLinks = viaAppleTv && appleTvPage.data ? [appleTvPage.data, ...watchLinks] : watchLinks;
   const report = { onError: (err: unknown) => setError(errorText(err)) };
   const art = backdropUrl(title.backdropPath) ?? pickPoster(title, 'w500');
 
@@ -82,7 +88,7 @@ export default function TitlePage() {
               disabled={!watchLinks.length}
               onPress={async () => {
                 setCantOpen(false);
-                const opened = await openFirst(watchLinks);
+                const opened = await openFirst(openLinks);
                 if (opened) actions.startWatching.mutate({ title });
                 else setCantOpen(true);
               }}
@@ -99,6 +105,7 @@ export default function TitlePage() {
               />
             ) : null}
           </View>
+          {viaAppleTv && appleTvPage.data ? <Text style={styles.note}>Opens in Apple's TV app. Choose Play there to watch it in {watch?.label.replace(/^(Watch on|On|Free on) /, '')}.</Text> : null}
           {realTV && watch?.serviceId === 'netflix' ? (
             <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
           ) : null}

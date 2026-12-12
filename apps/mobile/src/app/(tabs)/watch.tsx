@@ -219,7 +219,7 @@ function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header
               label="Watch"
               icon={<Ionicons name="play" size={20} color="#14161C" />}
               variant="light"
-              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
+              onPress={() => (!realTV && links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               accessibilityLabel={watch ? watch.label : `Open ${title.name}`}
               style={styles.cardButton}
             />
@@ -246,7 +246,7 @@ function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header
               label={watch?.label ?? 'Details'}
               variant="light"
               preferFocus
-              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
+              onPress={() => (!realTV && links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               style={styles.heroWatch}
               onFocus={onFocusTop}
             />
