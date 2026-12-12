@@ -31,6 +31,8 @@ export default function ShareScreen() {
   const [title, setTitle] = useState<PickTitle | undefined>(
     p.id && p.kind ? { kind: p.kind === 'movie' ? 'movie' : 'show', externalId: p.id, name: p.name ?? '', posterPath: p.poster || undefined, year: p.year ? Number(p.year) : undefined } : undefined,
   );
+  // Posting is optional: opened from a group or a friend, it starts as just a send.
+  const [postIt, setPostIt] = useState(!p.group && !p.to);
   const [watching, setWatching] = useState(true);
   const [copied, setCopied] = useState(false);
   const [recommend, setRecommend] = useState(false);
@@ -50,7 +52,7 @@ export default function ShareScreen() {
 
   const toggleGroup = (id: string) => setGroupIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   const toggleFriend = (id: string) => setFriendIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
-  const posting = watching || recommend;
+  const posting = postIt && (watching || recommend);
   const sending = groupIds.length + friendIds.length;
   const canSend = !!title && (posting || sending > 0);
   const allFriends = friends.data?.friends ?? [];
@@ -97,8 +99,22 @@ export default function ShareScreen() {
           </View>
 
           <Text style={styles.label}>On your feed</Text>
-          <Tick label="Watching now" on={watching} onPress={() => setWatching(!watching)} />
-          <Tick label="I recommend this" on={recommend} onPress={() => setRecommend(!recommend)} />
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: postIt }} onPress={() => setPostIt(!postIt)} style={[styles.choice, postIt && styles.tickOn]}>
+            <Ionicons name="megaphone-outline" size={22} color={postIt ? colors.accent : colors.textMuted} />
+            <View style={styles.grow}>
+              <Text style={styles.tickLabel}>Post it on my feed</Text>
+              <Text style={styles.muted}>{postIt ? 'Your friends see it in their feed' : 'Off: just send it to the friends and groups you pick below'}</Text>
+            </View>
+            <View style={[styles.toggle, postIt && styles.toggleOn]}>
+              <View style={[styles.knob, postIt && styles.knobOn]} />
+            </View>
+          </Pressable>
+          {postIt ? (
+            <>
+              <Tick label="Watching now" on={watching} onPress={() => setWatching(!watching)} />
+              <Tick label="I recommend this" on={recommend} onPress={() => setRecommend(!recommend)} />
+            </>
+          ) : null}
 
           {posting ? (
             <>
@@ -189,6 +205,10 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const styles = themed(() => ({
+  toggle: { width: 46, height: 28, borderRadius: 14, backgroundColor: colors.border, padding: 3, justifyContent: 'center' },
+  toggleOn: { backgroundColor: colors.accent },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
+  knobOn: { alignSelf: 'flex-end' },
   audience: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   choice: { flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
