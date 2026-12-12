@@ -234,6 +234,37 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 
+  /** Every streaming service TMDB knows of in a country, with its provider id. */
+  async watchProviders(kind: 'movie' | 'show', region: string): Promise<{ provider_id: number; provider_name: string }[]> {
+    const data = (await this.get(`/watch/providers/${path(kind)}?watch_region=${encodeURIComponent(region.toUpperCase())}`)) as {
+      results?: { provider_id: number; provider_name: string }[];
+    };
+    return data.results ?? [];
+  }
+
+  /**
+   * The most popular films or shows that stream (subscription, free or with
+   * ads) on any of these providers in a country. `since` (YYYY-MM-DD) keeps
+   * to films released, or shows with an episode aired, from that day on.
+   */
+  async popularOn(kind: 'movie' | 'show', providerIds: number[], region: string, page = 1, since?: string): Promise<ProviderTitle[]> {
+    if (!providerIds.length) return [];
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      // A few votes keeps out padding nobody has watched.
+      'vote_count.gte': '10',
+      watch_region: region.toUpperCase(),
+      // A pipe means "any of these".
+      with_watch_providers: providerIds.join('|'),
+      with_watch_monetization_types: 'flatrate|free|ads',
+      page: String(Math.max(1, Math.floor(page))),
+    });
+    if (since) params.set(kind === 'movie' ? 'primary_release_date.gte' : 'air_date.gte', since);
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
   /**
    * Well-liked, popular titles with every one of the genres and any one of the
    * keywords, for searches like "murder mystery".

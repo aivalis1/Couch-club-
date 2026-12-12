@@ -45,6 +45,7 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 ## New design: stage 2 (Friends)
 
 - **Feed**: friends' posts about what they're **watching now**, what they **recommend**, or both, with an optional title and description. Like, save or reshare any post.
+- **Friends loved**: when friends tap **Loved it** on a show or film, the feed shows one small card per title ("Alex and 2 friends loved Severance") with **Add to my list**. Cards sit between posts, never two in a row and at most six at a time, from the last two weeks. **Share what I love** on Profile turns this off for your own loves. Migration `20261212000001_friend_loves.sql` adds `friend_loves()`, which only returns loves from accepted friends who share them, with no block either way.
 - **Share**: from any show, tick Watching now and/or I recommend this, add a title and description if you like, and send it to the feed, to any of your groups, or outside the app.
 - **Reels**: full-screen trailers you swipe through. **For you** comes from your Watch rows; **Friends** is what friends posted. They play a 30-second slice of the official trailer through YouTube's embedded player, with Love, Save, Share and Watch.
 - **Groups**: private groups with chat (with quick replies), the shows dropped in so far, and members. Members can add their friends.

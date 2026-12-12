@@ -41,6 +41,7 @@ export default function ProfileScreen() {
 
   const me = profile.data;
   const services = (me?.myServices ?? []).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
+  const shareLoves = me?.shareLoves ?? true;
   const report = { onError: (err: unknown) => setError(errorText(err)) };
 
   const changePhoto = () => {
@@ -127,6 +128,25 @@ export default function ProfileScreen() {
                 <Text style={styles.muted}>Choose which emails you get</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
+
+          {configured ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: shareLoves }}
+              accessibilityLabel="Share what I love"
+              onPress={() => actions.setShareLoves.mutate(!shareLoves, report)}
+              style={({ focused }) => [styles.card, focused && styles.focused]}
+            >
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>Share what I love</Text>
+                <Text style={styles.muted}>Friends see the shows and films you tap Loved it on, in their feed</Text>
+              </View>
+              {/* Drawn by hand so it also works with a TV remote. */}
+              <View style={[styles.track, shareLoves && styles.trackOn]}>
+                <View style={[styles.knob, shareLoves && styles.knobOn]} />
+              </View>
             </Pressable>
           ) : null}
 
@@ -296,6 +316,11 @@ const styles = themed(() => ({
     fontWeight: '700',
   },
   chevron: { color: colors.textMuted, fontSize: 28, marginLeft: spacing.sm },
+  focused: { borderWidth: 2, borderColor: colors.focus },
+  track: { width: isTV ? 72 : 52, height: (isTV ? 32 : 24) + 6, borderRadius: 999, backgroundColor: colors.surfaceRaised, padding: 3, justifyContent: 'center', marginLeft: spacing.sm },
+  trackOn: { backgroundColor: colors.accent },
+  knob: { width: isTV ? 32 : 24, height: isTV ? 32 : 24, borderRadius: 999, backgroundColor: '#FFFFFF' },
+  knobOn: { alignSelf: 'flex-end' },
   free: {
     color: colors.textMuted,
     fontSize: isTV ? 20 : 14,

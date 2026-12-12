@@ -10,12 +10,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
+import { LovesCard } from '@/components/LovesCard';
 import { PostCard } from '@/components/PostCard';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
+import { useFeed, useFriendLoves, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
 import { UnreadBadge } from '@/components/UnreadBadge';
 import { useUnreadMessages } from '@/lib/messagesApi';
+import { mixFeed } from '@/lib/loves';
 import { useReels } from '@/lib/reels';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -192,6 +194,9 @@ function ReelStrip() {
 function Feed() {
   const [scope, setScope] = useState<FeedScope>('friends');
   const feed = useFeed(scope);
+  // Friends' Loved it taps, as small grouped cards between posts (Friends view only).
+  const loves = useFriendLoves(scope === 'friends');
+  const items = feed.isSuccess ? mixFeed(feed.data, scope === 'friends' ? (loves.data ?? []) : []) : [];
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
   // Pulling down reloads everything on this screen, not just the posts,
@@ -208,8 +213,8 @@ function Feed() {
   };
   return (
     <FlatList
-      data={feed.data ?? []}
-      keyExtractor={(p) => p.id}
+      data={items}
+      keyExtractor={(i) => (i.kind === 'post' ? i.post.id : i.group.key)}
       contentContainerStyle={styles.feed}
       refreshing={refreshing}
       onRefresh={refresh}
@@ -232,7 +237,7 @@ function Feed() {
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>
       }
-      renderItem={({ item }) => <PostCard post={item} />}
+      renderItem={({ item }) => (item.kind === 'post' ? <PostCard post={item.post} /> : <LovesCard loves={item.group} />)}
       ListEmptyComponent={
         feed.isSuccess ? (
           <View style={styles.empty}>

@@ -107,6 +107,37 @@ export function parseTrendingPage(body: unknown): { kind: TitleKind; page: numbe
   return { kind, page: n };
 }
 
+/**
+ * Which services to narrow trending to, and where: the ids ticked under My
+ * services and the person's country. No services means every service.
+ */
+export function parseTrendingFilter(body: unknown): { services: string[]; country: string } {
+  const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const services = Array.isArray(b.services)
+    ? [...new Set(b.services.filter((s): s is string => typeof s === 'string' && /^[a-z0-9+]{1,30}$/.test(s)))].slice(0, 40)
+    : [];
+  const country = typeof b.country === 'string' && /^[A-Za-z]{2}$/.test(b.country) ? b.country.toUpperCase() : 'US';
+  return { services, country };
+}
+
+/**
+ * Trending on the person's services: this week's trending titles that are on
+ * their services, in trending order, then what's popular and recent on their
+ * services, so the row stays full. Each title once.
+ */
+export function trendingOnServices(trending: ProviderTitle[], onServices: ProviderTitle[], recentOnServices: ProviderTitle[]): ProviderTitle[] {
+  const available = new Set(onServices.map(refKey));
+  const seen = new Set<string>();
+  const out: ProviderTitle[] = [];
+  for (const t of [...trending.filter((t) => available.has(refKey(t))), ...recentOnServices]) {
+    const key = refKey(t);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
 export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const { theme, page } = body as Record<string, unknown>;

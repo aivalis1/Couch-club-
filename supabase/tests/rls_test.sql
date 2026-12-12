@@ -345,4 +345,31 @@ insert into direct_messages (sender_id, recipient_id, body, created_at) values (
 update message_email_log set emailed_at = now() - interval '4 days';
 select pg_temp.expect_eq((select count(*) from claim_message_emails()), 0, 'messages from days ago never email');
 
+-- Friends' loves in the feed: only friends who share them, never blocked people.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into library_entries (user_id, title_id, favorite, status) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true, 'watched')
+  on conflict (user_id, title_id) do update set favorite = true;
+select pg_temp.expect_eq((select count(*) from library_entries where user_id = auth.uid() and loved_at is not null), 1, 'Loved it stamps when it was loved');
+update library_entries set loved_at = now() - interval '30 days' where user_id = auth.uid();
+select pg_temp.expect_eq((select count(*) from library_entries where user_id = auth.uid() and loved_at > now() - interval '1 day'), 1, 'the app cannot backdate a love');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from friend_loves()), 1, 'a friend sees what you loved');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select pg_temp.expect_eq((select count(*) from friend_loves() where user_id = '00000000-0000-0000-0000-000000000003'), 0, 'someone who is not your friend does not');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+update profiles set share_loves = false where id = auth.uid();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from friend_loves()), 0, 'turning off Share what I love hides them');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+update profiles set share_loves = true where id = auth.uid();
+insert into blocks values (auth.uid(), '00000000-0000-0000-0000-000000000004');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select pg_temp.expect_eq((select count(*) from friend_loves()), 0, 'a blocked friend does not see your loves');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+delete from blocks where blocked_id = '00000000-0000-0000-0000-000000000004';
+update library_entries set favorite = false where user_id = auth.uid();
+select pg_temp.expect_eq((select count(*) from library_entries where user_id = auth.uid() and loved_at is not null), 0, 'taking Loved it back clears it');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

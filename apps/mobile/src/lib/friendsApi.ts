@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from './auth';
 import { importTitle } from './boardApi';
 import { toBoardTitle, type TitleRow } from './catalog';
+import { groupLoves, type LoveGroup } from './loves';
 import type { SharedPost } from './messagesApi';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
@@ -233,6 +234,46 @@ export function useFeed(scope: FeedScope = 'friends') {
           isPublic: r.visibility === 'public',
         }];
       });
+    },
+  });
+}
+
+// ---------- Friends' loves ----------
+
+/** Friends who tapped Loved it on one title lately, for a compact card in the feed. */
+export type FriendLoves = LoveGroup<PickTitle, Person>;
+
+/**
+ * What friends loved in the last two weeks, one group per title. Only friends who
+ * left "Share what I love" on; the server (friend_loves) decides, so a friend's
+ * private marks never reach the app.
+ */
+export function useFriendLoves(enabled = true) {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...feedKey, 'loves', me],
+    enabled: enabled && !!supabase && !!me,
+    refetchInterval: 120_000,
+    queryFn: async (): Promise<FriendLoves[]> => {
+      const db = requireSupabase();
+      const { data, error } = await db.rpc('friend_loves', { p_days: 14 });
+      if (error) throw error;
+      const rows = (data ?? []) as { user_id: string; title_id: string; loved_at: string }[];
+      if (!rows.length) return [];
+      const { data: titles, error: titlesError } = await db
+        .from('titles')
+        .select('id, kind, name, year, poster_path, backdrop_path, external_ids ( provider, external_id )')
+        .in('id', [...new Set(rows.map((r) => r.title_id))]);
+      if (titlesError) throw titlesError;
+      const byId = new Map((titles as unknown as TitleRow[]).map((t) => [t.id, pick(t)]));
+      const who = await people(rows.map((r) => r.user_id));
+      return groupLoves(
+        rows.flatMap((r) => {
+          const title = byId.get(r.title_id);
+          const person = who.get(r.user_id);
+          return title && person ? [{ title, titleKey: r.title_id, person, lovedAt: r.loved_at }] : [];
+        }),
+      );
     },
   });
 }
