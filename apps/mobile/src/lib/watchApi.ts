@@ -188,7 +188,7 @@ export function useRowPicks(row: WatchRow | undefined) {
 
 /** The week's most-watched films and shows across every service, as two lists. */
 /** The services ticked under My services and the person's country, for narrowing trending. */
-function useTrendingFilter() {
+export function useTrendingFilter() {
   const profile = useProfile();
   const services = [...(profile.data?.myServices ?? [])].sort();
   return { services, country: profile.data?.country ?? 'US', ready: !profile.isPending };
@@ -228,10 +228,11 @@ export function useTrending() {
  * More of this week's trending films or shows, for the row's Refresh button:
  * round 1 is TMDB's page 2, and so on, leaving out what the row already
  * showed and anything marked Not for me. Round 0 has no data; the row shows
- * `useTrending`'s first page then. `onServices` keeps Refresh on the
- * person's services when the first page was.
+ * `useTrending`'s first page then. `onServices` keeps the row on the
+ * person's services; `fetchFirst` fetches round 0 too, for when the row has
+ * been switched away from what `useTrending` brought (Your apps or Everywhere).
  */
-export function useMoreTrending(kind: 'movie' | 'show', onServices: boolean) {
+export function useMoreTrending(kind: 'movie' | 'show', onServices: boolean, fetchFirst = false) {
   const library = useLibrary();
   const filter = useTrendingFilter();
   const services = onServices ? filter.services : [];
@@ -239,7 +240,7 @@ export function useMoreTrending(kind: 'movie' | 'show', onServices: boolean) {
   const { round, seen } = more;
   const query = useQuery({
     queryKey: ['trending', kind, round, services.join(','), filter.country],
-    enabled: !!supabase && round > 0,
+    enabled: !!supabase && (round > 0 || fetchFirst),
     staleTime: 6 * HOUR,
     placeholderData: keepPreviousData,
     queryFn: async () => {

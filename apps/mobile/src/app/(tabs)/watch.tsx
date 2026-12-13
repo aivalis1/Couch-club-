@@ -21,7 +21,7 @@ import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useWatchRows } from '@/lib/watchApi';
+import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, pageColumn, realTV, siteLayout, wideWeb } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
@@ -321,6 +321,7 @@ function QueueRows() {
 function DiscoverRows() {
   const friends = useFriendsTop();
   const trending = useTrending();
+  const hasServices = useTrendingFilter().services.length > 0;
   return (
     <>
       {friends.isSuccess ? (
@@ -331,42 +332,108 @@ function DiscoverRows() {
           empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
         />
       ) : null}
-      {trending.data?.movies.length ? (
-        <TrendingRow kind="movie" name="Trending movies" onServices={trending.data.onServices.movie} first={trending.data.movies} />
+      {trending.data && (trending.data.movies.length || hasServices) ? (
+        <TrendingRow kind="movie" name="Trending movies" firstOnServices={trending.data.onServices.movie} first={trending.data.movies} canSwitch={hasServices} />
       ) : null}
-      {trending.data?.shows.length ? (
-        <TrendingRow kind="show" name="Trending shows" onServices={trending.data.onServices.show} first={trending.data.shows} />
+      {trending.data && (trending.data.shows.length || hasServices) ? (
+        <TrendingRow kind="show" name="Trending shows" firstOnServices={trending.data.onServices.show} first={trending.data.shows} canSwitch={hasServices} />
       ) : null}
     </>
   );
 }
 
-/** A trending row with a Refresh button that brings the next most-watched titles. */
-function TrendingRow({ kind, name, onServices, first }: { kind: 'movie' | 'show'; name: string; onServices: boolean; first: PickTitle[] }) {
-  const more = useMoreTrending(kind, onServices);
+type TrendingScope = 'mine' | 'all';
+
+/**
+ * A trending row with a Refresh button that brings the next most-watched
+ * titles, and, for people who ticked their services, a Your apps / Everywhere
+ * switch.
+ */
+function TrendingRow({
+  kind,
+  name,
+  firstOnServices,
+  first,
+  canSwitch,
+}: {
+  kind: 'movie' | 'show';
+  name: string;
+  firstOnServices: boolean;
+  first: PickTitle[];
+  canSwitch: boolean;
+}) {
+  const [scope, setScope] = useState<TrendingScope>(firstOnServices ? 'mine' : 'all');
+  const mine = scope === 'mine';
+  // The first page came for the other scope: fetch this one's.
+  const fetchFirst = mine !== firstOnServices;
+  const more = useMoreTrending(kind, mine, fetchFirst);
   const what = kind === 'movie' ? 'films' : 'shows';
-  const where = onServices ? 'on your services' : 'on every service';
+  const where = mine ? 'on your apps' : 'on every service';
   const why = `The most-watched ${what} ${where} this week`;
   const { round } = more.more;
+  const fromServer = round > 0 || fetchFirst;
   // Until the next page arrives, keep showing what was there.
-  const titles = round === 0 || !more.data ? first : more.data;
+  const titles = !fromServer || !more.data ? first : more.data;
+  const switching = fetchFirst && round === 0 && (more.isPlaceholderData || !more.data) && more.isFetching;
   return (
     <QueueRow
       name={name}
       why={round ? `More of the most-watched ${what} ${where} this week` : why}
-      titles={titles}
-      listKey={String(round)}
-      empty="That's everything trending for now."
+      titles={switching ? [] : titles}
+      listKey={`${scope}:${round}`}
+      empty={
+        switching
+          ? 'Loading…'
+          : mine
+            ? `Nothing trending on your apps right now. Switch to Everywhere to see more.`
+            : "That's everything trending for now."
+      }
+      below={canSwitch ? <ScopeSwitch name={name} scope={scope} onChange={setScope} /> : undefined}
       right={
         <RefreshButton
           name={name}
-          busy={round > 0 && more.isFetching}
+          busy={fromServer && more.isFetching}
           ended={round > 0 && more.isSuccess && !more.isPlaceholderData && titles.length === 0}
           onRefresh={() => more.more.refresh(titles)}
           onStartOver={more.more.startOver}
         />
       }
     />
+  );
+}
+
+/** A small two-way switch under a trending row's name: Your apps or Everywhere. */
+function ScopeSwitch({ name, scope, onChange }: { name: string; scope: TrendingScope; onChange: (scope: TrendingScope) => void }) {
+  const options: [TrendingScope, string][] = [
+    ['mine', 'Your apps'],
+    ['all', 'Everywhere'],
+  ];
+  return (
+    <View style={styles.scopeSwitch} accessibilityRole="tablist">
+      {options.map(([value, label]) => (
+        <ScopeOption key={value} label={label} a11y={`${name}: ${label}`} on={scope === value} onPress={() => onChange(value)} />
+      ))}
+    </View>
+  );
+}
+
+function ScopeOption({ label, a11y, on, onPress }: { label: string; a11y: string; on: boolean; onPress: () => void }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={a11y}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      hitSlop={4}
+      style={[styles.scopeOption, on && styles.scopeOptionOn, focused && styles.scopeOptionFocused]}
+    >
+      <Text style={[styles.scopeLabel, on && styles.scopeLabelOn]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -401,6 +468,7 @@ function QueueRow({
   titles,
   empty,
   right,
+  below,
   listKey,
 }: {
   name: string;
@@ -408,6 +476,8 @@ function QueueRow({
   titles: PickTitle[];
   empty?: string;
   right?: ReactNode;
+  /** Under the row's name, above its titles: the trending rows' switch. */
+  below?: ReactNode;
   /** Changes when the row's titles are swapped, so the row scrolls back to the start. */
   listKey?: string;
 }) {
@@ -424,6 +494,7 @@ function QueueRow({
         </View>
         {right}
       </View>
+      {below}
       {titles.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
       ) : (
@@ -590,6 +661,27 @@ const styles = themed(() => ({
   },
   iconButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   refreshButton: { marginRight: spacing.xs },
+  scopeSwitch: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    marginLeft: pad,
+    marginBottom: spacing.sm,
+    padding: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  scopeOption: {
+    paddingHorizontal: isTV ? spacing.md : 12,
+    paddingVertical: isTV ? 8 : 5,
+    borderRadius: 999,
+    borderWidth: isTV ? 2 : 0,
+    borderColor: 'transparent',
+  },
+  scopeOptionOn: { backgroundColor: colors.text },
+  scopeOptionFocused: { borderColor: colors.focus },
+  scopeLabel: { color: colors.textMuted, fontSize: isTV ? 18 : 12, fontWeight: '700' },
+  scopeLabelOn: { color: colors.background },
   heroBlank: { backgroundColor: '#1E1C1B' },
   heroBanner: { width: 'auto', marginTop: spacing.md, borderRadius: 28 },
   heroTopFade: { position: 'absolute', top: 0, left: 0, right: 0 },

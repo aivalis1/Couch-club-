@@ -22,4 +22,13 @@ test('provider ids are those of the ticked services, once each', () => {
   ];
   assert.deepEqual(providerIdsFor(list, ['netflix', 'disney']), [8, 1796, 337]);
   assert.deepEqual(providerIdsFor(list, []), []);
+  // Add-on channels sold through another app don't count as that app.
+  const channels = [
+    ...list,
+    { provider_id: 2243, provider_name: 'Apple TV Channels' },
+    { provider_id: 350, provider_name: 'Apple TV+' },
+    { provider_id: 1968, provider_name: 'Crunchyroll Amazon Channel' },
+    { provider_id: 1825, provider_name: 'HBO Max Amazon Channel' },
+  ];
+  assert.deepEqual(providerIdsFor(channels, ['apple', 'prime', 'max']), [9, 350]);
 });

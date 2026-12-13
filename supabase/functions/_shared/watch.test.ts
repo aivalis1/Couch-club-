@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import type { DiscoveryProvider, Keyword, ProviderTitle, TitleKind } from './providers/types.ts';
 import {
+  keepStreamingOn,
   parseDetailsRequest,
   parseStartersRequest,
   parseSuggestionsRequest,
@@ -145,4 +146,17 @@ test('trending on services: trending titles on the services first, then recent o
   // b and c trend, but only c is on the services; d is recent on them.
   const out = trendingOnServices([b, c], [a, c, d], [d, c, a]);
   assert.deepEqual(out.map((x) => x.externalId), ['3', '4', '1']);
+});
+
+test('trending on services keeps only titles that really stream on them', async () => {
+  const where: Record<string, number[]> = { '1': [8], '2': [283], '3': [283, 15], '4': [] };
+  const seen: string[] = [];
+  const out = await keepStreamingOn([t('show', '1'), t('show', '2'), t('show', '3'), t('show', '4'), t('show', '5')], [8, 15], async (x) => {
+    seen.push(x.externalId);
+    if (x.externalId === '5') throw new Error('TMDB down');
+    return where[x.externalId];
+  }, 100, 2);
+  assert.deepEqual(out.map((x) => x.externalId), ['1', '3']);
+  assert.deepEqual(seen, ['1', '2', '3', '4', '5']);
+  assert.deepEqual((await keepStreamingOn([t('show', '1'), t('show', '3')], [8, 15], async (x) => where[x.externalId], 1)).map((x) => x.externalId), ['1']);
 });

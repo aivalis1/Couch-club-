@@ -31,6 +31,7 @@ interface TmdbResult {
   poster_path?: string | null;
   backdrop_path?: string | null;
   genres?: { name: string }[];
+  genre_ids?: number[];
   runtime?: number;
   episode_run_time?: number[];
   popularity?: number;
@@ -58,6 +59,24 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
+}
+
+// Trending shows are for finding a new series: only shows that started in
+// the last two years, and no news, talk, reality, soaps or documentary series
+// (60 Minutes, late-night shows, daily dramas).
+export const NEW_SERIES_DAYS = 730;
+export const NOT_A_SERIES_GENRES = [10763, 10767, 10764, 10766, 99]; // News, Talk, Reality, Soap, Documentary
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The first day a show can have started and still count as a new series, as YYYY-MM-DD. */
+export function newSeriesSince(now = Date.now()): string {
+  return new Date(now - NEW_SERIES_DAYS * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** True for a scripted series that first aired within the last two years. */
+export function isNewSeries(r: { first_air_date?: string; genre_ids?: number[] }, now = Date.now()): boolean {
+  if (!r.first_air_date || r.first_air_date < newSeriesSince(now)) return false;
+  return !(r.genre_ids ?? []).some((g) => NOT_A_SERIES_GENRES.includes(g));
 }
 
 const GREEK_LANGUAGE = 'el-GR';
@@ -227,11 +246,29 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       .map((r) => normalizeTmdbTitle(r, r.media_type === 'movie' ? 'movie' : r.media_type === 'tv' ? 'show' : kind));
   }
 
-  /** What's trending this week on TMDB, across every service: just films or just shows. */
+  /**
+   * What's trending this week on TMDB, across every service: just films or
+   * just shows. Shows are new series only (see isNewSeries), so a page of
+   * shows can hold fewer than 20.
+   */
   async trendingOf(kind: 'movie' | 'show', page = 1): Promise<ProviderTitle[]> {
     const query = page > 1 ? `?page=${Math.floor(page)}` : '';
     const data = (await this.get(`/trending/${path(kind)}/week${query}`)) as { results?: TmdbResult[] };
-    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+    return (data.results ?? [])
+      .filter((r) => kind === 'movie' || isNewSeries(r))
+      .map((r) => normalizeTmdbTitle(r, kind));
+  }
+
+  /** The provider ids a title streams on in a country: subscription, free or with ads. */
+  async streamingProviderIds(kind: TitleKind, externalId: string, region: string): Promise<number[]> {
+    const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/watch/providers`)) as {
+      results?: Record<string, Record<string, { provider_id: number }[] | string>>;
+    };
+    const local = data.results?.[region.toUpperCase()] ?? {};
+    return ['flatrate', 'free', 'ads'].flatMap((k) => {
+      const list = local[k];
+      return Array.isArray(list) ? list.map((p) => p.provider_id) : [];
+    });
   }
 
   /** Every streaming service TMDB knows of in a country, with its provider id. */
@@ -246,6 +283,7 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
    * The most popular films or shows that stream (subscription, free or with
    * ads) on any of these providers in a country. `since` (YYYY-MM-DD) keeps
    * to films released, or shows with an episode aired, from that day on.
+   * Shows are new series only, as in trendingOf.
    */
   async popularOn(kind: 'movie' | 'show', providerIds: number[], region: string, page = 1, since?: string): Promise<ProviderTitle[]> {
     if (!providerIds.length) return [];
@@ -261,8 +299,14 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       page: String(Math.max(1, Math.floor(page))),
     });
     if (since) params.set(kind === 'movie' ? 'primary_release_date.gte' : 'air_date.gte', since);
+    if (kind === 'show') {
+      params.set('first_air_date.gte', newSeriesSince());
+      params.set('without_genres', NOT_A_SERIES_GENRES.join(','));
+    }
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
-    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+    return (data.results ?? [])
+      .filter((r) => kind === 'movie' || isNewSeries(r))
+      .map((r) => normalizeTmdbTitle(r, kind));
   }
 
   /**
