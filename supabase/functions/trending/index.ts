@@ -2,7 +2,8 @@
 // "Trending movies" and "Trending shows" rows on Watch. Shows are new series
 // only: started in the last two years, no news, talk, reality or soaps. With the services the
 // person ticked under My services, only titles streaming on those (in their
-// country); a row with too little on their services shows every service.
+// country), each checked, even if that leaves the row short; the app has an
+// Everywhere switch for the rest. Without services, every service.
 // POST {services?, country?} -> {movies, shows, results, onServices: {movie, show}}
 // (results is both together, kept for app builds made before the split)
 // POST {kind: 'movie' | 'show', page: 2..20, services?, country?} -> {results, page}
@@ -12,11 +13,9 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { TmdbProvider } from '../_shared/providers/tmdb.ts';
 import type { ProviderTitle } from '../_shared/providers/types.ts';
 import { providerIdsFor } from '../_shared/services.ts';
-import { parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
+import { keepStreamingOn, parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
 
 type Kind = 'movie' | 'show';
-// Fewer than this on the person's services, and the row shows every service instead.
-const ENOUGH = 4;
 // TMDB pages read to find this week's trending titles on someone's services.
 const PAGES = 5;
 // Many trending shows are long-running or not series, so read further for
@@ -51,7 +50,7 @@ Deno.serve(async (req) => {
       return providerIdsFor(await providerCache.get(key)!, services);
     };
 
-    // Everything trending on these providers, best first: about 100 titles.
+    // Everything trending on these providers, best first: up to 100 titles.
     const onServices = (kind: Kind, ids: number[]): Promise<ProviderTitle[]> => {
       const key = `${kind}:${country}:${ids.join(',')}`;
       const hit = listCache.get(key);
@@ -62,7 +61,10 @@ Deno.serve(async (req) => {
         pages((p) => tmdb.trendingOf(kind, p)),
         pages((p) => tmdb.popularOn(kind, ids, country, p)),
         pages((p) => tmdb.popularOn(kind, ids, country, p, since)),
-      ]).then(([trending, available, recent]) => trendingOnServices(trending, available, recent));
+      ])
+        .then(([trending, available, recent]) => trendingOnServices(trending, available, recent))
+        // Check each title really streams on one of them.
+        .then((all) => keepStreamingOn(all, ids, (t) => tmdb.streamingProviderIds(kind, t.externalId, country)));
       list.catch(() => listCache.delete(key));
       listCache.set(key, { at: Date.now(), list });
       return list;
@@ -96,8 +98,8 @@ Deno.serve(async (req) => {
     const row = async (kind: Kind): Promise<{ titles: ProviderTitle[]; onServices: boolean }> => {
       const ids = await providerIds(kind).catch(() => []);
       if (ids.length) {
-        const mine = await onServices(kind, ids).catch(() => []);
-        if (mine.length >= ENOUGH) return { titles: mine.slice(0, 20), onServices: true };
+        const mine = await onServices(kind, ids).catch(() => undefined);
+        if (mine) return { titles: mine.slice(0, 20), onServices: true };
       }
       return { titles: (await everywhere(kind, 1)).slice(0, 20), onServices: false };
     };

@@ -259,6 +259,18 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       .map((r) => normalizeTmdbTitle(r, kind));
   }
 
+  /** The provider ids a title streams on in a country: subscription, free or with ads. */
+  async streamingProviderIds(kind: TitleKind, externalId: string, region: string): Promise<number[]> {
+    const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/watch/providers`)) as {
+      results?: Record<string, Record<string, { provider_id: number }[] | string>>;
+    };
+    const local = data.results?.[region.toUpperCase()] ?? {};
+    return ['flatrate', 'free', 'ads'].flatMap((k) => {
+      const list = local[k];
+      return Array.isArray(list) ? list.map((p) => p.provider_id) : [];
+    });
+  }
+
   /** Every streaming service TMDB knows of in a country, with its provider id. */
   async watchProviders(kind: 'movie' | 'show', region: string): Promise<{ provider_id: number; provider_name: string }[]> {
     const data = (await this.get(`/watch/providers/${path(kind)}?watch_region=${encodeURIComponent(region.toUpperCase())}`)) as {

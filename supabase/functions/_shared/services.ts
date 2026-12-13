@@ -56,6 +56,10 @@ const longest = (id: string) => Math.max(...SERVICE_MATCHES[id].map((m) => m.len
 export function providerIdsFor(providers: { provider_id: number; provider_name: string }[], serviceIds: string[]): number[] {
   const want = new Set(serviceIds);
   const ids = providers.filter((p) => {
+    // "Apple TV Channels", "Crunchyroll Amazon Channel": add-ons sold through
+    // another app, with catalogs of services the person may not have. The
+    // service's own entry covers it when they do.
+    if (/channel/i.test(p.provider_name)) return false;
     const id = serviceIdFor(p.provider_name);
     return !!id && want.has(id);
   }).map((p) => p.provider_id);
