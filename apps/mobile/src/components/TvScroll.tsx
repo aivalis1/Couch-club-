@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref } from 'react';
-import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
+import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, TVFocusGuideView, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
 
 import { Pressable } from '@/components/TvPressable';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -11,6 +11,10 @@ import { colors, spacing, themed } from '@/lib/theme';
  * end of every up-and-down list on a TV: moving down onto it brings the bottom
  * of the page into view, and pressing it jumps back up. Elsewhere, and for
  * sideways or chat (inverted) lists, they are exactly React Native's own.
+ *
+ * On a TV each list also sits in a focus guide as wide as the list, so the
+ * remote can move down into it from the Back button even when the list's
+ * buttons are in a narrower centred column (the TV only looks straight down).
  */
 function BackToTop({ onPress }: { onPress: () => void }) {
   return (
@@ -29,10 +33,12 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
   useImperativeHandle(ref, () => inner.current as ScrollViewInstance);
   if (!Platform.isTV || props.horizontal) return <RNScrollView ref={inner} {...props}>{children}</RNScrollView>;
   return (
-    <RNScrollView ref={inner} {...props}>
-      {children}
-      <BackToTop onPress={() => inner.current?.scrollTo({ y: 0, animated: true })} />
-    </RNScrollView>
+    <TVFocusGuideView autoFocus style={styles.guide}>
+      <RNScrollView ref={inner} {...props}>
+        {children}
+        <BackToTop onPress={() => inner.current?.scrollTo({ y: 0, animated: true })} />
+      </RNScrollView>
+    </TVFocusGuideView>
   );
 }) as unknown as typeof RNScrollView;
 
@@ -43,6 +49,7 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const Footer = props.ListFooterComponent;
   const footer = Footer ? (typeof Footer === 'function' ? <Footer /> : Footer) : null;
   return (
+    <TVFocusGuideView autoFocus style={styles.guide}>
     <RNFlatList
       ref={inner}
       {...props}
@@ -53,12 +60,14 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
         </>
       }
     />
+    </TVFocusGuideView>
   );
 }
 
 export const FlatList = forwardRef(TvFlatList) as unknown as typeof RNFlatList;
 
 const styles = themed(() => ({
+  guide: { flex: 1, width: '100%' },
   // The extra room underneath keeps the last thing on the page clear of the
   // bottom edge of the TV, where some sets crop the picture.
   end: { alignItems: 'center', paddingTop: spacing.lg, paddingBottom: 90, width: '100%' },
