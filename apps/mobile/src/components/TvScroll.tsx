@@ -59,7 +59,9 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
 export const FlatList = forwardRef(TvFlatList) as unknown as typeof RNFlatList;
 
 const styles = themed(() => ({
-  end: { alignItems: 'center', paddingVertical: spacing.lg, width: '100%' },
+  // The extra room underneath keeps the last thing on the page clear of the
+  // bottom edge of the TV, where some sets crop the picture.
+  end: { alignItems: 'center', paddingTop: spacing.lg, paddingBottom: 90, width: '100%' },
   button: { borderRadius: 999, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 8 },
   text: { color: colors.textMuted, fontWeight: '700', fontSize: 14 },
 }));
