@@ -17,9 +17,9 @@ import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
-import { leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
+import { emptyRules, leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
 import { useProfile } from '@/lib/profileApi';
-import { useLiveGames } from '@/lib/sportsApi';
+import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES, backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
@@ -43,6 +43,7 @@ export default function Watch() {
   const inSports = active === sportsChip;
   const visible = watch.rows.filter((r) => active === 'all' || r.categoryId === active);
   const hasLiveRow = watch.rows.some((r) => r.live);
+  const followedTeams = useFollows().data;
 
   const insets = useSafeAreaInsets();
   const profile = useProfile();
@@ -119,18 +120,15 @@ export default function Watch() {
           </View>
         ) : null}
 
-        {/* Live sports rows first: what's on now can't wait. */}
+        {/* Live sports rows first: what's on now can't wait. Everyone gets one, until they make their own. */}
         {visible.filter((row) => row.live).map((row) => (
           <LiveSportsRow key={row.id} row={row} showCategory={active === 'all'} />
         ))}
+        {configured && !hasLiveRow && (active === 'all' || inSports) ? (
+          <LiveSportsRow row={standardLiveRow(sportsChip, followedTeams)} showCategory={active === 'all'} />
+        ) : null}
         {configured && active === 'all' ? <QueueRows /> : null}
         {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
-        {configured && inSports && !hasLiveRow ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sports-row')} style={styles.livePrompt}>
-            <Text style={styles.livePromptTitle}>Make a live sports row</Text>
-            <Text style={styles.rowWhy}>Every game on right now on your apps, with the sports, leagues and teams you pick first.</Text>
-          </Pressable>
-        ) : null}
         {visible.filter((row) => !row.live).map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
         ))}
@@ -576,6 +574,20 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
   );
 }
 
+const STANDARD_LIVE_ROW = 'standard-live-sports';
+
+/** The Live sports row everyone has before making their own: every game on now, the teams they follow first. */
+function standardLiveRow(categoryId: string, teams: Team[] | undefined): WatchRow {
+  return {
+    id: STANDARD_LIVE_ROW,
+    name: 'Live sports',
+    categoryId,
+    categoryName: 'Sports',
+    seeds: [],
+    live: { ...emptyRules(), teams: (teams ?? []).map((t) => ({ id: t.externalId, name: t.name, shortName: t.shortName, badgeUrl: t.badgeUrl, leagueName: t.leagueName, sport: t.sport })) },
+  };
+}
+
 /**
  * A live sports row: games on right now, then ones starting within three hours.
  * The teams, leagues and sports picked for it go first, and with services
@@ -591,7 +603,8 @@ function LiveSportsRow({ row, showCategory }: { row: WatchRow; showCategory: boo
   const games = useLiveGames(leaguesToFetch(rules));
   const ranked = games.data ? rankGames(games.data, rules, myServices, hasServices && scope === 'mine') : [];
   const liveCount = ranked.filter((r) => r.game.status === 'live').length;
-  const tune = () => router.push({ pathname: '/sports-row', params: { id: row.id } });
+  // The standard row isn't saved yet: Edit makes it the person's own.
+  const tune = () => router.push(row.id === STANDARD_LIVE_ROW ? { pathname: '/sports-row' } : { pathname: '/sports-row', params: { id: row.id } });
   const why = games.data ? `${liveCount ? `${liveCount} on now` : 'Nothing on right now'} · ${rulesWhy(rules)}` : rulesWhy(rules);
   const footer = (r: RankedGame) => {
     const names = (r.myApps.length ? r.myApps : r.apps).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
@@ -719,8 +732,6 @@ const styles = themed(() => ({
   cardMeta: { color: 'rgba(244,241,236,0.9)', fontSize: 15, fontWeight: '600', textAlign: 'center' },
   cardButtons: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   cardButton: { flex: 1, minHeight: 50 },
-  livePrompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, gap: 4 },
-  livePromptTitle: { color: colors.text, fontSize: isTV ? 26 : 16, fontWeight: '800' },
   greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
   iconButton: {
     flexDirection: 'row',

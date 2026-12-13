@@ -61,7 +61,7 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 
 ## Live sports rows
 
-A Watch row of games on right now, made from **New row > Make a live sports row** (or the Sports chip).
+Every account gets a **Live sports** row on Watch: games on right now, with the teams they follow first. **Edit** on it (or **New row > Make a live sports row**) saves their own version with their picks.
 
 - Before making it, pick the **sports**, **leagues** (in order) and **teams** that matter; the teams you follow start ticked. The row lists games on now, then ones starting in the next three hours: your teams first, then your leagues in the order you picked them, then your sports, then everything else (or nothing else, with **Only my picks**).
 - Each game shows the score and clock, and which of your apps has it (**Watch on Peacock**). With services ticked the row starts on **Your apps**, which hides games known to be on apps you don't have (your teams always stay); **Everywhere** shows them all. It checks for new games and scores every minute.
