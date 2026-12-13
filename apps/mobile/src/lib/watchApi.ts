@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { LiveSportsRules } from './liveRules';
 import { boardKey, importTitle, useBoard } from './boardApi';
 import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
 import { useProfile } from './profileApi';
@@ -361,6 +362,28 @@ export function useRowActions() {
         }
         await addPicks(row.id, draft.picks.filter((p) => !had.has(refKey(p))));
         return { id: row.id, categoryId };
+      },
+    }),
+    /** Makes or changes a live sports row. It lives under a Sports chip, made if needed. */
+    saveLiveRow: useMutation({
+      onSettled: refresh,
+      mutationFn: async ({ row, name, rules }: { row?: WatchRow; name: string; rules: LiveSportsRules }) => {
+        const title = name.trim() || 'Live sports';
+        if (row) {
+          const { error } = await db().from('shelves').update({ name: title, rules }).eq('id', row.id);
+          if (error) throw error;
+          return { id: row.id, categoryId: row.categoryId };
+        }
+        const categoryId = await categoryFor({ name: title, newCategory: 'Sports', picks: [] });
+        const { data: shelves } = await db().from('shelves').select('position').eq('category_id', categoryId);
+        const position = Math.min(1, ...(shelves ?? []).map((s) => s.position)) - 1;
+        const { data, error } = await db()
+          .from('shelves')
+          .insert({ user_id: await myId(), category_id: categoryId, name: title, position, rules })
+          .select('id')
+          .single();
+        if (error) throw error;
+        return { id: data.id as string, categoryId };
       },
     }),
     deleteRow: useMutation({
