@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { greekAppFor, hasGreekLetters, isGreekTvQuery, pickTrailer, TmdbProvider } from './tmdb.ts';
+import { greekAppFor, hasGreekLetters, isGreekTvQuery, isNewSeries, newSeriesSince, pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -141,15 +141,47 @@ test('trailer picker ignores non-YouTube videos and featurettes', () => {
 test('TMDB trending films and shows separately', async () => {
   const tmdb = new TmdbProvider('tok', fakeFetch({
     '/trending/movie/week': { results: [{ id: 3, title: 'Sinners' }] },
-    '/trending/tv/week': { results: [{ id: 1, name: 'Severance' }] },
+    '/trending/tv/week': {
+      results: [
+        { id: 1, name: 'Pluribus', first_air_date: newSeriesSince(), genre_ids: [18, 10765] },
+        { id: 2, name: '60 Minutes', first_air_date: '1968-09-24', genre_ids: [10763] },
+        { id: 6, name: 'The Bear', first_air_date: '2022-06-23', genre_ids: [18, 35] },
+        { id: 7, name: 'Late Night', first_air_date: newSeriesSince(), genre_ids: [10767, 35] },
+        { id: 8, name: 'No date' },
+      ],
+    },
   }, []));
   assert.deepEqual((await tmdb.trendingOf('movie')).map((x) => [x.kind, x.name]), [['movie', 'Sinners']]);
-  assert.deepEqual((await tmdb.trendingOf('show')).map((x) => [x.kind, x.name]), [['show', 'Severance']]);
+  assert.deepEqual((await tmdb.trendingOf('show')).map((x) => [x.kind, x.name]), [['show', 'Pluribus']]);
   const calls: string[] = [];
   const paged = new TmdbProvider('tok', fakeFetch({ '/trending/movie/week?page=3': { results: [{ id: 4, title: 'Weapons' }] } }, calls));
   assert.deepEqual((await paged.trendingOf('movie', 3)).map((x) => x.name), ['Weapons']);
   const recs = new TmdbProvider('tok', fakeFetch({ '/movie/1/recommendations?page=2': { results: [{ id: 5, media_type: 'movie', title: 'Glass Onion' }] } }, calls));
   assert.deepEqual((await recs.recommendations('movie', '1', 2)).map((x) => x.name), ['Glass Onion']);
+});
+
+test('new series: started in the last two years and scripted', () => {
+  const now = Date.parse('2026-12-13T00:00:00Z');
+  assert.equal(newSeriesSince(now), '2024-12-13');
+  assert.equal(isNewSeries({ first_air_date: '2025-03-01', genre_ids: [18] }, now), true);
+  assert.equal(isNewSeries({ first_air_date: '2024-12-13' }, now), true);
+  assert.equal(isNewSeries({ first_air_date: '2024-12-12', genre_ids: [18] }, now), false);
+  assert.equal(isNewSeries({ first_air_date: '2025-03-01', genre_ids: [10764] }, now), false);
+  assert.equal(isNewSeries({ first_air_date: '2025-03-01', genre_ids: [99] }, now), false);
+  assert.equal(isNewSeries({}, now), false);
+});
+
+test('TMDB popular shows on services ask for new series only', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/discover/tv': { results: [{ id: 1, name: 'Fresh', first_air_date: newSeriesSince() }, { id: 2, name: 'Old', first_air_date: '2001-01-01' }] },
+    '/discover/movie': { results: [{ id: 3, title: 'Any Film', release_date: '1999-01-01' }] },
+  }, calls));
+  assert.deepEqual((await tmdb.popularOn('show', [8], 'US')).map((x) => x.name), ['Fresh']);
+  assert.ok(calls[0].includes(`first_air_date.gte=${newSeriesSince()}`));
+  assert.ok(calls[0].includes('without_genres=10763%2C10767%2C10764%2C10766%2C99'));
+  assert.deepEqual((await tmdb.popularOn('movie', [8], 'US')).map((x) => x.name), ['Any Film']);
+  assert.ok(!calls[1].includes('without_genres'));
 });
 
 test('TMDB recommendations, keywords and discover', async () => {
