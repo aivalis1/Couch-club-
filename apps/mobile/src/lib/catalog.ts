@@ -42,6 +42,8 @@ export interface ShelfRow {
   id: string;
   name: string;
   position: number;
+  /** Set on live sports rows: what they put first. */
+  rules?: unknown;
   shelf_items: ShelfItemRow[] | null;
 }
 export interface CategoryRow {
@@ -83,6 +85,7 @@ export function toCategories(rows: CategoryRow[]): Category[] {
       id: s.id,
       name: s.name,
       position: s.position,
+      ...(s.rules != null ? { rules: s.rules } : {}),
       items: [...(s.shelf_items ?? [])]
         .filter((i): i is ShelfItemRow & { titles: TitleRow } => !!i.titles)
         .sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at))

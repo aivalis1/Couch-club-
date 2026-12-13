@@ -1,4 +1,5 @@
 // Team schedules for the Sports parts of Watch, kept free of Deno so they can be tested.
+import { parseLeagueIds } from './liveSports.ts';
 import type { ProviderFixture, TeamDirectory } from './providers/types.ts';
 
 const ID = /^\d{1,10}$/;
@@ -8,7 +9,8 @@ export type SportsRequest =
   | { action: 'league'; leagueId: string }
   | { action: 'leagues' }
   | { action: 'schedule'; teamId: string }
-  | { action: 'games'; teamIds: string[] };
+  | { action: 'games'; teamIds: string[] }
+  | { action: 'live'; leagueIds: string[] };
 
 export function parseSportsRequest(body: unknown): SportsRequest | undefined {
   if (!body || typeof body !== 'object') return undefined;
@@ -28,6 +30,8 @@ export function parseSportsRequest(body: unknown): SportsRequest | undefined {
       const ids = Array.isArray(b.teamIds) ? b.teamIds.filter((x): x is string => typeof x === 'string' && ID.test(x)) : [];
       return ids.length ? { action: 'games', teamIds: [...new Set(ids)].slice(0, 15) } : undefined;
     }
+    case 'live':
+      return { action: 'live', leagueIds: parseLeagueIds(b.leagues) };
     default:
       return undefined;
   }

@@ -11,14 +11,17 @@ import { Chip } from '@/components/Chip';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { PICK_WIDTH, PickPoster } from '@/components/PickPoster';
+import { GameCard, openGame } from '@/components/GameCard';
 import { SportsSection } from '@/components/SportsSection';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
+import { leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
 import { useProfile } from '@/lib/profileApi';
+import { useLiveGames } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
+import { SERVICES, backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
@@ -39,6 +42,7 @@ export default function Watch() {
   const active = filter === SPORTS || categories.some(([id]) => id === filter) ? filter : 'all';
   const inSports = active === sportsChip;
   const visible = watch.rows.filter((r) => active === 'all' || r.categoryId === active);
+  const hasLiveRow = watch.rows.some((r) => r.live);
 
   const insets = useSafeAreaInsets();
   const profile = useProfile();
@@ -58,7 +62,7 @@ export default function Watch() {
     />
   );
   // The top pick takes turns between the first few rows (and their shows).
-  const heroRows = !inSports ? visible.slice(0, HERO_ROWS) : [];
+  const heroRows = !inSports ? visible.filter((r) => !r.live).slice(0, HERO_ROWS) : [];
   const heroRow = heroRows[0];
   const chips =
     categories.length > 0 ? (
@@ -115,9 +119,19 @@ export default function Watch() {
           </View>
         ) : null}
 
+        {/* Live sports rows first: what's on now can't wait. */}
+        {visible.filter((row) => row.live).map((row) => (
+          <LiveSportsRow key={row.id} row={row} showCategory={active === 'all'} />
+        ))}
         {configured && active === 'all' ? <QueueRows /> : null}
         {configured && (active === 'all' || inSports) ? <SportsSection showUpcoming={inSports} /> : null}
-        {visible.map((row) => (
+        {configured && inSports && !hasLiveRow ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/sports-row')} style={styles.livePrompt}>
+            <Text style={styles.livePromptTitle}>Make a live sports row</Text>
+            <Text style={styles.rowWhy}>Every game on right now on your apps, with the sports, leagues and teams you pick first.</Text>
+          </Pressable>
+        ) : null}
+        {visible.filter((row) => !row.live).map((row) => (
           <PickRow key={row.id} row={row} showCategory={active === 'all'} />
         ))}
         {watch.rows.length ? <Attribution /> : null}
@@ -562,6 +576,79 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
   );
 }
 
+/**
+ * A live sports row: games on right now, then ones starting within three hours.
+ * The teams, leagues and sports picked for it go first, and with services
+ * ticked it starts on Your apps. Checks for new games and scores every minute.
+ */
+function LiveSportsRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }) {
+  const rules = row.live!;
+  const profile = useProfile();
+  const myServices = profile.data?.myServices ?? [];
+  const hasServices = myServices.length > 0;
+  const [picked, setScope] = useState<TrendingScope | undefined>();
+  const scope = picked ?? (hasServices ? 'mine' : 'all');
+  const games = useLiveGames(leaguesToFetch(rules));
+  const ranked = games.data ? rankGames(games.data, rules, myServices, hasServices && scope === 'mine') : [];
+  const liveCount = ranked.filter((r) => r.game.status === 'live').length;
+  const tune = () => router.push({ pathname: '/sports-row', params: { id: row.id } });
+  const why = games.data ? `${liveCount ? `${liveCount} on now` : 'Nothing on right now'} · ${rulesWhy(rules)}` : rulesWhy(rules);
+  const footer = (r: RankedGame) => {
+    const names = (r.myApps.length ? r.myApps : r.apps).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
+    const where = names.length ? names.slice(0, 2).join(' or ') : r.game.broadcasts[0];
+    if (!where) return r.game.status === 'live' ? 'Where to watch' : undefined;
+    return r.game.status === 'live' && r.myApps.length ? `Watch on ${where}` : `On ${where}`;
+  };
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowHead}>
+        <View style={styles.rowTitles}>
+          {showCategory ? <Text style={styles.rowCategory}>{row.categoryName.toUpperCase()}</Text> : null}
+          <Text style={styles.rowName} numberOfLines={1} accessibilityRole="header">
+            {row.name}
+          </Text>
+          <Text style={styles.rowWhy} numberOfLines={1}>
+            {why}
+          </Text>
+        </View>
+        <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
+      </View>
+      {hasServices ? <ScopeSwitch name={row.name} scope={scope} onChange={setScope} /> : null}
+      {games.isPending ? (
+        <ActivityIndicator color={colors.accent} style={styles.rowSpinner} />
+      ) : games.error && !games.data ? (
+        <Text style={styles.rowError}>{errorText(games.error, 'Could not load the games.')}</Text>
+      ) : ranked.length === 0 ? (
+        <Text style={[styles.rowEmptyText, styles.pad]}>
+          {hasServices && scope === 'mine'
+            ? 'No games on your apps right now or in the next three hours. Switch to Everywhere to see the rest.'
+            : 'No games on right now or in the next three hours. Check back later.'}
+        </Text>
+      ) : (
+        <FlatList<RankedGame>
+          key={scope}
+          horizontal
+          data={ranked}
+          keyExtractor={(r) => r.game.externalId}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.rowList}
+          ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
+          renderItem={({ item }) => (
+            <GameCard
+              game={item.game}
+              live={item.game.status === 'live'}
+              clock={item.game.clock}
+              footer={footer(item)}
+              width={isTV ? 420 : 260}
+              onPress={() => openGame(item.game)}
+            />
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
 /** How many rows the top pick takes turns between, how many shows from each, and how long each stays. */
 const HERO_ROWS = 5;
 const HERO_PER_ROW = 4;
@@ -632,6 +719,8 @@ const styles = themed(() => ({
   cardMeta: { color: 'rgba(244,241,236,0.9)', fontSize: 15, fontWeight: '600', textAlign: 'center' },
   cardButtons: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   cardButton: { flex: 1, minHeight: 50 },
+  livePrompt: { marginHorizontal: pad, marginTop: spacing.lg, padding: spacing.md, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, gap: 4 },
+  livePromptTitle: { color: colors.text, fontSize: isTV ? 26 : 16, fontWeight: '800' },
   greeting: { color: colors.text, fontSize: 22, fontWeight: '800', paddingHorizontal: pad, marginTop: spacing.lg, marginBottom: -spacing.sm },
   iconButton: {
     flexDirection: 'row',

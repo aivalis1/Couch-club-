@@ -1,10 +1,12 @@
 // Edge Function: teams and games for Sports.
 // POST {action: "search", q} | {action: "leagues"} | {action: "league", leagueId}
 //    | {action: "schedule", teamId} | {action: "games", teamIds: [...]}
+//    | {action: "live", leagues?: [...]}  (games on now and starting soon, with where they're on)
 // Deploy: supabase functions deploy sports
 // Optional secret: supabase secrets set THESPORTSDB_KEY=... (the free key "123" is used otherwise)
 import { corsHeaders, json } from '../_shared/http.ts';
 import { BROWSE_LEAGUES, TheSportsDbProvider } from '../_shared/providers/thesportsdb.ts';
+import { liveGames } from '../_shared/liveSports.ts';
 import { myGames, parseSportsRequest, teamSchedule } from '../_shared/sports.ts';
 
 Deno.serve(async (req) => {
@@ -25,6 +27,8 @@ Deno.serve(async (req) => {
         return json(await teamSchedule(sdb, request.teamId));
       case 'games':
         return json(await myGames(sdb, request.teamIds));
+      case 'live':
+        return json(await liveGames(fetch, request.leagueIds));
     }
   } catch (err) {
     console.error('sports failed', err instanceof Error ? err.message : err);

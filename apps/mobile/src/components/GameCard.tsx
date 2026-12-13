@@ -23,7 +23,23 @@ export function openGame(game: Fixture) {
   router.push({ pathname: '/game', params: { g: JSON.stringify(game) } });
 }
 
-export function GameCard({ game, live, width, onPress }: { game: Fixture; live?: boolean; width?: number; onPress?: () => void }) {
+export function GameCard({
+  game,
+  live,
+  width,
+  onPress,
+  clock,
+  footer,
+}: {
+  game: Fixture;
+  live?: boolean;
+  width?: number;
+  onPress?: () => void;
+  /** Where a live game is, like "54'" or "Q3 4:12". */
+  clock?: string;
+  /** Replaces the "Tap to watch" line, like "Watch on Peacock". */
+  footer?: string;
+}) {
   const score = scoreLine(game);
   const Box = onPress ? Pressable : View;
   return (
@@ -32,7 +48,7 @@ export function GameCard({ game, live, width, onPress }: { game: Fixture; live?:
       style={[styles.card, live && styles.liveCard, width ? { width } : null]}
     >
       <View style={styles.top}>
-        {live ? <Text style={styles.live}>● LIVE</Text> : <Text style={styles.when}>{game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt)}</Text>}
+        {live ? <Text style={styles.live}>● LIVE{clock ? ` · ${clock}` : ''}</Text> : <Text style={styles.when}>{game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt)}</Text>}
         {game.leagueName ? <Text style={styles.league} numberOfLines={1}>{game.leagueName}</Text> : null}
       </View>
       <View style={styles.teams}>
@@ -46,7 +62,7 @@ export function GameCard({ game, live, width, onPress }: { game: Fixture; live?:
           <Text style={styles.teamName} numberOfLines={1}>{game.awayTeamName}</Text>
         </View>
       </View>
-      {onPress ? <Text style={styles.cta}>{live ? 'Tap to watch' : 'Where to watch'}</Text> : null}
+      {footer ? <Text style={styles.cta} numberOfLines={1}>{footer}</Text> : onPress ? <Text style={styles.cta}>{live ? 'Tap to watch' : 'Where to watch'}</Text> : null}
     </Box>
   );
 }
