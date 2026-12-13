@@ -138,6 +138,32 @@ export function trendingOnServices(trending: ProviderTitle[], onServices: Provid
   return out;
 }
 
+/**
+ * Only the titles that really stream on one of these providers, checked one
+ * by one (TMDB's discover can let through titles from other services), in
+ * the same order. A title whose check fails is left out. Checks the first
+ * `max`, `batch` at a time so TMDB isn't flooded.
+ */
+export async function keepStreamingOn(
+  titles: ProviderTitle[],
+  providerIds: number[],
+  streamingOn: (t: ProviderTitle) => Promise<number[]>,
+  max = 100,
+  batch = 20,
+): Promise<ProviderTitle[]> {
+  const want = new Set(providerIds);
+  const out: ProviderTitle[] = [];
+  const list = titles.slice(0, max);
+  for (let i = 0; i < list.length; i += batch) {
+    const part = list.slice(i, i + batch);
+    const ids = await Promise.all(part.map((t) => streamingOn(t).catch(() => [] as number[])));
+    part.forEach((t, j) => {
+      if (ids[j].some((id) => want.has(id))) out.push(t);
+    });
+  }
+  return out;
+}
+
 export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const { theme, page } = body as Record<string, unknown>;
