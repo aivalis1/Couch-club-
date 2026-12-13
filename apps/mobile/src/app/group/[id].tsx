@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
 import { TextField } from '@/components/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +19,8 @@ import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, us
 import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
-import { bigScreen, realTV } from '@/lib/layout';
+import { bigScreen, feedColumn, realTV } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 import { inviteText, shareOut } from '@/lib/shareOut';
 
 const isTV = bigScreen;
@@ -46,16 +48,18 @@ export default function GroupPage() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScreenHeader title={group?.name ?? 'Group'} subtitle={group ? `${group.members.length} members · private` : undefined} />
-        <View style={styles.tabs}>
+        <View style={[styles.grow, feedColumn]}>
+        <FocusRow style={styles.tabs}>
           {(['chat', 'shows', 'people'] as Tab[]).map((t) => (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]}>
               <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === 'chat' ? 'Chat' : t === 'shows' ? `Shows${shows.length ? ` · ${shows.length}` : ''}` : 'People'}</Text>
             </Pressable>
           ))}
-        </View>
+        </FocusRow>
         {groups.isLoading || chat.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         {chat.error ? <Notice text={errorText(chat.error)} tone="error" /> : null}
         {tab === 'chat' ? <Chat groupId={id} messages={chat.data ?? []} /> : tab === 'shows' ? <Shows groupId={id} shows={shows} /> : <People groupId={id} />}
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -76,19 +80,22 @@ function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] 
       <FlatList
         data={[...messages].reverse()}
         inverted
+        style={styles.grow}
         keyExtractor={(m) => m.id}
         contentContainerStyle={styles.chat}
         renderItem={({ item }) => <Bubble message={item} />}
         ListFooterComponent={!messages.length ? <Text style={styles.muted}>Say hi, or drop in a show to watch together.</Text> : undefined}
       />
       {error ? <Notice text={error} tone="error" /> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
+      <FocusRow style={styles.quickRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickRow} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
         {quick.map((q) => (
           <Pressable key={q} onPress={() => post(q)} style={styles.quickChip}>
             <Text style={styles.quickText}>{q}</Text>
           </Pressable>
         ))}
       </ScrollView>
+      </FocusRow>
       <View style={styles.inputRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Add a show" onPress={() => router.push({ pathname: '/share', params: { group: groupId } })} style={styles.addShow}>
           <Ionicons name="film-outline" size={22} color={colors.accent} />
@@ -231,8 +238,9 @@ const styles = themed(() => ({
   bubbleTitleName: { color: colors.text, fontWeight: '800', fontSize: 15, flexShrink: 1 },
   time: { color: colors.textMuted, fontSize: 10, alignSelf: 'flex-end' },
   mineTime: { color: colors.onAccent, opacity: 0.7 },
-  quick: { paddingHorizontal: pad, gap: spacing.sm, paddingBottom: spacing.sm },
-  quickChip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  quickRow: { flexGrow: 0, flexShrink: 0 },
+  quick: { paddingHorizontal: pad, gap: spacing.sm, paddingBottom: spacing.sm, alignItems: 'center' },
+  quickChip: { alignSelf: 'center', borderWidth: 1.5, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   quickText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: pad, paddingBottom: spacing.sm },
   addShow: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

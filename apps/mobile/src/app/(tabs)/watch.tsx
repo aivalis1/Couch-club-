@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { FlatList, ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
