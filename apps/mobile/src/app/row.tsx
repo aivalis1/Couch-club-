@@ -122,6 +122,13 @@ export default function RowSetup() {
               onPress={() => setStep(2)}
               style={styles.gap}
             />
+            {existing ? null : (
+              <>
+                <Text style={[styles.label, styles.gap]}>Or follow sports instead</Text>
+                <FocusButton label="Make a live sports row" onPress={() => router.replace('/sports-row')} />
+                <Text style={styles.help}>Games on right now on your apps, with the sports, leagues and teams you pick first.</Text>
+              </>
+            )}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">

@@ -59,6 +59,15 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - On **Watch**, the All view shows your teams' games that are on now and your teams; the Sports chip adds what's coming up in the next two weeks.
 - The `sports` Edge Function talks to TheSportsDB (the free key works; set `THESPORTSDB_KEY` for the paid one, which adds live scores). Migration `20261208000003_team_follows.sql` stores the teams each person follows.
 
+## Live sports rows
+
+Every account gets a **Live sports** row on Watch: games on right now, with the teams they follow first. **Edit** on it (or **New row > Make a live sports row**) saves their own version with their picks.
+
+- Before making it, pick the **sports**, **leagues** (in order) and **teams** that matter; the teams you follow start ticked. The row lists games on now, then ones starting in the next three hours: your teams first, then your leagues in the order you picked them, then your sports, then everything else (or nothing else, with **Only my picks**).
+- Each game shows the score and clock, and which of your apps has it (**Watch on Peacock**). With services ticked the row starts on **Your apps**, which hides games known to be on apps you don't have (your teams always stay); **Everywhere** shows them all. It checks for new games and scores every minute.
+- Games come from ESPN's public scoreboard feed (no key), through the `sports` function's new `live` action (`_shared/liveSports.ts`), cached a minute per league. The channels it lists are US ones; `sportsWatch.ts` turns them into apps, including live TV apps (YouTube TV, Fubo, Sling).
+- The row is a shelf whose `rules` say `{type: 'live-sports', ...}`, so no migration. Redeploy with `supabase functions deploy sports`.
+
 ## New design: stage 4 (TV)
 
 - **Sign in with your phone**: the TV shows a QR code and an 8-letter code. Scan it, or open Profile > Link a TV on the phone and type it, and the TV signs in. Email sign-in is still there as a fallback.

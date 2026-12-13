@@ -54,7 +54,7 @@ export default function AddToRow() {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.help}>Tick the rows it belongs on. It shows up in that row and helps pick what comes next.</Text>
         {watch.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
-        {watch.rows.map((row) => {
+        {watch.rows.filter((row) => !row.live).map((row) => {
           const on = row.seeds.some((s) => refKey(s) === key);
           return (
             <Pressable

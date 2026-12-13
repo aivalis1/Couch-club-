@@ -20,6 +20,8 @@ export interface Shelf {
   id: string;
   name: string;
   position: number;
+  /** A live sports row's picks (see liveSports.ts); unset on title rows. */
+  rules?: unknown;
   items: BoardTitle[];
 }
 

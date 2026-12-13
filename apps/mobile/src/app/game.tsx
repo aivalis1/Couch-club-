@@ -10,7 +10,8 @@ import { bigScreen } from '@/lib/layout';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import type { Fixture } from '@/lib/sportsApi';
-import { gameSearchUrl, gameServices, serviceUrls } from '@/lib/sportsWatch';
+import type { LiveGame } from '@/lib/liveSports';
+import { gameSearchUrl, gameServiceOptions, serviceUrls } from '@/lib/sportsWatch';
 import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = bigScreen;
@@ -19,7 +20,7 @@ const isTV = bigScreen;
 export default function GameScreen() {
   const { g } = useLocalSearchParams<{ g?: string }>();
   const profile = useProfile();
-  let game: Fixture | undefined;
+  let game: (Fixture & Partial<Pick<LiveGame, 'broadcasts' | 'clock'>>) | undefined;
   try {
     game = g ? (JSON.parse(g) as Fixture) : undefined;
   } catch {
@@ -35,7 +36,8 @@ export default function GameScreen() {
   }
 
   const live = game.status === 'live';
-  const options = gameServices(game.leagueName, profile.data?.myServices ?? []);
+  const options = gameServiceOptions(game, profile.data?.myServices ?? []);
+  const channels = game.broadcasts ?? [];
   const mine = options.filter((o) => o.mine);
   const others = options.filter((o) => !o.mine);
   const open = (urls: string[]) => void openFirst(urls);
@@ -52,7 +54,8 @@ export default function GameScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={`${game.homeTeamName} v ${game.awayTeamName}`} subtitle={game.leagueName} />
       <ScrollView contentContainerStyle={styles.body}>
-        <GameCard game={game} live={live} />
+        <GameCard game={game} live={live} clock={game.clock} />
+        {channels.length ? <Text style={styles.help}>On TV in the US: {channels.join(', ')}</Text> : null}
 
         {mine.length ? (
           <>
@@ -63,13 +66,15 @@ export default function GameScreen() {
 
         {others.length ? (
           <>
-            <Text style={styles.label}>{mine.length ? 'ALSO SHOWS GAMES' : `WHERE ${game.leagueName?.toUpperCase() ?? 'IT'} STREAMS`}</Text>
+            <Text style={styles.label}>{mine.length ? (channels.length ? 'ALSO HAS IT' : 'ALSO SHOWS GAMES') : channels.length ? 'WHERE IT’S ON' : `WHERE ${game.leagueName?.toUpperCase() ?? 'IT'} STREAMS`}</Text>
             {others.map((o) => watchButton(o, !mine.length && o === others[0]))}
           </>
         ) : null}
 
         <Text style={styles.help}>
-          {options.length > 1
+          {channels.length
+            ? 'Not on your apps, or watching outside the US? Look up who has this game:'
+            : options.length > 1
             ? `Each ${game.leagueName ?? 'league'} game airs on one of these, and it changes week to week. Not sure which? Look it up:`
             : options.length
             ? 'Not showing there? Look up who has this game:'

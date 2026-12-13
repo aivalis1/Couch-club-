@@ -1,5 +1,6 @@
 import type { BoardTitle, Category } from './board';
 import { posterUrl, type SearchResult } from './catalog';
+import { parseRules, type LiveSportsRules } from './liveRules';
 
 /** A show or film as TMDB knows it: enough to open it, save it or get picks from it. */
 export type TitleRef = Pick<SearchResult, 'kind' | 'externalId'>;
@@ -40,6 +41,8 @@ export interface WatchRow {
   categoryId: string;
   categoryName: string;
   seeds: PickTitle[];
+  /** Set when this is a live sports row: games on now instead of picks. */
+  live?: LiveSportsRules;
 }
 
 /** Every shelf becomes a row, in category then shelf order. */
@@ -55,6 +58,7 @@ export function toWatchRows(categories: Category[]): WatchRow[] {
           categoryId: c.id,
           categoryName: c.name,
           seeds: s.items.map(fromBoardTitle).filter((t): t is PickTitle => !!t),
+          ...(parseRules(s.rules) ? { live: parseRules(s.rules) } : {}),
         })),
     );
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from './auth';
+import type { LiveGame } from './liveSports';
 import { requireSupabase, supabase } from './supabase';
 
 export interface Team {
@@ -163,4 +164,16 @@ export function kickoffLabel(iso: string, now = new Date()): string {
 /** The score line for a finished or live game, or undefined before it starts. */
 export function scoreLine(f: Pick<Fixture, 'homeScore' | 'awayScore'>): string | undefined {
   return f.homeScore == null || f.awayScore == null ? undefined : `${f.homeScore} - ${f.awayScore}`;
+}
+
+/** Games on now and starting in the next three hours, in these leagues, with the channels showing them. Checked every minute. */
+export function useLiveGames(leagueIds: string[], enabled = true) {
+  const ids = [...leagueIds].sort();
+  return useQuery({
+    queryKey: ['live-games', ids.join(',')],
+    enabled: !!supabase && enabled && ids.length > 0,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    queryFn: () => sports<{ live: LiveGame[]; soon: LiveGame[] }>({ action: 'live', leagues: ids }),
+  });
 }
