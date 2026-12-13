@@ -141,11 +141,17 @@ const boards = new Map<string, { at: number; games: Promise<LiveGame[]> }>();
 function leagueGames(fetchFn: FetchFn, league: LiveLeague, now: number): Promise<LiveGame[]> {
   const hit = boards.get(league.id);
   if (hit && now - hit.at < CACHE_MS) return hit.games;
-  const games = fetchFn(`${BASE}/${league.path}/scoreboard`, { headers: { Accept: 'application/json' } })
+  const games = fetchFn(`${BASE}/${league.path}/scoreboard`, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; CouchClub/1.0)' } })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`espn ${r.status}`))))
-    .then((body) => parseScoreboard(body, league));
+    .then((body) => {
+      if (!Array.isArray((body as { events?: unknown } | null)?.events)) throw new Error('no events in the answer');
+      return parseScoreboard(body, league);
+    });
   // A failed league is retried on the next request, and doesn't sink the others.
-  games.catch(() => boards.delete(league.id));
+  games.catch((err) => {
+    console.error('live scores failed', league.id, err instanceof Error ? err.message : err);
+    boards.delete(league.id);
+  });
   boards.set(league.id, { at: now, games });
   return games.catch(() => []);
 }
