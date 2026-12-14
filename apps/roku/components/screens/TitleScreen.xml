@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A show or film: where to watch (your apps first), and Save, Loved it, Not for me, and telling friends. -->
+<component name="TitleScreen" extends="Group">
+  <interface>
+    <field id="item" type="assocarray" onChange="load" />
+    <function name="focusIn" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/TitleScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
+    <Poster uri="pkg:/images/hero_fade.png" width="1920" height="1080" />
+    <Poster id="poster" translation="[1440,140]" width="340" height="510" loadDisplayMode="scaleToZoom" />
+    <Group translation="[120,140]">
+      <Label id="name" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" width="1250" wrap="true" maxLines="2" />
+      <Label id="meta" translation="[0,150]" font="font:SmallSystemFont" color="0xA9A39CFF" width="1250" />
+      <Label id="overview" translation="[0,200]" font="font:SmallSystemFont" color="0xF4F1ECFF" width="1150" wrap="true" maxLines="5" lineSpacing="6" />
+      <Label id="watchLabel" translation="[0,430]" font="font:MediumBoldSystemFont" color="0x3FD6B2FF" width="1250" />
+      <Label id="alsoOn" translation="[0,486]" font="font:SmallestSystemFont" color="0xA9A39CFF" width="1250" />
+      <ButtonRow id="buttons" translation="[0,560]" />
+      <Label id="status" translation="[0,670]" font="font:SmallSystemFont" color="0xF4F1ECFF" width="1600" wrap="true" maxLines="2" />
+    </Group>
+    <Label id="credit" translation="[120,1010]" font="font:SmallestSystemFont" color="0x77716BFF" width="1700"
+      text="Where-to-watch data from JustWatch, through TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB." />
+  </children>
+</component>

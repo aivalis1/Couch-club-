@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Search: a title's name, or a mood like "funny sci-fi". -->
+<component name="SearchScreen" extends="Group">
+  <interface>
+    <function name="focusIn" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Rows.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/SearchScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Label text="Search" translation="[120,150]" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label translation="[120,230]" width="600" wrap="true" font="font:SmallSystemFont" color="0xA9A39CFF"
+      text="A show or film, or what you're in the mood for, like funny sci-fi." />
+    <MiniKeyboard id="keyboard" translation="[120,320]" />
+    <Label id="hint" translation="[760,320]" width="1050" wrap="true" font="font:MediumSystemFont" color="0xA9A39CFF" />
+    <RowList id="rows" translation="[760,300]" />
+    <Timer id="debounce" duration="0.6" repeat="false" />
+  </children>
+</component>

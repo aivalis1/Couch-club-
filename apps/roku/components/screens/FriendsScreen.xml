@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Friends: what friends are watching and recommending, and what they loved lately. -->
+<component name="FriendsScreen" extends="Group">
+  <interface>
+    <function name="focusIn" />
+    <function name="reload" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/FriendsScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Label text="Friends" translation="[210,150]" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label translation="[210,230]" width="1500" font="font:SmallSystemFont" color="0xA9A39CFF"
+      text="What your friends are watching and loving. Post, comment and add friends on your phone." />
+    <Label id="message" translation="[210,330]" width="1400" wrap="true" font="font:MediumSystemFont" color="0xF4F1ECFF" />
+    <MarkupList id="list" translation="[210,310]" itemComponentName="PostItem" itemSize="[1500,210]" itemSpacing="[0,24]"
+      numRows="3" vertFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/ring.9.png" drawFocusFeedback="true" />
+    <Timer id="timer" duration="60" repeat="true" />
+  </children>
+</component>

@@ -23,6 +23,28 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --ci
 
+  roku:
+    name: Roku channel
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/roku
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/roku/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: couch-club-roku
+          path: apps/roku/out/couch-club-roku.zip
+
   providers:
     name: Provider adapters
     runs-on: ubuntu-latest

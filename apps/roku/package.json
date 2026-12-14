@@ -1,0 +1,17 @@
+{
+  "name": "@couch-club/roku",
+  "private": true,
+  "version": "1.0.1",
+  "description": "Couch Club for Roku TV (BrightScript and SceneGraph)",
+  "scripts": {
+    "check": "bsc --project bsconfig.json && bslint --project bsconfig.json",
+    "package": "bsc --project bsconfig.json --create-package --out-file out/couch-club-roku.zip",
+    "test": "node tests/qr.test.mjs"
+  },
+  "devDependencies": {
+    "@rokucommunity/bslint": "^0.8.0",
+    "brighterscript": "^0.70.0",
+    "brs-node": "^2.7.3",
+    "jsqr": "^1.4.0"
+  }
+}

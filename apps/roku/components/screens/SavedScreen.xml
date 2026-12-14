@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Saved: what you're watching, what you saved, and what you loved. -->
+<component name="SavedScreen" extends="Group">
+  <interface>
+    <function name="focusIn" />
+    <function name="reload" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Rows.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/SavedScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Label text="Saved" translation="[120,150]" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label id="message" translation="[120,260]" width="1400" wrap="true" font="font:MediumSystemFont" color="0xA9A39CFF"
+      text="Nothing saved yet. Press Save or Loved it on any show or film, and it shows up here." />
+    <RowList id="rows" translation="[120,250]" />
+  </children>
+</component>

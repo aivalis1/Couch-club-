@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The menu along the top: Home, Friends, Search, Saved, Profile. Left and right switch pages. -->
+<component name="NavBar" extends="Group">
+  <interface>
+    <field id="selected" type="string" value="home" alwaysNotify="true" />
+    <field id="enter" type="boolean" alwaysNotify="true" />
+    <function name="focusIn" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/widgets/NavBar.brs" />
+</component>

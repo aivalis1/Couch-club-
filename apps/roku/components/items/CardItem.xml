@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One tile in a row: a poster, or a game card with teams, score and clock. -->
+<component name="CardItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="show" />
+    <field id="width" type="float" onChange="size" />
+    <field id="height" type="float" onChange="size" />
+    <field id="focusPercent" type="float" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/items/CardItem.brs" />
+  <children>
+    <Poster id="fallback" uri="pkg:/images/card.9.png" blendColor="0x2A2725FF">
+      <Label id="fallbackText" translation="[12,12]" wrap="true" horizAlign="center" vertAlign="center" color="0xF4F1ECFF" font="font:SmallBoldSystemFont" />
+    </Poster>
+    <Poster id="poster" loadDisplayMode="scaleToZoom" />
+    <Group id="game" visible="false">
+      <Poster id="gameBg" uri="pkg:/images/card.9.png" blendColor="0x2A2725FF" />
+      <Label id="when" translation="[24,20]" font="font:SmallestBoldSystemFont" />
+      <Label id="league" translation="[24,52]" font="font:SmallestSystemFont" color="0xA9A39CFF" />
+      <Label id="home" translation="[24,92]" font="font:SmallBoldSystemFont" color="0xF4F1ECFF" />
+      <Label id="score" translation="[24,112]" horizAlign="right" font="font:MediumBoldSystemFont" color="0xF4F1ECFF" />
+      <Label id="away" translation="[24,136]" font="font:SmallBoldSystemFont" color="0xF4F1ECFF" />
+      <Label id="footer" translation="[24,196]" font="font:SmallestBoldSystemFont" color="0xFF6B5EFF" />
+    </Group>
+  </children>
+</component>

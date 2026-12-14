@@ -1,0 +1,8 @@
+{
+  "rootDir": ".",
+  "files": ["manifest", "source/**/*", "components/**/*", "images/**/*"],
+  "stagingDir": "build/staging",
+  "retain-staging-dir": false,
+  "createPackage": false,
+  "diagnosticFilters": []
+}

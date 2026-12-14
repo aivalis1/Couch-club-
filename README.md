@@ -9,6 +9,7 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 | Path | What it is |
 | --- | --- |
 | `apps/mobile` | The Expo app (React Native with `react-native-tvos`, Expo Router) |
+| `apps/roku` | The Roku channel (BrightScript and SceneGraph), on the same backend; see `apps/roku/README.md` |
 | `supabase/migrations` | Database schema and row-level security |
 | `supabase/functions` | Edge Functions; `_shared/providers` holds the data-source adapters |
 | `supabase/tests` | Access-rule tests that run on plain Postgres 16 |
@@ -76,6 +77,12 @@ Every account gets a **Live sports** row on Watch: games on right now, with the 
 - On a title, the TV asks **Tell your friends you're watching?** and posts it in one press.
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
+
+## Roku
+
+Couch Club also runs on Roku, as its own channel in `apps/roku` (Roku can't run React Native). It has the TV app's sign-in with your phone (QR code and 8-letter code), Home with the top pick, Live sports, Continue watching, Watchlist, Popular with friends, Trending and your Watch rows, title and game pages, Friends, Search, Saved and Profile, and Send to TV. Watch opens the streaming service's own Roku channel. The TV's QR code opens couchclubtv.com/link-tv, so it works on any phone, and the website brings you back to it after signing in.
+
+A change to a feature on the TV should be made in `apps/roku` too. Build and side-load steps are in `apps/roku/README.md`.
 
 ## Search by mood
 

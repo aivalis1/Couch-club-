@@ -1,13 +1,15 @@
 import { Platform } from 'react-native';
 
 /**
- * On the website, someone who opens a shared link (like /title?kind=show&id=1)
- * before signing in lands back on it once they sign in.
+ * On the website, someone who opens a shared link (like /title?kind=show&id=1),
+ * or a TV's sign-in QR code (/link-tv?code=K7Q4MDX2), before signing in lands
+ * back on it once they sign in.
  */
 const KEY = 'couchclub.returnTo';
 
-/** Only shared title pages are remembered, and only as a path on this site. */
+/** Only shared title pages and TV sign-in links are remembered, and only as a path on this site. */
 export function shareablePath(path: string): string | null {
+  if (/^\/link-tv\?code=[A-Za-z0-9]{1,12}$/.test(path)) return path;
   return /^\/title\?[\w%=&.+-]*$/.test(path) ? path : null;
 }
 
