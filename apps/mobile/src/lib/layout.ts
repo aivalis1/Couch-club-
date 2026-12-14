@@ -1,7 +1,16 @@
 import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 
-/** A real TV (Apple TV or Google TV), with a remote. */
+/** A real TV (Apple TV, Fire TV or Google TV), with a remote. */
 export const realTV = Platform.isTV;
+
+/** An Apple TV. */
+export const appleTV = realTV && Platform.OS === 'ios';
+
+/** An Android TV: Fire TV or Google TV. */
+export const androidTV = realTV && Platform.OS === 'android';
+
+/** How the TV opens streaming apps (see watchUrls): false off a TV. */
+export const tvLinks: boolean | 'android' = androidTV ? 'android' : realTV;
 
 /** A computer's browser window: wide enough for the TV layout. Decided when the site loads. */
 export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >= 900;
@@ -24,9 +33,18 @@ const DESIGN_WIDTH = 1600;
 const MAX_ZOOM = 0.8;
 /**
  * On a TV the whole app is drawn larger, so it reads from the couch like the
- * streaming apps do: about 1370 of the app's units across a 1920-wide screen.
+ * streaming apps do: about 1370 of the app's units across the screen. The
+ * Apple TV is 1920 points wide (a zoom of 1.4); a Fire TV or Google TV is
+ * usually 960 wide in Android's units, so the app is drawn smaller there to
+ * come out the same size.
  */
-export const TV_ZOOM = 1.4;
+const TV_CANVAS_WIDTH = 1370;
+function tvZoom() {
+  const { width, height } = Dimensions.get('window');
+  const across = Math.max(width, height);
+  return across > 0 ? across / TV_CANVAS_WIDTH : 1.4;
+}
+export const TV_ZOOM = realTV ? tvZoom() : 1;
 let zoom = realTV ? TV_ZOOM : 1;
 
 /**

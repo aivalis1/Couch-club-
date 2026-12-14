@@ -50,7 +50,9 @@
     "tv:build": "EXPO_TV=1 eas build --platform ios --profile production_tv --auto-submit",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "eas-build-pre-install": "node scripts/tv-skip-updates.js"
+    "eas-build-pre-install": "node scripts/tv-skip-updates.js",
+    "firetv:build": "EXPO_TV=1 eas build --platform android --profile firetv",
+    "firetv:release": "EXPO_TV=1 eas build --platform android --profile production_firetv"
   },
   "private": true,
   "jest": {

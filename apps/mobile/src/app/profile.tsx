@@ -155,7 +155,7 @@ export default function ProfileScreen() {
             <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>Link a TV</Text>
-                <Text style={styles.muted}>Sign in on Apple TV or Google TV with the code on screen</Text>
+                <Text style={styles.muted}>Sign in on Apple TV or Fire TV with the code on screen</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
