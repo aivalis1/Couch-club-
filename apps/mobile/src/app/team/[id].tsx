@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';

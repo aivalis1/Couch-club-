@@ -1,6 +1,6 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/Logo';
@@ -24,11 +24,16 @@ import {
 import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 import { bigScreen, realTV } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
+
+// Sign in with Apple isn't part of the Apple TV app.
+const AppleAuthentication = (Platform.isTV ? null : require('expo-apple-authentication')) as typeof import('expo-apple-authentication');
 
 const isTV = bigScreen;
 type Mode = 'password' | 'create' | 'reset' | 'code';
 
 export default function SignIn() {
+  markOnce('5 sign-in screen');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPasswordText] = useState('');
@@ -200,13 +205,20 @@ export default function SignIn() {
                   disabled={!!busy}
                   style={styles.gap}
                 />
-                {!realTV ? (
+                {realTV ? (
+                  // A TV signs in with an emailed code by default; a password works too
+                  // (App Review signs in with a demo account that has no inbox to read).
+                  <View style={styles.row}>
+                    {mode === 'code' ? <FocusButton label="Use a password instead" size="small" variant="ghost" onPress={() => switchMode('password')} /> : null}
+                    {mode === 'password' ? <FocusButton label="Email me a code instead" size="small" variant="ghost" onPress={() => switchMode('code')} /> : null}
+                  </View>
+                ) : (
                   <View style={styles.row}>
                     {mode === 'password' ? <FocusButton label="Forgot password?" size="small" variant="ghost" onPress={() => switchMode('reset')} /> : null}
                     {mode !== 'password' ? <FocusButton label="Back to sign in" size="small" variant="ghost" onPress={() => switchMode('password')} /> : null}
                     {mode !== 'code' ? <FocusButton label="Email me a code instead" size="small" variant="ghost" onPress={() => switchMode('code')} /> : null}
                   </View>
-                ) : null}
+                )}
               </>
             ) : (
               <>

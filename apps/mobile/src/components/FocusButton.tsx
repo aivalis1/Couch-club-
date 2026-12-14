@@ -19,10 +19,12 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   /** An icon before the label. */
   icon?: ReactNode;
+  /** Called when the remote moves onto the button (TV). */
+  onFocus?: () => void;
 }
 
 /** A button that works with touch and with a TV remote (white outline when focused). */
-export function FocusButton({ label, onPress, variant = 'secondary', size = 'normal', disabled, busy, accessibilityLabel, preferFocus, style, icon }: Props) {
+export function FocusButton({ label, onPress, variant = 'secondary', size = 'normal', disabled, busy, accessibilityLabel, preferFocus, style, icon, onFocus }: Props) {
   const ink =
     variant === 'primary'
       ? colors.onAccent
@@ -43,7 +45,10 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       disabled={inactive}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        onFocus?.();
+      }}
       onBlur={() => setFocused(false)}
       hasTVPreferredFocus={preferFocus}
       style={({ pressed }) => [

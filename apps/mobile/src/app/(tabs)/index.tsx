@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -22,6 +24,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 import { bigScreen, feedColumn, landing, realTV } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -30,6 +33,7 @@ type Segment = 'feed' | 'groups';
 
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
+  markOnce('6 Friends screen');
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
   const unread = useUnreadGroups();

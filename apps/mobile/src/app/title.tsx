@@ -1,18 +1,21 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchUrls, type PickTitle } from '@/lib/watch';
+import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchOptions, watchUrls, type PickTitle, type WatchOption } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
+import { useAppleTvPage } from '@/lib/appleTv';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { bigScreen, realTV } from '@/lib/layout';
 
@@ -33,6 +36,9 @@ export default function TitlePage() {
   const rows = useWatchRows();
   const row = p.row ? rows.rows.find((r) => r.id === p.row) : undefined;
   const [error, setError] = useState<string | null>(null);
+  // The TV can only open apps that are installed and accept links.
+  const [cantOpen, setCantOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const sendToTv = useSendToTv();
   const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
@@ -48,10 +54,29 @@ export default function TitlePage() {
   };
   const watch = info.data ? bestWatchOption(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US') : undefined;
   const also = info.data ? serviceNames(info.data.offers) : [];
-  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink);
+  // When it plays in more than one place, the others get their own buttons.
+  const others = info.data ? watchOptions(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US').filter((o) => o.serviceId !== watch?.serviceId || o.provider !== watch?.provider).slice(0, 3) : [];
+  const serviceName = (o: WatchOption) => o.label.replace(/^(Watch on|On|Free on) /, '');
+  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink, realTV);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
     .join(' · ');
+  // On the TV, Prime Video, Max and the rest don't take links to a show, but
+  // Apple's TV app does and plays it in them. Netflix and YouTube aren't in it.
+  const viaAppleTv = realTV && !!watch?.serviceId && !['netflix', 'youtube'].includes(watch.serviceId);
+  const anyViaAppleTv = realTV && [watch, ...others].some((o) => !!o?.serviceId && !['netflix', 'youtube'].includes(o.serviceId));
+  const appleTvPage = useAppleTvPage(title.name, kind, title.year, anyViaAppleTv);
+  const openLinks = viaAppleTv && appleTvPage.data ? [appleTvPage.data, ...watchLinks] : watchLinks;
+  const linksFor = (o: WatchOption) => {
+    const urls = watchUrls(o, title.name, info.data?.watchLink, realTV);
+    const apple = realTV && appleTvPage.data && o.serviceId && !['netflix', 'youtube'].includes(o.serviceId);
+    return apple ? [appleTvPage.data!, ...urls] : urls;
+  };
+  const openOption = async (urls: string[]) => {
+    setCantOpen(false);
+    if (await openFirst(urls)) actions.startWatching.mutate({ title });
+    else setCantOpen(true);
+  };
   const report = { onError: (err: unknown) => setError(errorText(err)) };
   const art = backdropUrl(title.backdropPath) ?? pickPoster(title, 'w500');
 
@@ -74,27 +99,46 @@ export default function TitlePage() {
           {info.error ? <Notice text={errorText(info.error, 'Could not load the details.')} tone="error" /> : null}
 
           <View style={styles.mainButtons}>
-            {realTV ? (
-              <Text style={styles.tvWatch}>{watch ? `${watch.label}: open it in that app` : 'Not streaming on your services'}</Text>
-            ) : null}
-            {!realTV ? <FocusButton
+            <FocusButton
               label={watch?.label ?? 'Where to watch'}
               variant="primary"
               preferFocus
               disabled={!watchLinks.length}
-              onPress={() => {
-                openFirst(watchLinks);
-                actions.startWatching.mutate({ title });
-              }}
+              onPress={() => openOption(openLinks)}
               style={styles.grow}
-            /> : null}
-            {!realTV && info.data?.trailerKey ? (
+            />
+            {info.data?.trailerKey ? (
               <FocusButton
                 label="Trailer"
-                onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${info.data!.trailerKey}`)}
+                onPress={async () => {
+                  const key = info.data!.trailerKey;
+                  // On a TV the YouTube app plays it; there's no browser.
+                  if (!(await openFirst(realTV ? [`youtube://www.youtube.com/watch?v=${key}`] : [`https://www.youtube.com/watch?v=${key}`]))) setCantOpen(true);
+                }}
               />
             ) : null}
           </View>
+          {viaAppleTv && appleTvPage.data ? <Text style={styles.note}>Opens in Apple's TV app. Choose Play there to watch it in {watch?.label.replace(/^(Watch on|On|Free on) /, '')}.</Text> : null}
+          {others.length ? (
+            <FocusRow style={styles.marks}>
+              {others.map((o) => (
+                <FocusButton key={o.serviceId ?? o.provider} label={`Open in ${serviceName(o)}`} size="small" onPress={() => openOption(linksFor(o))} style={styles.mark} />
+              ))}
+            </FocusRow>
+          ) : null}
+          {/* If the app opens without the show, paste the name into its search. */}
+          {!realTV && watchLinks.length ? (
+            <FocusButton label={copied ? 'Copied' : 'Copy title'} size="small" variant="ghost" onPress={() => copyName(title.name).then(setCopied)} style={styles.copy} />
+          ) : null}
+          {realTV && watch && watch.serviceId !== 'netflix' ? (
+            <Text style={styles.note}>Didn't land on the show? Search for "{title.name}" in the app, or hold the Siri button and say it.</Text>
+          ) : null}
+          {realTV && watch?.serviceId === 'netflix' ? (
+            <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
+          ) : null}
+          {cantOpen ? (
+            <Notice text={`Couldn't open it from here. Open ${watch?.label.replace(/^Watch on /, '') ?? 'the app'} on your TV and search for "${title.name}".`} />
+          ) : null}
           {info.data && !watch ? <Text style={styles.note}>Not streaming in your country right now.</Text> : null}
           {watch?.abroad ? <Text style={styles.note}>Streams in {watch.abroad}. It may not play outside {watch.abroad}.</Text> : null}
           {watch && !watch.mine && !watch.abroad && profile.data?.myServices.length ? (
@@ -102,7 +146,7 @@ export default function TitlePage() {
           ) : null}
           {also.length ? <Text style={styles.note}>Streaming on {also.slice(0, 4).join(', ')}</Text> : null}
 
-          <View style={styles.marks}>
+          <FocusRow style={styles.marks}>
             {marks.watching ? (
               <FocusButton
                 label="Done watching"
@@ -160,7 +204,7 @@ export default function TitlePage() {
               }
               style={styles.mark}
             />
-          </View>
+          </FocusRow>
           {realTV ? (
             <View style={styles.tvPrompt}>
               <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>
@@ -202,6 +246,24 @@ export default function TitlePage() {
 
 const pad = isTV ? spacing.xl : spacing.md;
 
+/**
+ * Puts a title's name where it can be pasted into a streaming app's search.
+ * Browsers copy it straight away; on a phone the share sheet opens with Copy.
+ * Returns true once it is on the clipboard (browsers only).
+ */
+async function copyName(name: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    try {
+      await navigator.clipboard.writeText(name);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  await Share.share({ message: name });
+  return false;
+}
+
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingBottom: spacing.xl },
@@ -221,5 +283,6 @@ const styles = themed(() => ({
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   mark: { flexGrow: 1 },
+  copy: { alignSelf: 'flex-start' },
   overview: { color: colors.text, fontSize: isTV ? 24 : 15, lineHeight: isTV ? 34 : 22, marginTop: spacing.lg },
 }));

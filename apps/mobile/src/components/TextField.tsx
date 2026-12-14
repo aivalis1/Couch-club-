@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { forwardRef, useState, type ComponentRef } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
@@ -6,11 +6,15 @@ import { bigScreen, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 
-/** A text input styled for the dark theme, outlined when focused. */
-export function TextField({ style, onFocus, onBlur, ...props }: TextInputProps) {
+/**
+ * A text input styled for the dark theme, outlined when focused. On a TV it is
+ * always one line: a multi-line box can't be typed into with the remote.
+ */
+export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextInputProps>(function TextField({ style, onFocus, onBlur, ...props }, ref) {
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
+      ref={ref}
       placeholderTextColor={colors.textMuted}
       selectionColor={colors.accent}
       onFocus={(e) => {
@@ -23,9 +27,10 @@ export function TextField({ style, onFocus, onBlur, ...props }: TextInputProps) 
       }}
       style={[styles.input, focused && styles.focused, style]}
       {...props}
+      multiline={realTV ? false : props.multiline}
     />
   );
-}
+});
 
 const styles = themed(() => ({
   input: {
