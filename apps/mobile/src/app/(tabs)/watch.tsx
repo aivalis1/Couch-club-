@@ -21,7 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { emptyRules, leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
-import { useBoard, useBoardActions } from '@/lib/boardApi';
+import { useRowMove } from '@/lib/rowMove';
 import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -58,7 +58,10 @@ export default function Watch() {
       title="Watch"
       right={
         !configured ? null : isTV ? (
-          <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          <View style={styles.headButtons}>
+            {watch.rows.length > 1 ? <FocusButton label="Organize rows" size="small" variant="glass" onPress={() => router.push('/organize')} /> : null}
+            <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          </View>
         ) : (
           <>
             <IconButton icon="tv-outline" text="Link TV" label="Link a TV" onPress={() => router.push('/link-tv')} />
@@ -536,34 +539,15 @@ function QueueRow({
  * the whole group moves, so on Home the row always goes up or down a step.
  */
 function RowMover({ row, withinGroup }: { row: WatchRow; withinGroup: boolean }) {
-  const board = useBoard();
-  const { moveCategory, moveShelf } = useBoardActions();
-  const groups = board.data ?? [];
-  const gi = groups.findIndex((g) => g.id === row.categoryId);
-  const shelves = groups[gi]?.shelves ?? [];
-  const si = shelves.findIndex((s) => s.id === row.id);
-  if (gi < 0 || si < 0) return null;
-  const busy = moveCategory.isPending || moveShelf.isPending || board.isFetching;
-  const canMove = (delta: number) => {
-    const next = si + delta;
-    if (next >= 0 && next < shelves.length) return 'row';
-    const nextGroup = gi + delta;
-    return !withinGroup && nextGroup >= 0 && nextGroup < groups.length ? 'group' : null;
-  };
-  const move = (delta: number) => {
-    if (busy) return;
-    const how = canMove(delta);
-    if (how === 'row') moveShelf.mutate({ categoryId: row.categoryId, index: si, delta });
-    else if (how === 'group') moveCategory.mutate({ index: gi, delta });
-  };
+  const { canUp, canDown, busy, move } = useRowMove(row, withinGroup);
+  if (!canUp && !canDown) return null;
   // On a TV a button that turns disabled drops the remote's focus, so there
   // the arrows stay live and do nothing at the ends.
-  const off = (delta: number) => !realTV && (busy || !canMove(delta));
-  if (!canMove(-1) && !canMove(1)) return null;
+  const off = (can: boolean) => !realTV && (busy || !can);
   return (
     <>
-      <FocusButton label="↑" size="small" variant="ghost" disabled={off(-1)} onPress={() => move(-1)} accessibilityLabel={`Move ${row.name} up`} />
-      <FocusButton label="↓" size="small" variant="ghost" disabled={off(1)} onPress={() => move(1)} accessibilityLabel={`Move ${row.name} down`} />
+      <FocusButton label="↑" size="small" variant="ghost" disabled={off(canUp)} onPress={() => move(-1)} accessibilityLabel={`Move ${row.name} up`} />
+      <FocusButton label="↓" size="small" variant="ghost" disabled={off(canDown)} onPress={() => move(1)} accessibilityLabel={`Move ${row.name} down`} />
     </>
   );
 }
@@ -866,6 +850,7 @@ const styles = themed(() => ({
   heroButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroWatch: { flexGrow: isTV ? 0 : 1 },
   row: { marginTop: spacing.lg },
+  headButtons: { flexDirection: 'row', gap: spacing.sm },
   rowHead: {
     flexDirection: 'row',
     alignItems: 'center',
