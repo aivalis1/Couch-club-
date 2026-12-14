@@ -205,13 +205,20 @@ export default function SignIn() {
                   disabled={!!busy}
                   style={styles.gap}
                 />
-                {!realTV ? (
+                {realTV ? (
+                  // A TV signs in with an emailed code by default; a password works too
+                  // (App Review signs in with a demo account that has no inbox to read).
+                  <View style={styles.row}>
+                    {mode === 'code' ? <FocusButton label="Use a password instead" size="small" variant="ghost" onPress={() => switchMode('password')} /> : null}
+                    {mode === 'password' ? <FocusButton label="Email me a code instead" size="small" variant="ghost" onPress={() => switchMode('code')} /> : null}
+                  </View>
+                ) : (
                   <View style={styles.row}>
                     {mode === 'password' ? <FocusButton label="Forgot password?" size="small" variant="ghost" onPress={() => switchMode('reset')} /> : null}
                     {mode !== 'password' ? <FocusButton label="Back to sign in" size="small" variant="ghost" onPress={() => switchMode('password')} /> : null}
                     {mode !== 'code' ? <FocusButton label="Email me a code instead" size="small" variant="ghost" onPress={() => switchMode('code')} /> : null}
                   </View>
-                ) : null}
+                )}
               </>
             ) : (
               <>
