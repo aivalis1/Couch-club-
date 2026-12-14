@@ -83,6 +83,7 @@ export default function Watch() {
         {configured && active !== 'all' && active !== SPORTS ? (
           <Chip label="+ Subcategory" on={false} onPress={() => router.push({ pathname: '/row', params: { category: active } })} />
         ) : null}
+        {configured && watch.rows.length > 1 ? <Chip label="Organize rows" on={false} onPress={() => router.push('/organize')} /> : null}
         </ScrollView>
       </FocusRow>
     ) : null;

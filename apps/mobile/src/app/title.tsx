@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -38,6 +38,7 @@ export default function TitlePage() {
   const [error, setError] = useState<string | null>(null);
   // The TV can only open apps that are installed and accept links.
   const [cantOpen, setCantOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const sendToTv = useSendToTv();
   const hasTv = useHasLinkedTv();
   const tellFriends = useShare();
@@ -124,6 +125,13 @@ export default function TitlePage() {
                 <FocusButton key={o.serviceId ?? o.provider} label={`Open in ${serviceName(o)}`} size="small" onPress={() => openOption(linksFor(o))} style={styles.mark} />
               ))}
             </FocusRow>
+          ) : null}
+          {/* If the app opens without the show, paste the name into its search. */}
+          {!realTV && watchLinks.length ? (
+            <FocusButton label={copied ? 'Copied' : 'Copy title'} size="small" variant="ghost" onPress={() => copyName(title.name).then(setCopied)} style={styles.copy} />
+          ) : null}
+          {realTV && watch && watch.serviceId !== 'netflix' ? (
+            <Text style={styles.note}>Didn't land on the show? Search for "{title.name}" in the app, or hold the Siri button and say it.</Text>
           ) : null}
           {realTV && watch?.serviceId === 'netflix' ? (
             <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
@@ -238,6 +246,24 @@ export default function TitlePage() {
 
 const pad = isTV ? spacing.xl : spacing.md;
 
+/**
+ * Puts a title's name where it can be pasted into a streaming app's search.
+ * Browsers copy it straight away; on a phone the share sheet opens with Copy.
+ * Returns true once it is on the clipboard (browsers only).
+ */
+async function copyName(name: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    try {
+      await navigator.clipboard.writeText(name);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  await Share.share({ message: name });
+  return false;
+}
+
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingBottom: spacing.xl },
@@ -257,5 +283,6 @@ const styles = themed(() => ({
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   mark: { flexGrow: 1 },
+  copy: { alignSelf: 'flex-start' },
   overview: { color: colors.text, fontSize: isTV ? 24 : 15, lineHeight: isTV ? 34 : 22, marginTop: spacing.lg },
 }));
