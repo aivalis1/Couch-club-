@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { emptyRules, leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
+import { useBoard, useBoardActions } from '@/lib/boardApi';
 import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -529,6 +530,44 @@ function QueueRow({
   );
 }
 
+/**
+ * Up and down arrows on a row's header, to put Home in your own order. A row
+ * moves within its group (a chip along the top); at the edge of its group,
+ * the whole group moves, so on Home the row always goes up or down a step.
+ */
+function RowMover({ row, withinGroup }: { row: WatchRow; withinGroup: boolean }) {
+  const board = useBoard();
+  const { moveCategory, moveShelf } = useBoardActions();
+  const groups = board.data ?? [];
+  const gi = groups.findIndex((g) => g.id === row.categoryId);
+  const shelves = groups[gi]?.shelves ?? [];
+  const si = shelves.findIndex((s) => s.id === row.id);
+  if (gi < 0 || si < 0) return null;
+  const busy = moveCategory.isPending || moveShelf.isPending || board.isFetching;
+  const canMove = (delta: number) => {
+    const next = si + delta;
+    if (next >= 0 && next < shelves.length) return 'row';
+    const nextGroup = gi + delta;
+    return !withinGroup && nextGroup >= 0 && nextGroup < groups.length ? 'group' : null;
+  };
+  const move = (delta: number) => {
+    if (busy) return;
+    const how = canMove(delta);
+    if (how === 'row') moveShelf.mutate({ categoryId: row.categoryId, index: si, delta });
+    else if (how === 'group') moveCategory.mutate({ index: gi, delta });
+  };
+  // On a TV a button that turns disabled drops the remote's focus, so there
+  // the arrows stay live and do nothing at the ends.
+  const off = (delta: number) => !realTV && (busy || !canMove(delta));
+  if (!canMove(-1) && !canMove(1)) return null;
+  return (
+    <>
+      <FocusButton label="↑" size="small" variant="ghost" disabled={off(-1)} onPress={() => move(-1)} accessibilityLabel={`Move ${row.name} up`} />
+      <FocusButton label="↓" size="small" variant="ghost" disabled={off(1)} onPress={() => move(1)} accessibilityLabel={`Move ${row.name} down`} />
+    </>
+  );
+}
+
 function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }) {
   const picks = useRowPicks(row);
   const { round, refresh, startOver } = picks.more;
@@ -552,6 +591,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
         {row.seeds.length && picks.data ? (
           <RefreshButton name={row.name} busy={loadingNew} ended={ended} onRefresh={() => refresh(picks.data ?? [])} onStartOver={startOver} />
         ) : null}
+        <RowMover row={row} withinGroup={!showCategory} />
         <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
       </View>
       {row.seeds.length === 0 ? (
