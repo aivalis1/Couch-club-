@@ -118,11 +118,87 @@ export function usePeopleSuggestions() {
   });
 }
 
+// ---------- People you may know ----------
+
+/** What the server says you have in common with someone (people_you_may_know). */
+export interface InCommon {
+  mutual_friends: number;
+  mutual_name: string | null;
+  shared_groups: number;
+  group_name: string | null;
+  shared_teams: number;
+  team_name: string | null;
+  shared_loves: number;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One short line on why someone is suggested: mutual friends first, then groups, teams and shows. */
+export function suggestionReason(c: InCommon): string {
+  if (c.mutual_friends > 0) {
+    const first = c.mutual_name?.trim().split(/\s+/)[0];
+    if (!first) return plural(c.mutual_friends, 'mutual friend');
+    if (c.mutual_friends === 1) return `Friends with ${first}`;
+    return `Friends with ${first} and ${plural(c.mutual_friends - 1, 'other')}`;
+  }
+  if (c.shared_groups > 0) return c.shared_groups === 1 && c.group_name ? `In ${c.group_name} with you` : `In ${plural(c.shared_groups, 'group')} with you`;
+  if (c.shared_teams > 0) return c.shared_teams === 1 && c.team_name ? `Also follows ${c.team_name}` : `Follows ${c.shared_teams} of your teams`;
+  if (c.shared_loves > 0) return c.shared_loves === 1 ? 'Loved a show you loved' : `Loved ${c.shared_loves} shows you loved`;
+  return 'New on Couch Club';
+}
+
+export interface Suggestion {
+  person: Person;
+  reason: string;
+}
+
+export const suggestionsKey = ['friend-suggestions'] as const;
+
+/** People you may know: friends of friends, people in your groups, fans of your teams, and people who love what you love. */
+export function useFriendSuggestions() {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...suggestionsKey, me],
+    enabled: !!supabase && !!me,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<Suggestion[]> => {
+      const { data, error } = await requireSupabase().rpc('people_you_may_know', { p_limit: 20 });
+      if (error) throw error;
+      const rows = (data ?? []) as (InCommon & { user_id: string })[];
+      const byId = await people(rows.map((r) => r.user_id));
+      return rows.flatMap((r) => {
+        const person = byId.get(r.user_id);
+        return person ? [{ person, reason: suggestionReason(r) }] : [];
+      });
+    },
+  });
+}
+
+/** Hide someone from People you may know for good. */
+export function useHideSuggestion() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await requireSupabase().from('friend_suggestion_hides').insert({ user_id: me, hidden_id: id });
+      if (error && (error as { code?: string }).code !== '23505') throw error;
+    },
+    onMutate: (id: string) => {
+      queryClient.setQueriesData<Suggestion[]>({ queryKey: suggestionsKey }, (old) => old?.filter((s) => s.person.id !== id));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: suggestionsKey }),
+  });
+}
+
 export function useFriendActions() {
   const queryClient = useQueryClient();
   const me = useMe();
   const refresh = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: friendsKey }), queryClient.invalidateQueries({ queryKey: feedKey })]);
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: friendsKey }),
+      queryClient.invalidateQueries({ queryKey: feedKey }),
+      queryClient.invalidateQueries({ queryKey: suggestionsKey }),
+    ]);
   const db = () => requireSupabase();
   const check = async (op: PromiseLike<{ error: unknown }>) => {
     const { error } = await op;

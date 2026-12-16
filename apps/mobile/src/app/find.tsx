@@ -9,7 +9,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
-import { useFriendActions, useFriends, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
+import { useFriendActions, useFriendSuggestions, useFriends, useHideSuggestion, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
 import { useBlockedIds } from '@/lib/safetyApi';
 import { inviteText, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -17,12 +17,14 @@ import { bigScreen, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 
-/** Find friends: requests waiting for you, search by name, invite people who aren't on Couch Club yet. */
+/** Find friends: requests waiting for you, search by name, people you may know, invite people who aren't on Couch Club yet. */
 export default function FindFriends() {
   const [query, setQuery] = useState('');
   const friends = useFriends();
   const search = usePeopleSearch(query);
-  const suggestions = usePeopleSuggestions();
+  const newest = usePeopleSuggestions();
+  const mayKnow = useFriendSuggestions();
+  const hide = useHideSuggestion();
   const actions = useFriendActions();
   const blockedIds = useBlockedIds();
   const open = (p: Person) => () => router.push({ pathname: '/person', params: { id: p.id } });
@@ -42,6 +44,11 @@ export default function FindFriends() {
       return <FocusButton label="Accept" size="small" variant="primary" onPress={() => actions.accept.mutate(p.id, report)} />;
     return <FocusButton label="Add" size="small" variant="primary" onPress={() => actions.request.mutate(p.id, report)} />;
   };
+
+  const isOpen = (p: Person) => status(p) === 'none' && !blockedIds.has(p.id);
+  const known = (mayKnow.data ?? []).filter((s) => isOpen(s.person));
+  const knownIds = new Set(known.map((s) => s.person.id));
+  const fresh = (newest.data ?? []).filter((p) => isOpen(p) && !knownIds.has(p.id)).slice(0, known.length ? 10 : 20);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -80,15 +87,38 @@ export default function FindFriends() {
           </>
         ) : null}
 
-        {query.trim().length < 2 && suggestions.data?.some((p) => status(p) === 'none' && !blockedIds.has(p.id)) ? (
+        {query.trim().length < 2 && known.length ? (
           <>
-            <Text style={styles.label}>PEOPLE ON COUCH CLUB</Text>
-            {suggestions.data
-              .filter((p) => status(p) === 'none' && !blockedIds.has(p.id))
-              .slice(0, 20)
-              .map((p) => (
-                <PersonRow key={p.id} person={p} onPress={open(p)} right={actionFor(p)} />
-              ))}
+            <Text style={styles.label}>PEOPLE YOU MAY KNOW</Text>
+            {known.map((s) => (
+              <PersonRow
+                key={s.person.id}
+                person={s.person}
+                subtitle={s.reason}
+                onPress={open(s.person)}
+                right={
+                  <View style={styles.pair}>
+                    {actionFor(s.person)}
+                    <FocusButton
+                      label="✕"
+                      accessibilityLabel={`Don't suggest ${s.person.name}`}
+                      size="small"
+                      variant="ghost"
+                      onPress={() => hide.mutate(s.person.id, report)}
+                    />
+                  </View>
+                }
+              />
+            ))}
+          </>
+        ) : null}
+
+        {query.trim().length < 2 && fresh.length ? (
+          <>
+            <Text style={styles.label}>NEW ON COUCH CLUB</Text>
+            {fresh.map((p) => (
+              <PersonRow key={p.id} person={p} onPress={open(p)} right={actionFor(p)} />
+            ))}
           </>
         ) : null}
 

@@ -372,4 +372,43 @@ update library_entries set favorite = false where user_id = auth.uid();
 select pg_temp.expect_eq((select count(*) from library_entries where user_id = auth.uid() and loved_at is not null), 0, 'taking Loved it back clears it');
 reset role;
 
+-- People you may know.
+insert into auth.users values
+  ('00000000-0000-0000-0000-000000000011'), ('00000000-0000-0000-0000-000000000012'),
+  ('00000000-0000-0000-0000-000000000013'), ('00000000-0000-0000-0000-000000000014'),
+  ('00000000-0000-0000-0000-000000000015');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000012');
+insert into team_follows (user_id, team_external_id, name) values (auth.uid(), '133632', 'Olympiacos');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
+select accept_friend('00000000-0000-0000-0000-000000000011');
+update profiles set display_name = 'Alex' where id = auth.uid();
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000013');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013';
+select accept_friend('00000000-0000-0000-0000-000000000012');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014';
+insert into team_follows (user_id, team_external_id, name) values (auth.uid(), '133632', 'Olympiacos');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000015';
+insert into team_follows (user_id, team_external_id, name) values (auth.uid(), '133632', 'Olympiacos');
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000011');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+select pg_temp.expect_eq((select mutual_friends from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000013'), 1, 'a friend of a friend is suggested');
+select pg_temp.expect_eq((select shared_teams from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000014'), 1, 'someone who follows your team is suggested');
+select pg_temp.expect_eq((select count(*) from people_you_may_know() where user_id in (auth.uid(), '00000000-0000-0000-0000-000000000012')), 0, 'never you or a friend');
+select pg_temp.expect_eq((select count(*) from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000015'), 0, 'not someone with a request already');
+select pg_temp.expect_eq((select count(*) from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000013' and mutual_name = 'Alex'), 1, 'names a mutual friend');
+insert into friend_suggestion_hides (hidden_id) values ('00000000-0000-0000-0000-000000000014');
+select pg_temp.expect_eq((select count(*) from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000014'), 0, 'hidden suggestions stay hidden');
+select pg_temp.expect_error($$insert into friend_suggestion_hides (user_id, hidden_id) values ('00000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000013')$$, 'cannot hide for someone else');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013';
+insert into blocks values (auth.uid(), '00000000-0000-0000-0000-000000000011');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+select pg_temp.expect_eq((select count(*) from people_you_may_know() where user_id = '00000000-0000-0000-0000-000000000013'), 0, 'not someone who blocked you');
+reset role;
+set role anon;
+select pg_temp.expect_error($$select * from people_you_may_know()$$, 'signed-out visitors get no suggestions');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
