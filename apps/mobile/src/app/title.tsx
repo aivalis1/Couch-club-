@@ -20,6 +20,8 @@ import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/wat
 import { androidTV, appleTV, bigScreen, realTV, tvLinks } from '@/lib/layout';
 
 const isTV = bigScreen;
+/** The remote's voice button: Siri on an Apple TV, Alexa on a Fire TV. */
+const voiceButton = androidTV ? 'Alexa' : 'Siri';
 
 /**
  * A title's page: where to watch it, its trailer, and the person's marks:
@@ -137,10 +139,10 @@ export default function TitlePage() {
             <FocusButton label={copied ? 'Copied' : 'Copy title'} size="small" variant="ghost" onPress={() => copyName(title.name).then(setCopied)} style={styles.copy} />
           ) : null}
           {realTV && watch && watch.serviceId !== 'netflix' ? (
-            <Text style={styles.note}>Didn't land on the show? Search for "{title.name}" in the app, or hold the Siri button and say it.</Text>
+            <Text style={styles.note}>Didn't land on the show? Search for "{title.name}" in the app, or hold the {voiceButton} button and say it.</Text>
           ) : null}
           {realTV && watch?.serviceId === 'netflix' ? (
-            <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the Siri button and say "{title.name} on Netflix".</Text>
+            <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the {voiceButton} button and say "{title.name} on Netflix".</Text>
           ) : null}
           {cantOpen ? (
             <Notice text={`Couldn't open it from here. Open ${watch?.label.replace(/^Watch on /, '') ?? 'the app'} on your TV and search for "${title.name}".`} />
