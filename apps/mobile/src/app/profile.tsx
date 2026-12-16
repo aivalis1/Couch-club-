@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
@@ -11,7 +11,6 @@ import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
-import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useIsOwner } from '@/lib/ownerApi';
@@ -30,16 +29,11 @@ export default function ProfileScreen() {
   const actions = useProfileActions();
   const isOwner = useIsOwner().data === true;
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  useEffect(() => {
-    if (profile.data) setName(profile.data.displayName);
-  }, [profile.data?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const me = profile.data;
   const services = (me?.myServices ?? []).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
@@ -98,23 +92,17 @@ export default function ProfileScreen() {
             so a full-width guide catches it and hands it to the column below. */}
         <FocusRow style={styles.fullWidth}>
         <View style={styles.body}>
-          <Text style={[styles.muted, styles.center]}>Your photo and name show on your posts in the Friends feed.</Text>
-
-          <Text style={styles.label}>Name</Text>
-          <View style={styles.nameRow}>
-            <TextField value={name} onChangeText={setName} maxLength={50} style={styles.grow} placeholder="Your name" />
+          <Text style={[styles.muted, styles.center]}>Your profile page shows your photo, name, a line about you, your favorite shows and, for friends, your teams and what you love.</Text>
+          <FocusRow style={styles.pageButtons}>
             <FocusButton
-              label="Save"
-              busy={actions.setName.isPending}
-              disabled={!configured || !name.trim() || name.trim() === me?.displayName}
-              onPress={() =>
-                actions.setName.mutate(name, {
-                  ...report,
-                  onSuccess: () => setNotice('Name saved.'),
-                })
-              }
+              label="View my profile"
+              size="small"
+              variant="primary"
+              disabled={!session}
+              onPress={() => session && router.push({ pathname: '/person', params: { id: session.user.id } })}
             />
-          </View>
+            <FocusButton label="Edit profile" size="small" disabled={!configured} onPress={() => router.push('/edit-profile')} />
+          </FocusRow>
 
           <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={styles.card}>
             <View style={styles.grow}>
@@ -307,6 +295,7 @@ const styles = themed(() => ({
     marginTop: spacing.md,
   },
   nameRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  pageButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center', marginTop: spacing.sm },
   grow: { flex: 1 },
   card: {
     flexDirection: 'row',

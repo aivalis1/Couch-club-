@@ -438,4 +438,40 @@ set role anon;
 select pg_temp.expect_error($$select register_push_token('ExponentPushToken[phone-b]')$$, 'signed-out visitors cannot save a push token');
 reset role;
 
+-- Profile pages.
+insert into auth.users values
+  ('00000000-0000-0000-0000-000000000021'), ('00000000-0000-0000-0000-000000000022'), ('00000000-0000-0000-0000-000000000023');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021';
+update profiles set bio = 'Docs and football', favorites = '[{"kind":"show","id":"1399","name":"A"}]' where id = auth.uid();
+select pg_temp.expect_error($$update profiles set bio = repeat('x', 161) where id = auth.uid()$$, 'About you is at most 160 characters');
+select pg_temp.expect_error($$update profiles set favorites = '[1,2,3,4,5,6,7]' where id = auth.uid()$$, 'at most six favorites');
+select pg_temp.expect_error($$update profiles set favorites = '{"a":1}' where id = auth.uid()$$, 'favorites are a list');
+insert into team_follows (user_id, team_external_id, name) values (auth.uid(), '133632', 'Olympiacos');
+insert into library_entries (user_id, title_id, favorite) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000022');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000022';
+select accept_friend('00000000-0000-0000-0000-000000000021');
+select pg_temp.expect_eq(jsonb_array_length(profile_page('00000000-0000-0000-0000-000000000021')->'teams'), 1, 'a friend sees your teams');
+select pg_temp.expect_eq(jsonb_array_length(profile_page('00000000-0000-0000-0000-000000000021')->'loves'), 1, 'a friend sees what you loved');
+select pg_temp.expect_eq((profile_page('00000000-0000-0000-0000-000000000021')->>'friends')::bigint, 1, 'the page counts friends');
+select pg_temp.expect_eq((select count(*) from profiles where id = '00000000-0000-0000-0000-000000000021' and bio = 'Docs and football'), 1, 'anyone can read About you');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000023';
+select pg_temp.expect_eq((select count(*) where profile_page('00000000-0000-0000-0000-000000000021')->'teams' = 'null'::jsonb), 1, 'someone who is not your friend does not see your teams');
+select pg_temp.expect_eq((select count(*) where profile_page('00000000-0000-0000-0000-000000000021')->'loves' = 'null'::jsonb), 1, 'or your loves');
+select pg_temp.expect_eq((select count(*) from team_follows where user_id = '00000000-0000-0000-0000-000000000021'), 0, 'team follows stay private');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021';
+update profiles set show_teams = false, share_loves = false where id = auth.uid();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000022';
+select pg_temp.expect_eq((select count(*) where profile_page('00000000-0000-0000-0000-000000000021')->'teams' = 'null'::jsonb), 1, 'Show my teams off hides them from friends');
+select pg_temp.expect_eq((select count(*) where profile_page('00000000-0000-0000-0000-000000000021')->'loves' = 'null'::jsonb), 1, 'Share what I love off hides loves');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021';
+insert into blocks values (auth.uid(), '00000000-0000-0000-0000-000000000022');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000022';
+select pg_temp.expect_eq((select count(*) where profile_page('00000000-0000-0000-0000-000000000021') is null), 1, 'a blocked person gets no profile page');
+reset role;
+set role anon;
+select pg_temp.expect_error($$select profile_page('00000000-0000-0000-0000-000000000021')$$, 'signed-out visitors cannot open profile pages');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
