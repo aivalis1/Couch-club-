@@ -13,6 +13,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { LovesCard } from '@/components/LovesCard';
 import { PostCard } from '@/components/PostCard';
+import { SuggestionStrip } from '@/components/SuggestionStrip';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { useFeed, useFriendLoves, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
@@ -230,6 +231,7 @@ function Feed() {
             </View>
           </Pressable>
           {!realTV ? <ReelStrip /> : null}
+          {scope === 'friends' ? <SuggestionStrip /> : null}
           <View style={styles.scopes}>
             <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
             <FocusButton label="Everyone" size="small" variant={scope === 'everyone' ? 'primary' : 'ghost'} onPress={() => setScope('everyone')} />
