@@ -1,7 +1,7 @@
 // Edge Function: teams and games for Sports.
 // POST {action: "search", q} | {action: "leagues"} | {action: "league", leagueId}
 //    | {action: "schedule", teamId} | {action: "games", teamIds: [...]}
-//    | {action: "live", leagues?: [...]}  (games on now and starting soon, with where they're on)
+//    | {action: "live", leagues?: [...], until?: ISO time}  (games on now and starting before then, up to two days out; with where they're on)
 // Deploy: supabase functions deploy sports
 // Optional secret: supabase secrets set THESPORTSDB_KEY=... (the free key "123" is used otherwise)
 import { corsHeaders, json } from '../_shared/http.ts';
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
       case 'games':
         return json(await myGames(sdb, request.teamIds));
       case 'live':
-        return json(await liveGames(fetch, request.leagueIds));
+        return json(await liveGames(fetch, request.leagueIds, Date.now(), request.until));
     }
   } catch (err) {
     console.error('sports failed', err instanceof Error ? err.message : err);
