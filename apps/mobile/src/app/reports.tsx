@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';

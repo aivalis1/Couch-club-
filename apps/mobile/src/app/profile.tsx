@@ -2,11 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
@@ -91,6 +94,9 @@ export default function ProfileScreen() {
             />
           ) : null}
         </View>
+        {/* On a TV the remote only looks straight down from Back, at the far left,
+            so a full-width guide catches it and hands it to the column below. */}
+        <FocusRow style={styles.fullWidth}>
         <View style={styles.body}>
           <Text style={[styles.muted, styles.center]}>Your photo and name show on your posts in the Friends feed.</Text>
 
@@ -153,7 +159,7 @@ export default function ProfileScreen() {
             <Pressable accessibilityRole="button" onPress={() => router.push('/link-tv')} style={styles.card}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>Link a TV</Text>
-                <Text style={styles.muted}>Sign in on Roku, Apple TV or Google TV with the code on screen</Text>
+                <Text style={styles.muted}>Sign in on Roku, Apple TV or Fire TV with the code on screen</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
@@ -242,6 +248,7 @@ export default function ProfileScreen() {
             </View>
           ) : null}
         </View>
+        </FocusRow>
       </ScrollView>
     </View>
   );
@@ -277,6 +284,7 @@ const styles = themed(() => ({
     ...depth.card,
   },
   center: { textAlign: 'center' },
+  fullWidth: { width: '100%' },
   body: {
     padding: isTV ? spacing.xl : spacing.lg,
     gap: spacing.sm,

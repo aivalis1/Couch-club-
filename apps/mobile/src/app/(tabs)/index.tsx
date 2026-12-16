@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -11,6 +13,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { LovesCard } from '@/components/LovesCard';
 import { PostCard } from '@/components/PostCard';
+import { SuggestionStrip } from '@/components/SuggestionStrip';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
 import { useFeed, useFriendLoves, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
@@ -22,6 +25,7 @@ import { useProfile } from '@/lib/profileApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 import { bigScreen, feedColumn, landing, realTV } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -30,6 +34,7 @@ type Segment = 'feed' | 'groups';
 
 /** Friends: the feed of what friends are watching and recommend, Reels, and private groups. */
 export default function Friends() {
+  markOnce('6 Friends screen');
   const { configured } = useAuth();
   const [segment, setSegment] = useState<Segment>('feed');
   const unread = useUnreadGroups();
@@ -226,6 +231,7 @@ function Feed() {
             </View>
           </Pressable>
           {!realTV ? <ReelStrip /> : null}
+          {scope === 'friends' ? <SuggestionStrip /> : null}
           <View style={styles.scopes}>
             <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
             <FocusButton label="Everyone" size="small" variant={scope === 'everyone' ? 'primary' : 'ghost'} onPress={() => setScope('everyone')} />

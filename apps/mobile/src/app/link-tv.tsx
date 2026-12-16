@@ -28,7 +28,7 @@ export default function LinkTv() {
           </>
         ) : (
           <>
-            <Text style={styles.step}>1. Open the Couch Club app on your Roku, Apple TV or Google TV. It shows an 8-letter code.</Text>
+            <Text style={styles.step}>1. Open the Couch Club app on your Roku, Apple TV or Fire TV. It shows an 8-letter code.</Text>
             <Text style={styles.step}>2. Type that code here. Your TV signs in to your account.</Text>
             <Notice
               text="If your TV doesn't have the Couch Club app yet, tap Watch on any show to open it in the streaming app, then AirPlay or cast it to your TV."

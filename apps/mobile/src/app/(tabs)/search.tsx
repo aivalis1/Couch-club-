@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';

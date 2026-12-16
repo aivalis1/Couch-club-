@@ -1,7 +1,16 @@
 import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 
-/** A real TV (Apple TV or Google TV), with a remote. */
+/** A real TV (Apple TV, Fire TV or Google TV), with a remote. */
 export const realTV = Platform.isTV;
+
+/** An Apple TV. */
+export const appleTV = realTV && Platform.OS === 'ios';
+
+/** An Android TV: Fire TV or Google TV. */
+export const androidTV = realTV && Platform.OS === 'android';
+
+/** How the TV opens streaming apps (see watchUrls): false off a TV. */
+export const tvLinks: boolean | 'android' = androidTV ? 'android' : realTV;
 
 /** A computer's browser window: wide enough for the TV layout. Decided when the site loads. */
 export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >= 900;
@@ -12,6 +21,9 @@ export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >
  */
 export const bigScreen = realTV || wideWeb;
 
+/** The website's layout: a computer's browser, and the TV (which looks like the website). */
+export const siteLayout = wideWeb || realTV;
+
 /**
  * The TV layout is drawn for a room-sized screen, so a browser shows it smaller.
  * It shrinks with narrow windows but never grows past MAX_ZOOM, so widening the
@@ -19,7 +31,21 @@ export const bigScreen = realTV || wideWeb;
  */
 const DESIGN_WIDTH = 1600;
 const MAX_ZOOM = 0.8;
-let zoom = 1;
+/**
+ * On a TV the whole app is drawn larger, so it reads from the couch like the
+ * streaming apps do: about 1370 of the app's units across the screen. The
+ * Apple TV is 1920 points wide (a zoom of 1.4); a Fire TV or Google TV is
+ * usually 960 wide in Android's units, so the app is drawn smaller there to
+ * come out the same size.
+ */
+const TV_CANVAS_WIDTH = 1370;
+function tvZoom() {
+  const { width, height } = Dimensions.get('window');
+  const across = Math.max(width, height);
+  return across > 0 ? across / TV_CANVAS_WIDTH : 1.4;
+}
+export const TV_ZOOM = realTV ? tvZoom() : 1;
+let zoom = realTV ? TV_ZOOM : 1;
 
 /**
  * On a computer the page sits in a centred column at most this wide (in the
@@ -29,11 +55,11 @@ let zoom = 1;
 export const PAGE_MAX = 1440;
 
 /** Centres a screen's content in the page column on a computer; nothing elsewhere. */
-export const pageColumn = wideWeb ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
+export const pageColumn = siteLayout ? ({ width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center' } as const) : {};
 
 /** The Friends feed is narrower still, like a social feed (about 680 browser pixels). */
 export const FEED_MAX = 850;
-export const feedColumn = wideWeb ? ({ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' } as const) : {};
+export const feedColumn = siteLayout ? ({ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' } as const) : {};
 
 function applyZoom() {
   const root = document.getElementById('root');

@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';

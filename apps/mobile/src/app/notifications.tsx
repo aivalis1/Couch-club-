@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Notice, errorText } from '@/components/Notice';

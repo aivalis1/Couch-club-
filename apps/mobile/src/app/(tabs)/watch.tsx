@@ -3,12 +3,15 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { FlatList, ScrollView } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution } from '@/components/Attribution';
 import { Chip } from '@/components/Chip';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { PICK_WIDTH, PickPoster } from '@/components/PickPoster';
 import { GameCard, openGame } from '@/components/GameCard';
@@ -18,19 +21,22 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { emptyRules, leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
+import { useRowMove } from '@/lib/rowMove';
 import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES, backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
 import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
 import { useFriendsTop } from '@/lib/friendsApi';
-import { bigScreen, landing, pageColumn, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, landing, pageColumn, realTV, siteLayout, wideWeb } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 const isTV = bigScreen;
 const SPORTS = 'sports';
 
 /** Watch: rows of watch-next picks, each based on the shows the person loved for it. */
 export default function Watch() {
+  markOnce('6 Watch screen');
   landing.onHome = true;
   const { configured } = useAuth();
   const watch = useWatchRows();
@@ -52,7 +58,10 @@ export default function Watch() {
       title="Watch"
       right={
         !configured ? null : isTV ? (
-          <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          <View style={styles.headButtons}>
+            {watch.rows.length > 1 ? <FocusButton label="Organize rows" size="small" variant="glass" onPress={() => router.push('/organize')} /> : null}
+            <FocusButton label="+ New row" size="small" variant="glass" onPress={() => router.push('/row')} />
+          </View>
         ) : (
           <>
             <IconButton icon="tv-outline" text="Link TV" label="Link a TV" onPress={() => router.push('/link-tv')} />
@@ -67,7 +76,8 @@ export default function Watch() {
   const heroRow = heroRows[0];
   const chips =
     categories.length > 0 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <FocusRow>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All" on={active === 'all'} onPress={() => setFilter('all')} />
         {categories.map(([id, name]) => (
           <Chip key={id} label={name} on={active === id} onPress={() => setFilter(id)} />
@@ -77,17 +87,22 @@ export default function Watch() {
         {configured && active !== 'all' && active !== SPORTS ? (
           <Chip label="+ Subcategory" on={false} onPress={() => router.push({ pathname: '/row', params: { category: active } })} />
         ) : null}
-      </ScrollView>
+        {configured && watch.rows.length > 1 ? <Chip label="Organize rows" on={false} onPress={() => router.push('/organize')} /> : null}
+        </ScrollView>
+      </FocusRow>
     ) : null;
   const firstName = profile.data?.displayName?.split(/\s+/)[0];
+  // On a TV, moving onto the top pick's buttons brings the whole top back into view.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.body, pageColumn]}>
+      <ScrollView ref={scroller} contentContainerStyle={[styles.body, pageColumn]}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
-        {heroRow && realTV ? <Hero rows={heroRows} header={header} topInset={insets.top} /> : <View style={{ paddingTop: insets.top }}>{header}</View>}
-        {heroRow && wideWeb ? <Hero rows={heroRows} topInset={0} /> : null}
+        <View style={{ paddingTop: insets.top }}>{header}</View>
+        {heroRow && siteLayout ? <Hero rows={heroRows} topInset={0} onFocusTop={toTop} /> : null}
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
@@ -143,7 +158,7 @@ export default function Watch() {
  * with the title and a Watch button that opens the streaming app. Every few seconds it
  * moves on: to the next row's top show, and once round the rows, to each row's next show.
  */
-function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode; topInset: number }) {
+function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header?: ReactNode; topInset: number; onFocusTop?: () => void }) {
   const [turn, setTurn] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -182,7 +197,7 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
       // Hold still while the pointer is over it, so Watch opens the show you are looking at.
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
-      style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], wideWeb && [styles.heroCard, styles.heroBanner, depth.poster]]}
+      style={[styles.hero, { minHeight: HERO_HEIGHT + topInset }, !isTV && [styles.heroCard, depth.poster], siteLayout && [styles.heroCard, styles.heroBanner, depth.poster]]}
     >
       {art ? (
         <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
@@ -192,7 +207,7 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
       {/* Dark at the top so the header reads, clear in the middle, then into the page colour. */}
       {header ? <LinearGradient colors={['rgba(11,13,17,0.75)', 'rgba(11,13,17,0)']} style={[styles.heroTopFade, { height: topInset + 120 }]} /> : null}
       <LinearGradient
-        colors={realTV ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)', colors.background] : wideWeb ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
+        colors={siteLayout ? ['rgba(11,13,17,0)', 'rgba(11,13,17,0.35)', 'rgba(11,13,17,0.75)'] : ['rgba(11,13,17,0)', 'rgba(11,13,17,0.55)', 'rgba(11,13,17,0.92)']}
         locations={[0, 0.6, 1]}
         style={styles.heroBottomFade}
       />
@@ -223,7 +238,7 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
               label="Watch"
               icon={<Ionicons name="play" size={20} color="#14161C" />}
               variant="light"
-              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
+              onPress={() => (!realTV && links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               accessibilityLabel={watch ? watch.label : `Open ${title.name}`}
               style={styles.cardButton}
             />
@@ -245,22 +260,24 @@ function Hero({ rows, header, topInset }: { rows: WatchRow[]; header?: ReactNode
             {title.name}
           </Text>
           {meta ? <Text style={styles.heroMeta}>{meta}</Text> : null}
-          <View style={styles.heroButtons}>
+          <FocusRow style={styles.heroButtons}>
             <FocusButton
               label={watch?.label ?? 'Details'}
               variant="light"
               preferFocus
-              onPress={() => (links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
+              onPress={() => (!realTV && links.length && watch ? (openFirst(links), actions.startWatching.mutate({ title })) : openTitle(title, row.id))}
               style={styles.heroWatch}
+              onFocus={onFocusTop}
             />
             <FocusButton
               label={marks.saved ? 'Saved ✓' : '+ Save'}
               variant="photoGlass"
               busy={actions.setSaved.isPending}
               onPress={() => actions.setSaved.mutate({ title, saved: !marks.saved })}
+              onFocus={onFocusTop}
             />
-            <FocusButton label="More" variant="photoGlass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} />
-          </View>
+            <FocusButton label="More" variant="photoGlass" onPress={() => openTitle(title, row.id)} accessibilityLabel={`More about ${title.name}`} onFocus={onFocusTop} />
+          </FocusRow>
         </View>
       ) : null}
     </View>
@@ -499,6 +516,7 @@ function QueueRow({
       {titles.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>{empty}</Text>
       ) : (
+        <FocusRow>
         <FlatList<PickTitle>
           key={listKey}
           horizontal
@@ -509,8 +527,28 @@ function QueueRow({
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
           renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item)} />}
         />
+        </FocusRow>
       )}
     </View>
+  );
+}
+
+/**
+ * Up and down arrows on a row's header, to put Home in your own order. A row
+ * moves within its group (a chip along the top); at the edge of its group,
+ * the whole group moves, so on Home the row always goes up or down a step.
+ */
+function RowMover({ row, withinGroup }: { row: WatchRow; withinGroup: boolean }) {
+  const { canUp, canDown, busy, move } = useRowMove(row, withinGroup);
+  if (!canUp && !canDown) return null;
+  // On a TV a button that turns disabled drops the remote's focus, so there
+  // the arrows stay live and do nothing at the ends.
+  const off = (can: boolean) => !realTV && (busy || !can);
+  return (
+    <>
+      <FocusButton label="↑" size="small" variant="ghost" disabled={off(canUp)} onPress={() => move(-1)} accessibilityLabel={`Move ${row.name} up`} />
+      <FocusButton label="↓" size="small" variant="ghost" disabled={off(canDown)} onPress={() => move(1)} accessibilityLabel={`Move ${row.name} down`} />
+    </>
   );
 }
 
@@ -537,6 +575,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
         {row.seeds.length && picks.data ? (
           <RefreshButton name={row.name} busy={loadingNew} ended={ended} onRefresh={() => refresh(picks.data ?? [])} onStartOver={startOver} />
         ) : null}
+        <RowMover row={row} withinGroup={!showCategory} />
         <FocusButton label="Edit" size="small" variant="ghost" onPress={tune} accessibilityLabel={`Edit ${row.name}`} />
       </View>
       {row.seeds.length === 0 ? (
@@ -552,6 +591,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
           <Text style={styles.rowEmptyText}>That's every new pick for now. Tap Start over to see the first picks again, or love a few more to widen the row.</Text>
         </Pressable>
       ) : (
+        <FocusRow>
         <FlatList<PickTitle>
           key={String(round)}
           horizontal
@@ -569,6 +609,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
             index,
           })}
         />
+        </FocusRow>
       )}
     </View>
   );
@@ -589,7 +630,7 @@ function standardLiveRow(categoryId: string, teams: Team[] | undefined): WatchRo
 }
 
 /**
- * A live sports row: games on right now, then ones starting within three hours.
+ * A live sports row: games on right now, then the rest of today's and tomorrow's.
  * The teams, leagues and sports picked for it go first, and with services
  * ticked it starts on Your apps. Checks for new games and scores every minute.
  */
@@ -634,8 +675,8 @@ function LiveSportsRow({ row, showCategory }: { row: WatchRow; showCategory: boo
       ) : ranked.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>
           {hasServices && scope === 'mine'
-            ? 'No games on your apps right now or in the next three hours. Switch to Everywhere to see the rest.'
-            : 'No games on right now or in the next three hours. Check back later.'}
+            ? 'No games on your apps today or tomorrow. Switch to Everywhere to see the rest.'
+            : 'No games today or tomorrow. Check back later.'}
         </Text>
       ) : (
         <FlatList<RankedGame>
@@ -809,6 +850,7 @@ const styles = themed(() => ({
   heroButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroWatch: { flexGrow: isTV ? 0 : 1 },
   row: { marginTop: spacing.lg },
+  headButtons: { flexDirection: 'row', gap: spacing.sm },
   rowHead: {
     flexDirection: 'row',
     alignItems: 'center',

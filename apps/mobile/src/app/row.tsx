@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -169,9 +171,22 @@ export default function RowSetup() {
               />
             ) : null}
             {error ? <Notice text={error} tone="error" /> : null}
-            <View style={styles.footer}>
+            <FocusRow style={styles.footer}>
               {!existing ? <FocusButton label="Back" onPress={() => setStep(1)} /> : null}
               {existing ? <FocusButton label="Rename" onPress={() => setStep(1)} /> : null}
+              {existing ? (
+                // Next to Save, so the remote reaches it straight from there.
+                <ConfirmButton
+                  label="Delete row"
+                  confirmLabel="Press again to delete"
+                  onConfirm={() =>
+                    actions.deleteRow.mutate(
+                      { row: existing },
+                      { onSuccess: () => router.back(), onError: (err) => setError(errorText(err)) },
+                    )
+                  }
+                />
+              ) : null}
               <FocusButton
                 label={existing ? 'Save changes' : picks.length ? 'Make my row' : 'Tick at least one'}
                 variant="primary"
@@ -180,19 +195,7 @@ export default function RowSetup() {
                 onPress={save}
                 style={styles.grow}
               />
-            </View>
-            {existing ? (
-              <ConfirmButton
-                label="Delete this row"
-                confirmLabel="Tap again to delete"
-                onConfirm={() =>
-                  actions.deleteRow.mutate(
-                    { row: existing },
-                    { onSuccess: () => router.back(), onError: (err) => setError(errorText(err)) },
-                  )
-                }
-              />
-            ) : null}
+            </FocusRow>
           </ScrollView>
         )}
       </KeyboardAvoidingView>

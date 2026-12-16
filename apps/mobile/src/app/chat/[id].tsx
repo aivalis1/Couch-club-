@@ -1,7 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { FlatList } from '@/components/TvScroll';
+import { Pressable } from '@/components/TvPressable';
+import { TextField } from '@/components/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -11,6 +14,7 @@ import { SharedItem } from '@/components/SharedItem';
 import { timeAgo, useFriends, type Person } from '@/lib/friendsApi';
 import { useChat, useMarkChatRead, useMessageActions, type DirectMessage } from '@/lib/messagesApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { realTV } from '@/lib/layout';
 
 /**
  * A chat with one friend. Shows and posts they send arrive as cards. Press and
@@ -75,16 +79,17 @@ export default function ChatScreen() {
         {error ? <Notice text={error} tone="error" /> : null}
         {stillFriends ? (
           <View style={styles.inputRow}>
-            <TextInput
+            <TextField
               value={text}
               onChangeText={setText}
               placeholder="Message"
-              placeholderTextColor={colors.textMuted}
               style={styles.input}
               multiline
+              returnKeyType="send"
+              onSubmitEditing={post}
               maxLength={2000}
             />
-            <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!text.trim() || send.isPending} onPress={post} style={[styles.send, !text.trim() && styles.sendOff]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!realTV && (!text.trim() || send.isPending)} onPress={post} style={[styles.send, !text.trim() && styles.sendOff]}>
               <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
             </Pressable>
           </View>

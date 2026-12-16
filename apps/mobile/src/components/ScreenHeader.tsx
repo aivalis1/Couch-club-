@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, TVFocusGuideView, View } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
 import { FocusButton } from './FocusButton';
@@ -10,8 +10,11 @@ const isTV = bigScreen;
 
 /** Back button, title and optional actions for screens below the home board. */
 export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+  // On a TV the whole header is one focus area, so moving up from anywhere on
+  // the page below lands on Back, even when nothing sits straight above.
+  const Row = realTV ? TVFocusGuideView : View;
   return (
-    <View style={styles.header}>
+    <Row autoFocus={realTV || undefined} style={styles.header}>
       {/* The remote's Back/Menu button also goes back on TV. */}
       <FocusButton
         label="‹ Back"
@@ -26,7 +29,7 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
         {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {right ? <View style={styles.right}>{right}</View> : null}
-    </View>
+    </Row>
   );
 }
 

@@ -14,7 +14,8 @@ import { useProfile } from '@/lib/profileApi';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { colors } from '@/lib/theme';
-import { bigScreen, realTV, wideWeb } from '@/lib/layout';
+import { bigScreen, siteLayout } from '@/lib/layout';
+import { markOnce } from '@/lib/probe';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -37,6 +38,7 @@ if (Platform.OS === 'web') enableScreens(true);
  * by themselves.
  */
 export default function TabsLayout() {
+  markOnce('5 tabs');
   useTvCasts();
   const unread = useUnreadGroups();
   const unreadMessages = useUnreadMessages();
@@ -51,21 +53,16 @@ export default function TabsLayout() {
   return (
     <GradientBackground>
       <Tabs
-        tabBar={wideWeb ? (props) => <TopNav {...props} /> : isTV ? undefined : (props) => <FloatingTabBar {...props} />}
+        // Native screens close the app on the Apple TV; plain Views there.
+        detachInactiveScreens={!Platform.isTV}
+        // The website and the TV share the slim bar across the top; the phone
+        // keeps its floating bar at the bottom.
+        tabBar={siteLayout ? (props) => <TopNav {...props} /> : (props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarPosition: wideWeb ? 'top' : isTV ? 'left' : 'bottom',
-          tabBarLabelStyle: isTV ? { fontSize: 22, fontWeight: '700' } : undefined,
+          tabBarPosition: siteLayout ? 'top' : 'bottom',
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle: isTV
-            ? {
-                backgroundColor: colors.surface,
-                borderRightColor: colors.border,
-                width: 240,
-                paddingTop: 40,
-              }
-            : undefined,
           sceneStyle: { backgroundColor: 'transparent' },
         }}
       >

@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/TvPressable';
 import { router } from 'expo-router';
 
 import { kickoffLabel, scoreLine, type Fixture } from '@/lib/sportsApi';
