@@ -21,3 +21,9 @@ test('only shared title pages on this site are remembered for after sign-in', ()
   expect(shareablePath('/messages')).toBeNull();
   expect(shareablePath('/title?next=<script>')).toBeNull();
 });
+
+test("a TV's sign-in QR code survives signing in on the website", () => {
+  expect(shareablePath('/link-tv?code=K7Q4MDX2')).toBe('/link-tv?code=K7Q4MDX2');
+  expect(shareablePath('/link-tv?code=K7Q4MDX2&next=//evil.example')).toBeNull();
+  expect(shareablePath('/link-tv')).toBeNull();
+});

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Home: the big top pick for whatever is focused, then the rows. Live sports first,
+  then Continue watching, Watchlist, Popular with friends, Trending, and the
+  person's own Watch rows with picks based on what they loved.
+-->
+<component name="HomeScreen" extends="Group">
+  <interface>
+    <function name="focusIn" />
+    <function name="reload" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Live.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Rows.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/HomeScreen.brs" />
+  <children>
+    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.9" />
+    <Poster uri="pkg:/images/hero_fade.png" width="1920" height="1080" />
+    <Group id="hero" translation="[120,180]">
+      <Label id="badge" font="font:SmallestBoldSystemFont" color="0xFF6B5EFF" width="1100" />
+      <Label id="heroTitle" translation="[0,40]" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" width="1100" wrap="false" />
+      <Label id="heroMeta" translation="[0,118]" font="font:SmallSystemFont" color="0xA9A39CFF" width="1100" />
+      <Label id="heroText" translation="[0,170]" font="font:SmallSystemFont" color="0xF4F1ECFF" width="900" wrap="true" maxLines="3" lineSpacing="6" />
+    </Group>
+    <RowList id="rows" translation="[120,560]" />
+    <Group id="empty" translation="[120,600]" visible="false">
+      <Label text="Make your first row" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+      <Label translation="[0,80]" width="1200" wrap="true" font="font:SmallSystemFont" color="0xA9A39CFF"
+        text="On your phone or at couchclubtv.com, name a row like &quot;Murder mysteries&quot; and tick a few shows you loved. Couch Club fills it with what to watch next, and it shows up here." />
+    </Group>
+    <Label id="spinner" translation="[120,640]" text="Loading your rows…" font="font:MediumSystemFont" color="0xA9A39CFF" visible="false" />
+    <Timer id="liveTimer" duration="60" repeat="true" />
+  </children>
+</component>

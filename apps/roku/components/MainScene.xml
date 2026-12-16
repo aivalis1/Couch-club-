@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <interface>
+    <field id="launchArgs" type="assocarray" onChange="onDeepLink" />
+    <field id="inputArgs" type="assocarray" onChange="onDeepLink" />
+    <field id="openRequest" type="assocarray" alwaysNotify="true" onChange="onOpen" />
+    <field id="closeRequest" type="boolean" alwaysNotify="true" onChange="popScreen" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Group id="pages" visible="false" />
+    <Group id="top" visible="false">
+      <NavBar id="nav" translation="[120,50]" />
+      <Poster uri="pkg:/images/wordmark.png" translation="[1530,52]" width="270" height="48" />
+    </Group>
+    <Group id="stack" />
+    <Label id="loading" translation="[0,500]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="0xA9A39CFF" text="Loading…" />
+    <Timer id="castTimer" duration="4" repeat="true" />
+  </children>
+</component>

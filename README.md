@@ -9,6 +9,7 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 | Path | What it is |
 | --- | --- |
 | `apps/mobile` | The Expo app (React Native with `react-native-tvos`, Expo Router) |
+| `apps/roku` | The Roku channel (BrightScript and SceneGraph), on the same backend; see `apps/roku/README.md` |
 | `supabase/migrations` | Database schema and row-level security |
 | `supabase/functions` | Edge Functions; `_shared/providers` holds the data-source adapters |
 | `supabase/tests` | Access-rule tests that run on plain Postgres 16 |
@@ -86,6 +87,12 @@ The TV app also runs on **Fire TV** (and Google TV): the same code as the Apple 
 - The app is drawn at the same size as on the Apple TV: about 1370 of the app's units across the screen, whatever the TV reports.
 - **Watch** tries the streaming app's own link first (Netflix, Prime Video, Disney+ and the rest), then its website, since a Fire TV would open a web link in its browser. **Trailer** opens in the YouTube app.
 - Build a test copy to sideload: `npm run firetv:build` (an APK from Expo). Build for the Amazon Appstore: `npm run firetv:release`.
+
+## Roku
+
+Couch Club also runs on Roku, as its own channel in `apps/roku` (Roku can't run React Native). It has the TV app's sign-in with your phone (QR code and 8-letter code), Home with the top pick, Live sports, Continue watching, Watchlist, Popular with friends, Trending and your Watch rows, title and game pages, Friends, Search, Saved and Profile, and Send to TV. Watch opens the streaming service's own Roku channel. The TV's QR code opens couchclubtv.com/link-tv, so it works on any phone, and the website brings you back to it after signing in.
+
+A change to a feature on the TV should be made in `apps/roku` too. Build and side-load steps are in `apps/roku/README.md`.
 
 ## Search by mood
 

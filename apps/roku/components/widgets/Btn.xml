@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A rounded button that lights up coral when focused. OK sets "pressed". -->
+<component name="Btn" extends="Group">
+  <interface>
+    <field id="text" type="string" onChange="layout" />
+    <field id="primary" type="boolean" value="false" onChange="paint" />
+    <field id="on" type="boolean" value="false" onChange="paint" />
+    <field id="pressed" type="boolean" alwaysNotify="true" />
+    <field id="width" type="float" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/widgets/Btn.brs" />
+  <children>
+    <Poster id="bg" uri="pkg:/images/pill.9.png" height="72" width="200" />
+    <Label id="label" height="72" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" />
+  </children>
+</component>

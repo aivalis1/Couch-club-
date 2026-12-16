@@ -1,0 +1,1 @@
+{ "rules": { "unused-variable": "warn", "case-sensitivity": "off", "inconsistent-return": "warn", "consistent-return": "warn" } }

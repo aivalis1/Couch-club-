@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A friend's post, or a "friends loved" card, in the Friends feed. -->
+<component name="PostItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="show" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/items/PostItem.brs" />
+  <children>
+    <Poster uri="pkg:/images/card.9.png" width="1500" height="210" blendColor="0x1E1C1BFF" />
+    <Poster uri="pkg:/images/circle.png" translation="[28,28]" width="64" height="64" blendColor="0x2A2725FF" />
+    <Poster id="avatar" translation="[28,28]" width="64" height="64" loadDisplayMode="scaleToZoom" />
+    <Label id="who" translation="[112,26]" width="1100" font="font:SmallBoldSystemFont" color="0xF4F1ECFF" />
+    <Label id="when" translation="[112,66]" width="1100" font="font:SmallestSystemFont" color="0xA9A39CFF" />
+    <Label id="titleName" translation="[112,108]" width="1150" font="font:MediumBoldSystemFont" color="0xFF6B5EFF" />
+    <Label id="text" translation="[112,154]" width="1150" font="font:SmallestSystemFont" color="0xF4F1ECFF" wrap="false" />
+    <Poster id="poster" translation="[1360,15]" width="120" height="180" loadDisplayMode="scaleToZoom" />
+  </children>
+</component>

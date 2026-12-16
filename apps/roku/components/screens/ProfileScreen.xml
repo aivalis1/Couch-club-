@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Profile: who's signed in, and Sign out. Everything else is changed on the phone or website. -->
+<component name="ProfileScreen" extends="Group">
+  <interface>
+    <field id="signOut" type="boolean" alwaysNotify="true" />
+    <function name="focusIn" />
+    <function name="reload" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/ProfileScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Poster uri="pkg:/images/circle.png" translation="[210,170]" width="140" height="140" blendColor="0x2A2725FF" />
+    <Poster id="avatar" translation="[210,170]" width="140" height="140" loadDisplayMode="scaleToZoom" />
+    <Label id="name" translation="[390,190]" width="1300" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label translation="[390,270]" width="1300" font="font:SmallSystemFont" color="0xA9A39CFF" text="Signed in on this TV" />
+    <Label id="services" translation="[210,380]" width="1500" wrap="true" font="font:MediumSystemFont" color="0xF4F1ECFF" />
+    <Label translation="[210,500]" width="1500" wrap="true" font="font:SmallSystemFont" color="0xA9A39CFF" lineSpacing="8"
+      text="Make and change your Watch rows, pick your teams and services, add friends and post on your phone or at couchclubtv.com. Changes show up here. On your phone, Send to TV on any show opens it here." />
+    <ButtonRow id="buttons" translation="[210,680]" />
+    <Label translation="[210,1000]" width="1600" font="font:SmallestSystemFont" color="0x77716BFF"
+      text="Titles and where-to-watch data from TMDB and JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Games from ESPN." />
+  </children>
+</component>

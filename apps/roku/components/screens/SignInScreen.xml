@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Sign in with your phone: a QR code and an 8-letter code to type at couchclubtv.com/link-tv
+  (or in the phone app under Profile > Link a TV). Email sign-in with a code is the fallback.
+-->
+<component name="SignInScreen" extends="Group">
+  <interface>
+    <field id="signedIn" type="boolean" alwaysNotify="true" />
+    <function name="focusIn" />
+    <function name="start" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Qr.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/SignInScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Poster uri="pkg:/images/wordmark.png" translation="[160,110]" width="420" height="74" />
+    <Label text="Sign in with your phone" translation="[160,250]" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label translation="[160,350]" width="1000" wrap="true" font="font:MediumSystemFont" color="0xF4F1ECFF" lineSpacing="10"
+      text="1. Scan the code with your phone's camera, or go to couchclubtv.com/link-tv. In the Couch Club app, it's Profile, then Link a TV." />
+    <Label translation="[160,500]" width="1000" wrap="true" font="font:MediumSystemFont" color="0xF4F1ECFF"
+      text="2. Sign in there and enter this code:" />
+    <Label id="code" translation="[160,570]" width="1000" font="font:LargeBoldSystemFont" color="0xFF6B5EFF" text="…" />
+    <Label id="status" translation="[160,680]" width="1000" wrap="true" font="font:SmallSystemFont" color="0xA9A39CFF"
+      text="This screen signs in by itself once you've entered the code." />
+    <ButtonRow id="buttons" translation="[160,800]" />
+    <Group id="qrCard" translation="[1260,290]">
+      <Poster uri="pkg:/images/round.9.png" width="480" height="480" blendColor="0xFFFFFFFF" />
+      <Group id="qr" />
+    </Group>
+    <Timer id="pollTimer" duration="3" repeat="true" />
+    <Timer id="codeTimer" duration="540" repeat="true" />
+  </children>
+</component>

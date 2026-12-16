@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A game: teams, score and clock, and the apps it's on, yours first. -->
+<component name="GameScreen" extends="Group">
+  <interface>
+    <field id="game" type="assocarray" onChange="load" />
+    <function name="focusIn" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Tasks.brs" />
+  <script type="text/brightscript" uri="pkg:/components/screens/GameScreen.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x121212FF" />
+    <Label id="when" translation="[0,170]" width="1920" horizAlign="center" font="font:MediumBoldSystemFont" color="0xFF4F4FFF" />
+    <Label id="league" translation="[0,230]" width="1920" horizAlign="center" font="font:SmallSystemFont" color="0xA9A39CFF" />
+    <Poster id="homeBadge" translation="[360,320]" width="200" height="200" loadDisplayMode="scaleToFit" />
+    <Poster id="awayBadge" translation="[1360,320]" width="200" height="200" loadDisplayMode="scaleToFit" />
+    <Label id="home" translation="[160,550]" width="600" horizAlign="center" wrap="true" maxLines="2" font="font:MediumBoldSystemFont" color="0xF4F1ECFF" />
+    <Label id="away" translation="[1160,550]" width="600" horizAlign="center" wrap="true" maxLines="2" font="font:MediumBoldSystemFont" color="0xF4F1ECFF" />
+    <Label id="score" translation="[760,370]" width="400" horizAlign="center" font="font:LargeBoldSystemFont" color="0xF4F1ECFF" />
+    <Label id="channels" translation="[0,690]" width="1920" horizAlign="center" font="font:SmallSystemFont" color="0xA9A39CFF" />
+    <ButtonRow id="buttons" translation="[160,780]" />
+    <Label id="status" translation="[160,890]" width="1600" font="font:SmallSystemFont" color="0xF4F1ECFF" />
+  </children>
+</component>

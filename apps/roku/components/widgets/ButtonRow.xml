@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A row of Btns. buttons: [{id, text, primary, on}]. Left and right move; OK sets "pressedId". -->
+<component name="ButtonRow" extends="Group">
+  <interface>
+    <field id="buttons" type="array" onChange="build" />
+    <field id="pressedId" type="string" alwaysNotify="true" />
+    <field id="focusIndex" type="integer" value="0" />
+    <function name="focusIn" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/widgets/ButtonRow.brs" />
+</component>
