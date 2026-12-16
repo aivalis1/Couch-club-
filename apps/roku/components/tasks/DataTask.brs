@@ -188,7 +188,7 @@ end function
 
 function OpLive(p as object) as dynamic
     rules = p.rules
-    r = Fn("sports", { action: "live", leagues: LeaguesToFetch(rules) })
+    r = Fn("sports", { action: "live", leagues: LeaguesToFetch(rules), until: EndOfTomorrow() })
     if not r.ok or not IsAA(r.data) then return invalid
     myServices = Arr(p.myServices)
     ranked = RankGames(r.data, rules, myServices, myServices.Count() > 0)
@@ -463,4 +463,16 @@ function OpLaunch(p as object) as dynamic
     msg = Wait(10000, port)
     if Type(msg) = "roUrlEvent" and msg.GetResponseCode() >= 200 and msg.GetResponseCode() < 300 then return { launched: true }
     return { error: "launch" }
+end function
+
+' Midnight at the end of tomorrow on the TV's clock, as a UTC time: the Live sports row
+' lists games on now and the rest of today's and tomorrow's.
+function EndOfTomorrow() as string
+    now = CreateObject("roDateTime")
+    local = CreateObject("roDateTime")
+    local.ToLocalTime()
+    sinceMidnight = local.GetHours() * 3600 + local.GetMinutes() * 60 + local.GetSeconds()
+    until = CreateObject("roDateTime")
+    until.FromSeconds(now.AsSeconds() - sinceMidnight + 2 * 86400)
+    return until.ToISOString()
 end function
