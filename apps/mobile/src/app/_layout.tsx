@@ -11,6 +11,7 @@ import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { rememberReturnTo, takeReturnTo } from '@/lib/returnTo';
 import { colors, setScheme, themed } from '@/lib/theme';
 import { markOnce } from '@/lib/probe';
+import { usePushNotifications } from '@/lib/push';
 import { TvStack } from '@/components/TvStack';
 import { TvScale } from '@/components/TvScale';
 
@@ -31,6 +32,8 @@ function AuthGate() {
   const segments = useSegments();
   const onSignIn = segments[0] === 'sign-in';
   const next = authRedirect(auth, onSignIn);
+  // Message notifications and the unread number on the iPhone's app icon.
+  usePushNotifications(auth.session?.user.id);
 
   useEffect(() => {
     if (next === 'sign-in') {

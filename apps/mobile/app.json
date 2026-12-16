@@ -3,7 +3,7 @@
     "name": "Couch Club",
     "slug": "couch-club",
     "scheme": "couchclub",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -62,7 +62,8 @@
       ],
       "@react-native-tvos/config-tv",
       "expo-font",
-      "expo-image"
+      "expo-image",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
