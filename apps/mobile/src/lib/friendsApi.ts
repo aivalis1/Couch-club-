@@ -263,6 +263,52 @@ interface PostRow {
 
 export const feedKey = ['feed'] as const;
 
+const POST_SELECT = `id, author_id, visibility, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`;
+
+async function toPosts(rows: PostRow[], me: string | undefined): Promise<Post[]> {
+  const authors = await people(rows.map((r) => r.author_id));
+  return rows.flatMap((r) => {
+    const title = pick(r.titles);
+    const author = authors.get(r.author_id);
+    if (!title || !author) return [];
+    const likes = r.post_likes ?? [];
+    return [{
+      id: r.id,
+      author,
+      mine: r.author_id === me,
+      title,
+      watching: r.watching,
+      recommend: r.recommend,
+      headline: r.headline,
+      body: r.body,
+      createdAt: r.created_at,
+      likes: likes.length,
+      likedByMe: likes.some((l) => l.user_id === me),
+      comments: r.post_comments?.length ?? 0,
+      isPublic: r.visibility === 'public',
+    }];
+  });
+}
+
+/** One person's posts, newest first. Row-level security decides which you can see. */
+export function usePersonPosts(id: string | undefined) {
+  const me = useMe();
+  return useQuery({
+    queryKey: [...feedKey, 'person', id, me],
+    enabled: !!supabase && !!id && !!me,
+    queryFn: async (): Promise<Post[]> => {
+      const { data, error } = await requireSupabase()
+        .from('posts')
+        .select(POST_SELECT)
+        .eq('author_id', id!)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return toPosts(data as unknown as PostRow[], me);
+    },
+  });
+}
+
 /** Your friends' posts and your own, newest first. Row-level security decides who sees what. */
 export type FeedScope = 'friends' | 'everyone';
 
@@ -281,35 +327,14 @@ export function useFeed(scope: FeedScope = 'friends') {
     queryFn: async (): Promise<Post[]> => {
       let query = requireSupabase()
         .from('posts')
-        .select(`id, author_id, visibility, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`)
+        .select(POST_SELECT)
         .order('created_at', { ascending: false })
         .limit(60);
       if (scope === 'everyone') query = query.eq('visibility', 'public');
       const { data, error } = await query;
       if (error) throw error;
       const rows = (data as unknown as PostRow[]).filter((r) => scope === 'everyone' || r.author_id === me || friendIds.has(r.author_id));
-      const authors = await people(rows.map((r) => r.author_id));
-      return rows.flatMap((r) => {
-        const title = pick(r.titles);
-        const author = authors.get(r.author_id);
-        if (!title || !author) return [];
-        const likes = r.post_likes ?? [];
-        return [{
-          id: r.id,
-          author,
-          mine: r.author_id === me,
-          title,
-          watching: r.watching,
-          recommend: r.recommend,
-          headline: r.headline,
-          body: r.body,
-          createdAt: r.created_at,
-          likes: likes.length,
-          likedByMe: likes.some((l) => l.user_id === me),
-          comments: r.post_comments?.length ?? 0,
-          isPublic: r.visibility === 'public',
-        }];
-      });
+      return toPosts(rows, me);
     },
   });
 }
