@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
@@ -93,6 +94,9 @@ export default function ProfileScreen() {
             />
           ) : null}
         </View>
+        {/* On a TV the remote only looks straight down from Back, at the far left,
+            so a full-width guide catches it and hands it to the column below. */}
+        <FocusRow style={styles.fullWidth}>
         <View style={styles.body}>
           <Text style={[styles.muted, styles.center]}>Your photo and name show on your posts in the Friends feed.</Text>
 
@@ -244,6 +248,7 @@ export default function ProfileScreen() {
             </View>
           ) : null}
         </View>
+        </FocusRow>
       </ScrollView>
     </View>
   );
@@ -279,6 +284,7 @@ const styles = themed(() => ({
     ...depth.card,
   },
   center: { textAlign: 'center' },
+  fullWidth: { width: '100%' },
   body: {
     padding: isTV ? spacing.xl : spacing.lg,
     gap: spacing.sm,
