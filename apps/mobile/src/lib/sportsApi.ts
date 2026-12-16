@@ -166,14 +166,21 @@ export function scoreLine(f: Pick<Fixture, 'homeScore' | 'awayScore'>): string |
   return f.homeScore == null || f.awayScore == null ? undefined : `${f.homeScore} - ${f.awayScore}`;
 }
 
-/** Games on now and starting in the next three hours, in these leagues, with the channels showing them. Checked every minute. */
+/** Midnight at the end of tomorrow, on this device's clock: how far ahead the Live sports row looks. */
+export function endOfTomorrow(now = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+}
+
+/** Games on now, and the rest of today's and tomorrow's, in these leagues, with the channels showing them. Checked every minute. */
 export function useLiveGames(leagueIds: string[], enabled = true) {
   const ids = [...leagueIds].sort();
+  // Keyed by the day, so after midnight the row moves on to the next day.
+  const until = endOfTomorrow().toISOString();
   return useQuery({
-    queryKey: ['live-games', ids.join(',')],
+    queryKey: ['live-games', ids.join(','), until],
     enabled: !!supabase && enabled && ids.length > 0,
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
-    queryFn: () => sports<{ live: LiveGame[]; soon: LiveGame[] }>({ action: 'live', leagues: ids }),
+    queryFn: () => sports<{ live: LiveGame[]; soon: LiveGame[] }>({ action: 'live', leagues: ids, until }),
   });
 }

@@ -130,18 +130,52 @@ export function parseLeagueIds(raw: unknown): string[] {
   return ids.length ? [...new Set(ids)] : LIVE_LEAGUES.map((l) => l.id);
 }
 
-/** How far ahead "starting soon" looks. */
+/** How far ahead "starting soon" looks when the app doesn't say. */
 export const SOON_MS = 3 * 60 * 60 * 1000;
+/** The furthest ahead the app may ask for. */
+export const MAX_AHEAD_MS = 48 * 60 * 60 * 1000;
 const CACHE_MS = 60 * 1000;
+// Later days' boards only change when a game is moved, so they are kept longer.
+const LATER_CACHE_MS = 10 * 60 * 1000;
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports';
+const DAY_MS = 24 * 60 * 60 * 1000;
+// ESPN's days run on US Eastern time; a fixed UTC-5 is close enough to pick which days to ask for.
+const ESPN_OFFSET_MS = -5 * 60 * 60 * 1000;
+
+/** Up to when the app wants games: what it asked for, kept between three hours and two days from now. */
+export function parseUntil(raw: unknown, now = Date.now()): number {
+  const t = typeof raw === 'string' ? Date.parse(raw) : typeof raw === 'number' ? raw : NaN;
+  if (!Number.isFinite(t)) return now + SOON_MS;
+  return Math.min(Math.max(t, now + SOON_MS), now + MAX_AHEAD_MS);
+}
+
+/** ESPN's day for a time, as YYYYMMDD. */
+function espnDay(ms: number): string {
+  return new Date(ms + ESPN_OFFSET_MS).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/** The days after today (on ESPN's clock) that run up to `until`. */
+export function laterDays(now: number, until: number): string[] {
+  const today = espnDay(now);
+  const days: string[] = [];
+  for (let t = now + DAY_MS; ; t += DAY_MS) {
+    const day = espnDay(Math.min(t, until));
+    if (day !== today && !days.includes(day)) days.push(day);
+    if (t >= until) break;
+  }
+  return days;
+}
 
 // Shared by every request the function instance serves, so a busy minute costs one fetch per league.
 const boards = new Map<string, { at: number; games: Promise<LiveGame[]> }>();
 
-function leagueGames(fetchFn: FetchFn, league: LiveLeague, now: number): Promise<LiveGame[]> {
-  const hit = boards.get(league.id);
-  if (hit && now - hit.at < CACHE_MS) return hit.games;
-  const games = fetchFn(`${BASE}/${league.path}/scoreboard`, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; CouchClub/1.0)' } })
+/** One league's board: today's when no day is given (with games on now), or a later day's. */
+function leagueGames(fetchFn: FetchFn, league: LiveLeague, now: number, day?: string): Promise<LiveGame[]> {
+  const key = day ? `${league.id}:${day}` : league.id;
+  const hit = boards.get(key);
+  if (hit && now - hit.at < (day ? LATER_CACHE_MS : CACHE_MS)) return hit.games;
+  const url = `${BASE}/${league.path}/scoreboard${day ? `?dates=${day}` : ''}`;
+  const games = fetchFn(url, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; CouchClub/1.0)' } })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`espn ${r.status}`))))
     .then((body) => {
       if (!Array.isArray((body as { events?: unknown } | null)?.events)) throw new Error('no events in the answer');
@@ -149,21 +183,29 @@ function leagueGames(fetchFn: FetchFn, league: LiveLeague, now: number): Promise
     });
   // A failed league is retried on the next request, and doesn't sink the others.
   games.catch((err) => {
-    console.error('live scores failed', league.id, err instanceof Error ? err.message : err);
-    boards.delete(league.id);
+    console.error('live scores failed', key, err instanceof Error ? err.message : err);
+    boards.delete(key);
   });
-  boards.set(league.id, { at: now, games });
+  boards.set(key, { at: now, games });
   return games.catch(() => []);
 }
 
-/** Games on now in these leagues, and those starting in the next three hours. */
-export async function liveGames(fetchFn: FetchFn, leagueIds: string[], now = Date.now()): Promise<{ live: LiveGame[]; soon: LiveGame[] }> {
+/** Games on now in these leagues, and those starting before `until` (three hours from now unless the app asks for more). */
+export async function liveGames(
+  fetchFn: FetchFn,
+  leagueIds: string[],
+  now = Date.now(),
+  until = now + SOON_MS,
+): Promise<{ live: LiveGame[]; soon: LiveGame[] }> {
   const leagues = LIVE_LEAGUES.filter((l) => leagueIds.includes(l.id));
-  const all = (await Promise.all(leagues.map((l) => leagueGames(fetchFn, l, now)))).flat();
+  const days = [undefined, ...laterDays(now, until)];
+  const boardsNeeded = leagues.flatMap((l) => days.map((d) => leagueGames(fetchFn, l, now, d)));
+  // The same game can be on two days' boards; keep it once.
+  const all = [...new Map((await Promise.all(boardsNeeded)).flat().map((g) => [g.externalId, g])).values()];
   const byStart = (a: LiveGame, b: LiveGame) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
   return {
     live: all.filter((g) => g.status === 'live').sort(byStart),
-    soon: all.filter((g) => g.status === 'scheduled' && Date.parse(g.startsAt) - now < SOON_MS).sort(byStart),
+    soon: all.filter((g) => g.status === 'scheduled' && Date.parse(g.startsAt) < until).sort(byStart),
   };
 }
 

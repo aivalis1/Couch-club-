@@ -1,4 +1,4 @@
-import { timeAgo } from '../friendsApi';
+import { suggestionReason, timeAgo } from '../friendsApi';
 
 describe('timeAgo', () => {
   const now = Date.parse('2026-12-08T12:00:00Z');
@@ -24,5 +24,21 @@ describe('sports labels', () => {
   it('shows a score only once there is one', () => {
     expect(scoreLine({})).toBeUndefined();
     expect(scoreLine({ homeScore: 2, awayScore: 0 })).toBe('2 - 0');
+  });
+});
+
+describe('suggestionReason', () => {
+  const none = { mutual_friends: 0, mutual_name: null, shared_groups: 0, group_name: null, shared_teams: 0, team_name: null, shared_loves: 0 };
+  it('leads with mutual friends', () => {
+    expect(suggestionReason({ ...none, mutual_friends: 1, mutual_name: 'Alex', shared_teams: 2 })).toBe('Friends with Alex');
+    expect(suggestionReason({ ...none, mutual_friends: 3, mutual_name: 'Alex Papadopoulos' })).toBe('Friends with Alex and 2 others');
+    expect(suggestionReason({ ...none, mutual_friends: 2 })).toBe('2 mutual friends');
+  });
+  it('then groups, teams and shows', () => {
+    expect(suggestionReason({ ...none, shared_groups: 1, group_name: 'Movie night' })).toBe('In Movie night with you');
+    expect(suggestionReason({ ...none, shared_teams: 1, team_name: 'Olympiacos' })).toBe('Also follows Olympiacos');
+    expect(suggestionReason({ ...none, shared_teams: 2, team_name: 'Olympiacos' })).toBe('Follows 2 of your teams');
+    expect(suggestionReason({ ...none, shared_loves: 4 })).toBe('Loved 4 shows you loved');
+    expect(suggestionReason(none)).toBe('New on Couch Club');
   });
 });

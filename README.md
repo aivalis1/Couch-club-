@@ -50,6 +50,7 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Reels**: full-screen trailers you swipe through. **For you** comes from your Watch rows; **Friends** is what friends posted. They play a 30-second slice of the official trailer through YouTube's embedded player, with Love, Save, Share and Watch.
 - **Groups**: private groups with chat (with quick replies), the shows dropped in so far, and members. Members can add their friends.
 - **Find friends**: search by name, accept or decline requests, and invite people who aren't on Couch Club.
+- **People you may know**: a row of suggested people on the feed, and a full list on Find friends, each with why they're suggested ("Friends with Alex and 2 others", "In Movie night with you", "Also follows Olympiacos", "Loved 4 shows you loved") and **Add friend**. The ✕ hides someone for good. Migration `20261216000001_people_you_may_know.sql` adds `people_you_may_know()`, which ranks people by mutual friends, shared groups, shared teams and shared loves (only from people who share their loves), and never suggests friends, pending requests, hidden people or anyone with a block either way.
 - Migration `20261208000002_friends.sql` adds friendships (request then accept), posts and likes, and group chat, all behind row-level security.
 
 ## New design: stage 3 (Sports)
@@ -63,7 +64,7 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 
 Every account gets a **Live sports** row on Watch: games on right now, with the teams they follow first. **Edit** on it (or **New row > Make a live sports row**) saves their own version with their picks.
 
-- Before making it, pick the **sports**, **leagues** (in order) and **teams** that matter; the teams you follow start ticked. The row lists games on now, then ones starting in the next three hours: your teams first, then your leagues in the order you picked them, then your sports, then everything else (or nothing else, with **Only my picks**).
+- Before making it, pick the **sports**, **leagues** (in order) and **teams** that matter; the teams you follow start ticked. The row lists games on now, then the rest of today's and tomorrow's games (through midnight tomorrow on your device): your teams first, then your leagues in the order you picked them, then your sports, then everything else (or nothing else, with **Only my picks**).
 - Each game shows the score and clock, and which of your apps has it (**Watch on Peacock**). With services ticked the row starts on **Your apps**, which hides games known to be on apps you don't have (your teams always stay); **Everywhere** shows them all. It checks for new games and scores every minute.
 - Games come from ESPN's public scoreboard feed (no key), through the `sports` function's new `live` action (`_shared/liveSports.ts`), cached a minute per league. The channels it lists are US ones; `sportsWatch.ts` turns them into apps, including live TV apps (YouTube TV, Fubo, Sling).
 - The row is a shelf whose `rules` say `{type: 'live-sports', ...}`, so no migration. Redeploy with `supabase functions deploy sports`.
