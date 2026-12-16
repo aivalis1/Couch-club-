@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import { requireSupabase } from './supabase';
+import { forgetPushToken } from './push';
 
 // Sign in with Apple and the sign-in browser aren't part of the Apple TV app,
 // so they're loaded only on phones and the web.
@@ -127,6 +128,8 @@ export async function signInWithGoogle(): Promise<'done' | 'cancelled'> {
 }
 
 export async function signOut() {
+  // This phone stops getting the person's message notifications.
+  await forgetPushToken().catch(() => undefined);
   const { error } = await requireSupabase().auth.signOut();
   if (error) throw error;
 }

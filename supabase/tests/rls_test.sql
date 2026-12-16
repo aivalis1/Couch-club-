@@ -411,4 +411,31 @@ set role anon;
 select pg_temp.expect_error($$select * from people_you_may_know()$$, 'signed-out visitors get no suggestions');
 reset role;
 
+-- Phone notifications and the unread number on the app icon.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+select register_push_token('ExponentPushToken[phone-a]');
+select pg_temp.expect_error($$select * from push_tokens$$, 'nobody reads push tokens from the app');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
+select unregister_push_token('ExponentPushToken[phone-a]');
+insert into direct_messages (sender_id, recipient_id, body) values (auth.uid(), '00000000-0000-0000-0000-000000000011', 'Watch this');
+insert into direct_messages (sender_id, recipient_id, title_id) values (auth.uid(), '00000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000001');
+reset role;
+select pg_temp.expect_eq((select count(*) from push_tokens where user_id = '00000000-0000-0000-0000-000000000011'), 1, 'someone else cannot remove your push token');
+select pg_temp.expect_eq(unread_total('00000000-0000-0000-0000-000000000011'), 2, 'the icon counts unread messages');
+select pg_temp.expect_eq((select count(*) from direct_messages where recipient_id = '00000000-0000-0000-0000-000000000011'), 2, 'messages still send without a push service');
+select pg_temp.expect_eq((select count(*) where push_preview(null, '10000000-0000-0000-0000-000000000001', null) = 'Sent you Test Show'), 1, 'a shared show reads as "Sent you" the show');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+select mark_messages_read('00000000-0000-0000-0000-000000000012');
+select pg_temp.expect_error($$select unread_total(auth.uid())$$, 'unread counts are server only');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
+select register_push_token('ExponentPushToken[phone-a]');
+reset role;
+select pg_temp.expect_eq(unread_total('00000000-0000-0000-0000-000000000011'), 0, 'reading the chat clears the count');
+select pg_temp.expect_eq((select count(*) from push_tokens where token = 'ExponentPushToken[phone-a]' and user_id = '00000000-0000-0000-0000-000000000012'), 1, 'a phone goes to whoever signed in last');
+set role anon;
+select pg_temp.expect_error($$select register_push_token('ExponentPushToken[phone-b]')$$, 'signed-out visitors cannot save a push token');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

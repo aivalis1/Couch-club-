@@ -23,7 +23,9 @@ const tvImages = {
 
 function tvPlugins(plugins) {
   return plugins
-    .filter((p) => p !== 'expo-apple-authentication')
+    // No Sign in with Apple, and no notifications: expo-notifications is left
+    // out of the TV builds (scripts/tv-skip-updates.js).
+    .filter((p) => p !== 'expo-apple-authentication' && p !== 'expo-notifications')
     .map((p) =>
       p === '@react-native-tvos/config-tv'
         ? [p, { appleTVImages: tvImages, androidTVBanner: './assets/android-tv/banner.png', androidTVRequired: true }]

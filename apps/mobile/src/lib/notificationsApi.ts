@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth';
 import { requireSupabase, supabase } from './supabase';
 
-/** Which emails someone gets. Everything is on until they turn it off. */
+/** Which emails and phone notifications someone gets. Everything is on until they turn it off. */
 export interface NotificationSettings {
+  pushMessages: boolean;
   emailMessages: boolean;
   emailFriendRequests: boolean;
   emailGroups: boolean;
@@ -12,9 +13,10 @@ export interface NotificationSettings {
 
 export type NotificationSetting = keyof NotificationSettings;
 
-export const DEFAULT_NOTIFICATIONS: NotificationSettings = { emailMessages: true, emailFriendRequests: true, emailGroups: true };
+export const DEFAULT_NOTIFICATIONS: NotificationSettings = { pushMessages: true, emailMessages: true, emailFriendRequests: true, emailGroups: true };
 
 const COLUMNS: Record<NotificationSetting, string> = {
+  pushMessages: 'push_messages',
   emailMessages: 'email_messages',
   emailFriendRequests: 'email_friend_requests',
   emailGroups: 'email_groups',
@@ -31,12 +33,12 @@ export function useNotificationSettings() {
       if (!supabase || !userId) return DEFAULT_NOTIFICATIONS;
       const { data, error } = await requireSupabase()
         .from('notification_settings')
-        .select('email_messages, email_friend_requests, email_groups')
+        .select('push_messages, email_messages, email_friend_requests, email_groups')
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw error;
       if (!data) return DEFAULT_NOTIFICATIONS;
-      return { emailMessages: data.email_messages, emailFriendRequests: data.email_friend_requests, emailGroups: data.email_groups };
+      return { pushMessages: data.push_messages ?? true, emailMessages: data.email_messages, emailFriendRequests: data.email_friend_requests, emailGroups: data.email_groups };
     },
   });
 }
