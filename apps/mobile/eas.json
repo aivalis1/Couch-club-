@@ -38,6 +38,26 @@
         "EXPO_PUBLIC_TV_PROBE": "1"
       },
       "channel": "production_tv"
+    },
+    "firetv": {
+      "extends": "preview",
+      "env": {
+        "EXPO_TV": "1"
+      },
+      "channel": "preview_tv",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production_firetv": {
+      "extends": "production",
+      "env": {
+        "EXPO_TV": "1"
+      },
+      "channel": "production_tv",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

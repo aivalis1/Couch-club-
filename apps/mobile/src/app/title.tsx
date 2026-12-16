@@ -17,7 +17,7 @@ import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
 import { openFirst } from '@/lib/openWatch';
 import { useAppleTvPage } from '@/lib/appleTv';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
-import { bigScreen, realTV } from '@/lib/layout';
+import { androidTV, appleTV, bigScreen, realTV, tvLinks } from '@/lib/layout';
 
 const isTV = bigScreen;
 
@@ -57,19 +57,19 @@ export default function TitlePage() {
   // When it plays in more than one place, the others get their own buttons.
   const others = info.data ? watchOptions(info.data.offers, profile.data?.myServices ?? [], profile.data?.country ?? 'US').filter((o) => o.serviceId !== watch?.serviceId || o.provider !== watch?.provider).slice(0, 3) : [];
   const serviceName = (o: WatchOption) => o.label.replace(/^(Watch on|On|Free on) /, '');
-  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink, realTV);
+  const watchLinks = watchUrls(watch, title.name, info.data?.watchLink, tvLinks);
   const meta = [title.year, kind === 'movie' ? 'Film' : 'Series', info.data?.runtimeMinutes ? `${info.data.runtimeMinutes} min` : null, info.data?.genres?.slice(0, 2).join(', ')]
     .filter(Boolean)
     .join(' · ');
-  // On the TV, Prime Video, Max and the rest don't take links to a show, but
-  // Apple's TV app does and plays it in them. Netflix and YouTube aren't in it.
-  const viaAppleTv = realTV && !!watch?.serviceId && !['netflix', 'youtube'].includes(watch.serviceId);
-  const anyViaAppleTv = realTV && [watch, ...others].some((o) => !!o?.serviceId && !['netflix', 'youtube'].includes(o.serviceId));
+  // On the Apple TV, Prime Video, Max and the rest don't take links to a show,
+  // but Apple's TV app does and plays it in them. Netflix and YouTube aren't in it.
+  const viaAppleTv = appleTV && !!watch?.serviceId && !['netflix', 'youtube'].includes(watch.serviceId);
+  const anyViaAppleTv = appleTV && [watch, ...others].some((o) => !!o?.serviceId && !['netflix', 'youtube'].includes(o.serviceId));
   const appleTvPage = useAppleTvPage(title.name, kind, title.year, anyViaAppleTv);
   const openLinks = viaAppleTv && appleTvPage.data ? [appleTvPage.data, ...watchLinks] : watchLinks;
   const linksFor = (o: WatchOption) => {
-    const urls = watchUrls(o, title.name, info.data?.watchLink, realTV);
-    const apple = realTV && appleTvPage.data && o.serviceId && !['netflix', 'youtube'].includes(o.serviceId);
+    const urls = watchUrls(o, title.name, info.data?.watchLink, tvLinks);
+    const apple = appleTV && appleTvPage.data && o.serviceId && !['netflix', 'youtube'].includes(o.serviceId);
     return apple ? [appleTvPage.data!, ...urls] : urls;
   };
   const openOption = async (urls: string[]) => {
@@ -113,7 +113,13 @@ export default function TitlePage() {
                 onPress={async () => {
                   const key = info.data!.trailerKey;
                   // On a TV the YouTube app plays it; there's no browser.
-                  if (!(await openFirst(realTV ? [`youtube://www.youtube.com/watch?v=${key}`] : [`https://www.youtube.com/watch?v=${key}`]))) setCantOpen(true);
+                  if (!(await openFirst(
+                      androidTV
+                        ? [`vnd.youtube:${key}`, `https://www.youtube.com/watch?v=${key}`]
+                        : realTV
+                          ? [`youtube://www.youtube.com/watch?v=${key}`]
+                          : [`https://www.youtube.com/watch?v=${key}`],
+                    ))) setCantOpen(true);
                 }}
               />
             ) : null}

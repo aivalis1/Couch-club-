@@ -78,6 +78,15 @@ Every account gets a **Live sports** row on Watch: games on right now, with the 
 - Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
 
+## Fire TV
+
+The TV app also runs on **Fire TV** (and Google TV): the same code as the Apple TV app, built for Android with `EXPO_TV=1`, so it has the same Home rows, Organize rows, live sports, title and game pages, Friends, Search, Saved, Profile and sign-in with your phone.
+
+- It has its own package name, `app.couchclub.tv`, so it lists in the Amazon Appstore apart from any Android phone app, and asks for no photo, camera or microphone access.
+- The app is drawn at the same size as on the Apple TV: about 1370 of the app's units across the screen, whatever the TV reports.
+- **Watch** tries the streaming app's own link first (Netflix, Prime Video, Disney+ and the rest), then its website, since a Fire TV would open a web link in its browser. **Trailer** opens in the YouTube app.
+- Build a test copy to sideload: `npm run firetv:build` (an APK from Expo). Build for the Amazon Appstore: `npm run firetv:release`.
+
 ## Search by mood
 
 Type what you're in the mood for into **Search**, like *murder mystery*, *funny sci-fi*, *true crime* or *time travel*, and above the title matches you get **Recommended for "murder mystery"**: a row of shows and a row of movies. Say *shows* or *movies* to get just one. A title's name, like *Breaking Bad*, still puts that title first.

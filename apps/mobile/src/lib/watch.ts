@@ -90,8 +90,9 @@ export interface Service {
 }
 
 /**
- * Links that at least open each app on an Apple TV, tried last there: a TV has
- * no web browser, so a web link only works when the app claims it. Several
+ * Links that at least open each app on a TV: tried last on an Apple TV, which
+ * has no web browser, so a web link only works when the app claims it, and
+ * first on a Fire TV or Google TV, whose browser would take the web link. Several
  * guesses where the app has had more than one; the first that opens wins.
  */
 export const TV_APP_LINKS: Record<string, string[]> = {
@@ -236,15 +237,24 @@ function withService(option: WatchOption, offer: Offer): WatchOption {
  * service's own site. For a service we have no link for, a web search for the title on that
  * service, whose top results are the service's own page. Never TMDB: it only lists services.
  */
-export function watchUrls(option: WatchOption | undefined, titleName: string, _fallback?: string, tv = false): string[] {
+export function watchUrls(option: WatchOption | undefined, titleName: string, _fallback?: string, tv: boolean | 'android' = false): string[] {
   if (!option) return [];
   const service = SERVICES.find((s) => s.id === option.serviceId);
   const name = titleName.trim();
   const q = encodeURIComponent(name);
   if (!q) return [];
-  const urls = service ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q)) : [];
-  // On a TV, the app's own links come last so the app opens even when its web link doesn't.
-  if (tv && service) urls.push(...(TV_APP_LINKS[service.id] ?? []));
+  const fill = (u: string | undefined) => u?.replace('{q}', q);
+  const appLinks = service ? (TV_APP_LINKS[service.id] ?? []) : [];
+  const urls =
+    tv === 'android' && service
+      ? // A Fire TV or Google TV opens web links in its browser when no app
+        // claims them, so the app's own links go first there.
+        [fill(service.app), ...appLinks.filter((u) => u !== service.app), fill(service.search)].filter((u): u is string => !!u)
+      : service
+        ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q))
+        : [];
+  // On an Apple TV, the app's own links come last so the app opens even when its web link doesn't.
+  if (tv === true && service) urls.push(...appLinks);
   if (!urls.some((u) => /^https?:/i.test(u))) {
     const where = service?.name ?? option.provider;
     urls.push(`https://www.google.com/search?q=${encodeURIComponent(where ? `watch ${name} on ${where}` : `watch ${name}`)}`);
