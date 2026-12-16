@@ -630,7 +630,7 @@ function standardLiveRow(categoryId: string, teams: Team[] | undefined): WatchRo
 }
 
 /**
- * A live sports row: games on right now, then ones starting within three hours.
+ * A live sports row: games on right now, then the rest of today's and tomorrow's.
  * The teams, leagues and sports picked for it go first, and with services
  * ticked it starts on Your apps. Checks for new games and scores every minute.
  */
@@ -675,8 +675,8 @@ function LiveSportsRow({ row, showCategory }: { row: WatchRow; showCategory: boo
       ) : ranked.length === 0 ? (
         <Text style={[styles.rowEmptyText, styles.pad]}>
           {hasServices && scope === 'mine'
-            ? 'No games on your apps right now or in the next three hours. Switch to Everywhere to see the rest.'
-            : 'No games on right now or in the next three hours. Check back later.'}
+            ? 'No games on your apps today or tomorrow. Switch to Everywhere to see the rest.'
+            : 'No games today or tomorrow. Check back later.'}
         </Text>
       ) : (
         <FlatList<RankedGame>

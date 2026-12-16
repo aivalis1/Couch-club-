@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clearLiveCache, LIVE_LEAGUES, liveGames, parseLeagueIds, parseScoreboard } from './liveSports.ts';
+import { clearLiveCache, laterDays, LIVE_LEAGUES, liveGames, MAX_AHEAD_MS, parseLeagueIds, parseScoreboard, parseUntil, SOON_MS } from './liveSports.ts';
 import { parseSportsRequest } from './sports.ts';
 
 const epl = LIVE_LEAGUES.find((l) => l.id === 'epl')!;
@@ -57,7 +57,9 @@ test('leaves out finished games, games with no teams, and scores before kick-off
 test('only known league ids are asked for; none means every league', () => {
   assert.deepEqual(parseLeagueIds(['nba', 'nba', 'nope', 7, '../x']), ['nba']);
   assert.equal(parseLeagueIds(undefined).length, LIVE_LEAGUES.length);
-  assert.deepEqual(parseSportsRequest({ action: 'live', leagues: ['nfl'] }), { action: 'live', leagueIds: ['nfl'] });
+  const req = parseSportsRequest({ action: 'live', leagues: ['nfl'] });
+  assert.equal(req?.action, 'live');
+  assert.deepEqual(req?.action === 'live' && req.leagueIds, ['nfl']);
 });
 
 test('splits games into on now and starting within three hours, and a league that fails is skipped', async () => {
@@ -79,4 +81,40 @@ test('splits games into on now and starting within three hours, and a league tha
   // Within a minute the same league comes from memory.
   await liveGames(fetchFn, ['epl'], now + 30_000);
   assert.equal(calls.filter((u) => u.includes('eng.1')).length, 1);
+});
+
+test('how far ahead: three hours unless asked, never more than two days', () => {
+  assert.equal(parseUntil(undefined, now), now + SOON_MS);
+  assert.equal(parseUntil('nonsense', now), now + SOON_MS);
+  assert.equal(parseUntil(new Date(now + 60_000).toISOString(), now), now + SOON_MS);
+  assert.equal(parseUntil(new Date(now + 20 * 3600_000).toISOString(), now), now + 20 * 3600_000);
+  assert.equal(parseUntil(now + 9 * 86400_000, now), now + MAX_AHEAD_MS);
+});
+
+test('asks ESPN for the later days it needs, on its Eastern clock', () => {
+  // 16:00 UTC on Dec 16 is 11:00 in New York.
+  const t = Date.parse('2026-12-16T16:00Z');
+  assert.deepEqual(laterDays(t, t + SOON_MS), []);
+  // Through the end of tomorrow in London (midnight UTC on the 18th) is the evening of the 17th in New York.
+  assert.deepEqual(laterDays(t, Date.parse('2026-12-18T00:00Z')), ['20261217']);
+  // Through the end of tomorrow in Los Angeles runs into the 18th.
+  assert.deepEqual(laterDays(t, Date.parse('2026-12-18T08:00Z')), ['20261217', '20261218']);
+});
+
+test('with a later until, adds tomorrow\'s games from its own board, each game once', async () => {
+  clearLiveCache();
+  const calls: string[] = [];
+  const t = Date.parse('2026-12-16T16:00Z');
+  const fetchFn = async (url: string) => {
+    calls.push(url);
+    const events = url.includes('dates=20261217')
+      ? [event('2', 'pre', '2026-12-17T01:00Z'), event('4', 'pre', '2026-12-17T20:00Z'), event('5', 'pre', '2026-12-18T03:00Z')]
+      : [event('1', 'in', '2026-12-16T15:30Z'), event('2', 'pre', '2026-12-17T01:00Z')];
+    return new Response(JSON.stringify({ events }));
+  };
+  const out = await liveGames(fetchFn, ['epl'], t, Date.parse('2026-12-18T00:00Z'));
+  assert.deepEqual(out.live.map((g) => g.externalId), ['espn:1']);
+  assert.deepEqual(out.soon.map((g) => g.externalId), ['espn:2', 'espn:4']);
+  assert.ok(calls.some((u) => u.endsWith('/soccer/eng.1/scoreboard')));
+  assert.ok(calls.some((u) => u.endsWith('/soccer/eng.1/scoreboard?dates=20261217')));
 });
