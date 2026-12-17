@@ -74,6 +74,14 @@ Every account gets a **Live sports** row on Watch: games on right now, with the 
 - Games come from ESPN's public scoreboard feed (no key), through the `sports` function's new `live` action (`_shared/liveSports.ts`), cached a minute per league. The channels it lists are US ones; `sportsWatch.ts` turns them into apps, including live TV apps (YouTube TV, Fubo, Sling).
 - The row is a shelf whose `rules` say `{type: 'live-sports', ...}`, so no migration. Redeploy with `supabase functions deploy sports`.
 
+## Game reminders
+
+Tap a game that hasn't started (from Live sports, Sports or a team page) and its page has **Remind me**: **15 minutes before**, **1 hour before** or **At kick-off**. Games with a reminder show a small bell on their card. Change or cancel it on the same page, on the phone, the website or the TV.
+
+- The reminder goes to your iPhone as a notification ("Olympiacos v PAOK starts in 15 minutes"); tapping it opens the game's page with where to watch. With no iPhone notifications, it comes as an email instead.
+- Migration `20261217000001_game_reminders.sql` adds `game_reminders` (your own only; only the server marks them sent) and `claim_game_reminders()`. A reminder resets if the game moves, and one that is over 30 minutes late is dropped, not sent.
+- The `game-reminders` Edge Function sends them; deploy it with `--no-verify-jwt` and run `supabase/cron/game-reminders.sql` once so it runs every minute.
+
 ## New design: stage 4 (TV)
 
 - **Sign in with your phone**: the TV shows a QR code and an 8-letter code. Scan it, or open Profile > Link a TV on the phone and type it, and the TV signs in. Email sign-in is still there as a fallback.

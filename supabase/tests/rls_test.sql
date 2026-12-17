@@ -474,4 +474,27 @@ set role anon;
 select pg_temp.expect_error($$select profile_page('00000000-0000-0000-0000-000000000021')$$, 'signed-out visitors cannot open profile pages');
 reset role;
 
+-- Game reminders: your own only, and only the server marks them sent.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into game_reminders (user_id, game_id, starts_at, minutes_before, game)
+  values (auth.uid(), 'espn-1', now() + interval '10 minutes', 15, '{"homeTeamName":"A","awayTeamName":"B"}');
+insert into game_reminders (user_id, game_id, starts_at, minutes_before, game)
+  values (auth.uid(), 'espn-2', now() + interval '3 hours', 15, '{"homeTeamName":"C","awayTeamName":"D"}');
+select pg_temp.expect_error($$insert into game_reminders (user_id, game_id, starts_at, game) values ('00000000-0000-0000-0000-000000000003', 'espn-1', now(), '{}')$$, 'no reminders for someone else');
+select pg_temp.expect_error($$update game_reminders set sent_at = now()$$, 'the app cannot mark a reminder sent');
+select pg_temp.expect_error($$insert into game_reminders (user_id, game_id, starts_at, minutes_before, game) values (auth.uid(), 'espn-3', now(), 7, '{}')$$, 'only the offered reminder times');
+select pg_temp.expect_error($$select * from claim_game_reminders()$$, 'only the server claims reminders');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from game_reminders), 0, 'reminders are private');
+reset role;
+insert into push_tokens (token, user_id) values ('ExponentPushToken[test-1]', '00000000-0000-0000-0000-000000000001');
+select pg_temp.expect_eq((select count(*) from claim_game_reminders()), 1, 'only the reminder that is due is claimed');
+select pg_temp.expect_eq((select count(*) from claim_game_reminders()), 0, 'a reminder goes once');
+select pg_temp.expect_eq((select count(*) from game_reminders where game_id = 'espn-1' and sent_at is not null), 1, 'claimed reminders are marked sent');
+update game_reminders set starts_at = now() + interval '2 hours' where game_id = 'espn-1';
+select pg_temp.expect_eq((select count(*) from game_reminders where game_id = 'espn-1' and sent_at is null), 1, 'a game that moves is reminded again');
+update game_reminders set starts_at = now() - interval '2 hours' where game_id = 'espn-1';
+select pg_temp.expect_eq((select count(*) from claim_game_reminders()), 0, 'a reminder long past is dropped, not sent');
+
 \echo ALL ACCESS-RULE TESTS PASSED
