@@ -99,7 +99,13 @@ function SegmentButton({ label, on, onPress, icon, badge = 0 }: { label: string;
 function FriendsRow() {
   const friends = useFriends();
   const profile = useProfile();
-  const list = friends.data?.friends ?? [];
+  // Friends who posted show first, in a reel ring that opens their reel. The rest
+  // are plain circles that open their profile, so a ring always means a reel.
+  const reels = useReels('friends').reels;
+  const reelBy = new Map<string, string>();
+  for (const r of reels) if (r.friend && !reelBy.has(r.friend.id)) reelBy.set(r.friend.id, r.title.externalId);
+  const all = friends.data?.friends ?? [];
+  const list = [...all.filter((f) => reelBy.has(f.id)), ...all.filter((f) => !reelBy.has(f.id))];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendsRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Post what you're watching" onPress={() => router.push('/share')} style={styles.story}>
@@ -114,7 +120,7 @@ function FriendsRow() {
         </Text>
       </Pressable>
       {list.map((f) => (
-        <FriendBubble key={f.id} person={f} />
+        <FriendBubble key={f.id} person={f} reelStart={reelBy.get(f.id)} />
       ))}
       <Pressable accessibilityRole="button" accessibilityLabel="Find friends" onPress={() => router.push('/find')} style={styles.story}>
         <View style={[styles.storyRingPlain, styles.storyAdd]}>
@@ -126,20 +132,27 @@ function FriendsRow() {
   );
 }
 
-function FriendBubble({ person }: { person: Person }) {
+function FriendBubble({ person, reelStart }: { person: Person; reelStart?: string }) {
   const first = person.name.split(/\s+/)[0] ?? person.name;
+  const avatar = <Avatar name={person.name} url={person.avatarUrl} size={58} />;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${person.name}'s reels`}
-      onPress={() => router.push({ pathname: '/reels', params: { mode: 'friends' } })}
+      accessibilityLabel={reelStart ? `Play ${person.name}'s reel` : `Open ${person.name}'s profile`}
+      onPress={() =>
+        reelStart
+          ? router.push({ pathname: '/reels', params: { mode: 'friends', start: reelStart } })
+          : router.push({ pathname: '/person', params: { id: person.id } })
+      }
       style={styles.story}
     >
-      <View style={styles.storyRing}>
-        <View style={styles.storyGap}>
-          <Avatar name={person.name} url={person.avatarUrl} size={58} />
+      {reelStart ? (
+        <View style={styles.storyRing}>
+          <View style={styles.storyGap}>{avatar}</View>
         </View>
-      </View>
+      ) : (
+        <View style={styles.storyRingPlain}>{avatar}</View>
+      )}
       <Text style={styles.storyName} numberOfLines={1}>
         {first}
       </Text>
@@ -421,8 +434,8 @@ const styles = themed(() => ({
     width: 68,
     height: 68,
     borderRadius: 34,
-    borderWidth: 1.5,
-    borderColor: colors.glassBorder,
+    borderWidth: 2.5,
+    borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
