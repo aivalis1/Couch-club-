@@ -4,7 +4,8 @@
 // person ticked under My services, only titles streaming on those (in their
 // country), each checked, even if that leaves the row short; the app has an
 // Everywhere switch for the rest. Without services, every service.
-// POST {services?, country?} -> {movies, shows, results, onServices: {movie, show}}
+// POST {services?, country?, day?} -> {movies, shows, results, onServices: {movie, show}}
+// (with day, YYYY-MM-DD, each row keeps most of its top 20 and rotates a few new titles in daily)
 // (results is both together, kept for app builds made before the split)
 // POST {kind: 'movie' | 'show', page: 2..20, services?, country?} -> {results, page}
 // (one row's next page, for its Refresh button)
@@ -13,7 +14,7 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { TmdbProvider } from '../_shared/providers/tmdb.ts';
 import type { ProviderTitle } from '../_shared/providers/types.ts';
 import { providerIdsFor } from '../_shared/services.ts';
-import { keepStreamingOn, parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
+import { dailyTrending, keepStreamingOn, parseDay, parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
 
 type Kind = 'movie' | 'show';
 // TMDB pages read to find this week's trending titles on someone's services.
@@ -95,13 +96,19 @@ Deno.serve(async (req) => {
       return json({ results: list.slice(0, 20), page: one.page });
     }
 
+    const day = parseDay(body);
+    // With a day, the row is that day's mix from the top 40; without, the top 20.
+    const pick = (kind: Kind, list: ProviderTitle[]) => (day ? dailyTrending(list.slice(0, 40), day, kind) : list.slice(0, 20));
     const row = async (kind: Kind): Promise<{ titles: ProviderTitle[]; onServices: boolean }> => {
       const ids = await providerIds(kind).catch(() => []);
       if (ids.length) {
         const mine = await onServices(kind, ids).catch(() => undefined);
-        if (mine) return { titles: mine.slice(0, 20), onServices: true };
+        if (mine) return { titles: pick(kind, mine), onServices: true };
       }
-      return { titles: (await everywhere(kind, 1)).slice(0, 20), onServices: false };
+      const top = day
+        ? (await Promise.all([everywhere(kind, 1), everywhere(kind, 2).catch(() => [])])).flat()
+        : await everywhere(kind, 1);
+      return { titles: pick(kind, top), onServices: false };
     };
     const [movies, shows] = await Promise.all([row('movie'), row('show')]);
     const results = movies.titles.flatMap((m, i) => [m, shows.titles[i]]).filter(Boolean).slice(0, 20);
