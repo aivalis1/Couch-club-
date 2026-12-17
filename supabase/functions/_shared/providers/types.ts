@@ -16,6 +16,8 @@ export interface ProviderTitle {
   posterPath?: string;
   backdropPath?: string;
   genres: string[];
+  /** TMDB genre ids, for keeping a row's picks on its theme. */
+  genreIds?: number[];
   runtimeMinutes?: number;
   popularity: number;
 }

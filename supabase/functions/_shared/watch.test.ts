@@ -13,6 +13,9 @@ import {
   rowStarters,
   rowSuggestions,
   dailyMix,
+  DAILY_NEW,
+  fitsTheme,
+  rowTheme,
   themeTerms,
 } from './watch.ts';
 
@@ -171,29 +174,48 @@ const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ title: mk(`p$
 
 const front = (titles: ProviderTitle[], n = 8) => titles.slice(0, n).map((x) => x.externalId);
 
-test('the daily mix is the same all day and different the next', () => {
+const ids = (titles: ProviderTitle[]) => titles.map((x) => x.externalId);
+
+test('each day most of the row stays and a few new picks rotate in', () => {
   const p = pool(80);
   const today = dailyMix(p, '2026-12-17', 'row', new Set());
   assert.equal(today.length, 20);
-  assert.equal(new Set(today.map((x) => x.externalId)).size, 20, 'no repeats');
-  assert.deepEqual(front(dailyMix(p, '2026-12-17', 'row', new Set())), front(today));
+  assert.equal(new Set(ids(today)).size, 20, 'no repeats');
+  assert.deepEqual(ids(dailyMix(p, '2026-12-17', 'row', new Set())), ids(today), 'same all day');
+  const best20 = new Set(ids(p.slice(0, 20).map((e) => e.title)));
+  assert.equal(ids(today).filter((id) => !best20.has(id)).length, DAILY_NEW, 'five new picks');
+  assert.deepEqual(ids(today).slice(0, 1), ['p0'], 'the best match stays first');
   const tomorrow = dailyMix(p, '2026-12-18', 'row', new Set());
-  assert.notDeepEqual(front(tomorrow), front(today));
+  const kept = ids(tomorrow).filter((id) => ids(today).includes(id)).length;
+  assert.ok(kept >= 10 && kept < 20, `kept ${kept}`);
 });
 
-test('the front of the row does not repeat within a week', () => {
-  const p = pool(90);
-  const start = Math.floor(Date.parse('2026-12-17') / 86_400_000 / 7) * 7;
-  const week = Array.from({ length: 7 }, (_, i) => new Date((start + i) * 86_400_000).toISOString().slice(0, 10));
-  const leads = week.flatMap((d) => front(dailyMix(p, d, 'row', new Set()), 3));
-  assert.equal(new Set(leads).size, leads.length);
+test("friends' loves and new releases are the first new picks, and a friend's love never rests", () => {
+  const p = [...pool(40), { title: mk('new', 'show', 2026), score: 0.001 }];
+  const out = dailyMix(p, '2026-12-17', 'row', new Set(['movie:p30', 'movie:p10']));
+  assert.equal(out[1].externalId, 'p30');
+  assert.equal(out[3].externalId, 'new');
+  assert.ok(ids(out).includes('p10'));
 });
 
-test('friends\' loves and new releases lead the mix', () => {
-  const p = [...pool(40), { title: mk('new', 'show', 2026), score: 0.01 }];
-  const out = dailyMix(p, '2026-12-17', 'row', new Set(['movie:p30']));
-  assert.equal(out[0].externalId, 'p30');
-  assert.equal(out[1].externalId, 'new');
+test('a row stays on its theme: horror picks for a horror row', () => {
+  const horror = (id: string, extra: number[] = []) => ({ ...t('movie', id), genreIds: [27, ...extra] });
+  const theme = rowTheme([horror('a', [53]), horror('b', [9648, 53])]);
+  assert.deepEqual(theme.movie, { all: [27] });
+  assert.ok(fitsTheme(horror('c'), theme));
+  assert.ok(!fitsTheme({ ...t('movie', 'd'), genreIds: [53, 35] }, theme), 'a comedy thriller is not horror');
+  assert.deepEqual(rowTheme([{ ...t('show', 'x'), genreIds: [18, 80] }, { ...t('show', 'y'), genreIds: [18] }]).show, { any: [18] });
+});
+
+test('row picks leave out titles off the theme', async () => {
+  const provider = fake({
+    getDetails: async (kind, id) => ({ ...t(kind, id), genreIds: [27], offers: [] }) as never,
+    recommendations: async () =>
+      Array.from({ length: 20 }, (_, i) => ({ ...t('movie', `r${i}`), genreIds: i % 2 ? [35] : [27, 53] })),
+  });
+  const out = await rowSuggestions(provider, { seeds: [{ kind: 'movie', externalId: 's' }], exclude: [] });
+  assert.equal(out.length, 10);
+  assert.ok(out.every((x) => x.genreIds?.includes(27)));
 });
 
 test('with a day, first picks read two pages and still skip exclusions', async () => {

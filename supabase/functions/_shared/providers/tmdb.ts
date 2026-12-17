@@ -30,7 +30,7 @@ interface TmdbResult {
   overview?: string;
   poster_path?: string | null;
   backdrop_path?: string | null;
-  genres?: { name: string }[];
+  genres?: { id?: number; name: string }[];
   genre_ids?: number[];
   runtime?: number;
   episode_run_time?: number[];
@@ -56,6 +56,7 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     posterPath: r.poster_path ?? undefined,
     backdropPath: r.backdrop_path ?? undefined,
     genres: (r.genres ?? []).map((g) => g.name),
+    genreIds: r.genre_ids ?? (r.genres ?? []).flatMap((g) => (typeof g.id === 'number' ? [g.id] : [])),
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
