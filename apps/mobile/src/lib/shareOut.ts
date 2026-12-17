@@ -59,3 +59,28 @@ export function titleLink(title: { kind: string; externalId: string; name?: stri
 export function titleShareText(title: { kind: string; externalId: string; name: string; year?: number }): string {
   return `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. See it on Couch Club: ${titleLink(title)}`;
 }
+
+type Shareable = { kind: string; externalId: string; name: string; year?: number };
+
+/** A recommendation for a text or an email: an optional note from you, the title, and its link. */
+export function recommendText(title: Shareable, note?: string): string {
+  const said = note?.trim();
+  return `${said ? `${said}\n\n` : ''}${titleShareText(title)}`;
+}
+
+/** Opens Messages with the recommendation filled in (works on iPhone, Android and Macs). */
+export function smsLink(title: Shareable, note?: string): string {
+  return `sms:?&body=${encodeURIComponent(recommendText(title, note))}`;
+}
+
+/** Opens a new email with a subject and the recommendation, plus where to get the app. */
+export function emailLink(title: Shareable, note?: string): string {
+  const subject = `Watch ${title.name}${title.year ? ` (${title.year})` : ''}`;
+  const body = `${recommendText(title, note)}\n\nNew to Couch Club? It's free. Get the iPhone app: ${APP_STORE_URL}`;
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** The app's own link to a title, which opens it in Couch Club on a phone that has the app. */
+export function appTitleLink(path: string): string {
+  return `couchclub://${path.replace(/^\//, '')}`;
+}

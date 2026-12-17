@@ -10,12 +10,12 @@ import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ShareOutside } from '@/components/ShareOutside';
 import { SearchResultRow } from '@/components/SearchResultRow';
 import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useFriends, useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
-import { shareOut, titleShareText } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -35,7 +35,6 @@ export default function ShareScreen() {
   // Posting is optional: opened from a group or a friend, it starts as just a send.
   const [postIt, setPostIt] = useState(!p.group && !p.to);
   const [watching, setWatching] = useState(true);
-  const [copied, setCopied] = useState(false);
   const [recommend, setRecommend] = useState(false);
   const [headline, setHeadline] = useState('');
   const [body, setBody] = useState('');
@@ -98,6 +97,9 @@ export default function ShareScreen() {
               </Pressable>
             </View>
           </View>
+
+          <Text style={styles.label}>Text or email it to anyone</Text>
+          <ShareOutside title={title} note={body} />
 
           <Text style={styles.label}>On your feed</Text>
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: postIt }} onPress={() => setPostIt(!postIt)} style={[styles.choice, postIt && styles.tickOn]}>
@@ -164,19 +166,6 @@ export default function ShareScreen() {
               );
             }}
           />
-          <Pressable
-            accessibilityRole="button"
-            onPress={async () => {
-              const result = await shareOut(
-                titleShareText(title),
-              );
-              setCopied(result === 'copied');
-            }}
-            style={styles.outside}
-          >
-            <Ionicons name="share-outline" size={18} color={colors.textMuted} />
-            <Text style={styles.muted}>{copied ? 'Copied, paste it anywhere' : 'Send outside Couch Club'}</Text>
-          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -227,5 +216,4 @@ const styles = themed(() => ({
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   tickLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  outside: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center', padding: spacing.md },
 }));

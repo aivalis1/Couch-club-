@@ -29,3 +29,19 @@ export function takeReturnTo(): string | null {
     return null;
   }
 }
+
+/**
+ * The shared title waiting behind sign-in, if any, so the sign-in screen can
+ * say what was shared and offer to open it in the app instead.
+ */
+export function pendingSharedTitle(): { path: string; name?: string } | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  try {
+    const path = shareablePath(window.sessionStorage.getItem(KEY) ?? '');
+    if (!path) return null;
+    const name = new URLSearchParams(path.split('?')[1] ?? '').get('name') ?? undefined;
+    return { path, name: name?.slice(0, 120) };
+  } catch {
+    return null;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,6 +25,8 @@ import { colors, spacing, themed } from '@/lib/theme';
 import { linkTvUrl, spacedCode, useTvSignIn } from '@/lib/tvApi';
 import { bigScreen, realTV } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
+import { pendingSharedTitle } from '@/lib/returnTo';
+import { APP_STORE_URL, appTitleLink } from '@/lib/shareOut';
 
 // Sign in with Apple isn't part of the Apple TV app.
 const AppleAuthentication = (Platform.isTV ? null : require('expo-apple-authentication')) as typeof import('expo-apple-authentication');
@@ -48,6 +50,9 @@ export default function SignIn() {
   // On a TV, sign in with your phone first; email stays as a fallback.
   const [usePhone, setUsePhone] = useState(realTV);
   const tv = useTvSignIn(realTV && usePhone);
+  // Someone opened a title a friend texted or emailed them.
+  const [shared] = useState(pendingSharedTitle);
+  const iPhone = Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   useEffect(() => {
     appleSignInAvailable().then(setShowApple).catch(() => setShowApple(false));
@@ -153,6 +158,21 @@ export default function SignIn() {
           <Text style={styles.lead}>
             Free for everyone. Sign in to keep your shelves on every phone and TV you use.
           </Text>
+
+          {shared ? (
+            <View style={styles.sharedCard}>
+              <Text style={styles.sharedTitle}>{shared.name ? `A friend shared ${shared.name} with you` : 'A friend shared a show with you'}</Text>
+              <Text style={styles.label}>
+                {iPhone ? 'Open it in the Couch Club app, or sign in below to see it here.' : 'Sign in or make a free account below and it opens right away.'}
+              </Text>
+              {iPhone ? (
+                <View style={styles.modes}>
+                  <FocusButton label="Open in the app" size="small" variant="primary" onPress={() => Linking.openURL(appTitleLink(shared.path)).catch(() => undefined)} />
+                  <FocusButton label="Get the iPhone app" size="small" onPress={() => Linking.openURL(APP_STORE_URL).catch(() => undefined)} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           <View style={styles.card}>
             {step === 'email' && !realTV ? (
@@ -296,6 +316,8 @@ export default function SignIn() {
 }
 
 const styles = themed(() => ({
+  sharedCard: { backgroundColor: colors.surface, borderRadius: 20, padding: spacing.md, gap: spacing.sm, borderWidth: 1.5, borderColor: colors.accent },
+  sharedTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     padding: isTV ? spacing.xl * 2 : spacing.lg,
