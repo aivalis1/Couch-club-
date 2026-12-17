@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type StylePro
 
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
+import { useTVFocusMemory } from '@/lib/tvFocus';
 
 const isTV = bigScreen;
 
@@ -36,10 +37,12 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
             ? colors.danger
             : colors.text;
   const [focused, setFocused] = useState(false);
+  const memory = useTVFocusMemory();
   const inactive = disabled || busy;
 
   return (
     <Pressable
+      ref={memory.setRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
@@ -47,6 +50,7 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       onPress={onPress}
       onFocus={() => {
         setFocused(true);
+        memory.noteFocus();
         onFocus?.();
       }}
       onBlur={() => setFocused(false)}

@@ -3,18 +3,24 @@ import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
+import { useTVFocusMemory } from '@/lib/tvFocus';
 
 const isTV = bigScreen;
 
 /** A pill that can be on or off: category filters, services, row categories. */
 export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const [focused, setFocused] = useState(false);
+  const memory = useTVFocusMemory();
   return (
     <Pressable
+      ref={memory.setRef}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        memory.noteFocus();
+      }}
       onBlur={() => setFocused(false)}
       style={[styles.chip, on && styles.on, focused && styles.focused]}
     >

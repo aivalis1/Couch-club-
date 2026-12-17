@@ -3,6 +3,7 @@ import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, TVEventControl, TVFocusGuideView, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
+import { lastTVFocus } from '@/lib/tvFocus';
 
 type TvStackOptions = {
   presentation?: string;
@@ -56,10 +57,18 @@ const Guide = TVFocusGuideView as unknown as ComponentType<Record<string, unknow
 function TvScreen({ top, children }: { top: boolean; children: ReactNode }) {
   const guide = useRef<View & { requestTVFocus?: () => void }>(null);
   const wasTop = useRef(top);
+  // What the remote was on here when another screen opened on top.
+  const placeHere = useRef<ReturnType<typeof lastTVFocus>>(null);
   useEffect(() => {
+    if (!top && wasTop.current) placeHere.current = lastTVFocus();
     if (top && !wasTop.current) {
-      // Let the screen that was closed go first, then put the focus back.
-      const t = setTimeout(() => guide.current?.requestTVFocus?.(), 0);
+      // Let the screen that was closed go first, then put the focus back on
+      // the very tile or button it was on, so Home stays at the same row.
+      const t = setTimeout(() => {
+        const place = placeHere.current;
+        if (place?.requestTVFocus) place.requestTVFocus();
+        else guide.current?.requestTVFocus?.();
+      }, 0);
       wasTop.current = top;
       return () => clearTimeout(t);
     }
