@@ -12,6 +12,7 @@ import {
   trendingOnServices,
   rowStarters,
   rowSuggestions,
+  dailyMix,
   themeTerms,
 } from './watch.ts';
 
@@ -91,7 +92,11 @@ test('requests are validated', () => {
     exclude: [],
     shown: [],
     round: 0,
+    day: undefined,
+    friendLoved: [],
   });
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: '2026-12-17' })?.day, '2026-12-17');
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: 'tomorrow' })?.day, undefined);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: 999 })?.round, 20);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: -3 })?.round, 0);
   assert.equal(parseTrendingPage({}), undefined, 'no kind: both rows, first page');
@@ -159,4 +164,52 @@ test('trending on services keeps only titles that really stream on them', async 
   assert.deepEqual(out.map((x) => x.externalId), ['1', '3']);
   assert.deepEqual(seen, ['1', '2', '3', '4', '5']);
   assert.deepEqual((await keepStreamingOn([t('show', '1'), t('show', '3')], [8, 15], async (x) => where[x.externalId], 1)).map((x) => x.externalId), ['1']);
+});
+
+const mk = (id: string, kind: TitleKind = 'movie', year = 2010): ProviderTitle => ({ ...t(kind, id), year });
+const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ title: mk(`p${i}`), score: 1 / (i + 3) }));
+
+const front = (titles: ProviderTitle[], n = 8) => titles.slice(0, n).map((x) => x.externalId);
+
+test('the daily mix is the same all day and different the next', () => {
+  const p = pool(80);
+  const today = dailyMix(p, '2026-12-17', 'row', new Set());
+  assert.equal(today.length, 20);
+  assert.equal(new Set(today.map((x) => x.externalId)).size, 20, 'no repeats');
+  assert.deepEqual(front(dailyMix(p, '2026-12-17', 'row', new Set())), front(today));
+  const tomorrow = dailyMix(p, '2026-12-18', 'row', new Set());
+  assert.notDeepEqual(front(tomorrow), front(today));
+});
+
+test('the front of the row does not repeat within a week', () => {
+  const p = pool(90);
+  const start = Math.floor(Date.parse('2026-12-17') / 86_400_000 / 7) * 7;
+  const week = Array.from({ length: 7 }, (_, i) => new Date((start + i) * 86_400_000).toISOString().slice(0, 10));
+  const leads = week.flatMap((d) => front(dailyMix(p, d, 'row', new Set()), 3));
+  assert.equal(new Set(leads).size, leads.length);
+});
+
+test('friends\' loves and new releases lead the mix', () => {
+  const p = [...pool(40), { title: mk('new', 'show', 2026), score: 0.01 }];
+  const out = dailyMix(p, '2026-12-17', 'row', new Set(['movie:p30']));
+  assert.equal(out[0].externalId, 'p30');
+  assert.equal(out[1].externalId, 'new');
+});
+
+test('with a day, first picks read two pages and still skip exclusions', async () => {
+  const pages: number[] = [];
+  const provider = fake({
+    recommendations: async (_k, id, page = 1) => {
+      pages.push(page);
+      return id === 's' ? Array.from({ length: 20 }, (_, i) => mk(`${page}-${i}`)) : [];
+    },
+  });
+  const out = await rowSuggestions(provider, {
+    seeds: [{ kind: 'movie', externalId: 's' }],
+    exclude: [{ kind: 'movie', externalId: '1-0' }],
+    day: '2026-12-17',
+  });
+  assert.ok(pages.includes(2));
+  assert.equal(out.length, 20);
+  assert.ok(!out.some((x) => x.externalId === '1-0'));
 });

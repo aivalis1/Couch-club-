@@ -5,6 +5,7 @@ import { boardKey, importTitle, useBoard } from './boardApi';
 import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
 import { useProfile } from './profileApi';
 import { useRefresh } from './refresh';
+import { useFriendLoves } from './friendsApi';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, fromSearchResult, refKey, toWatchRows, type Offer, type PickTitle, type TitleRef, type WatchRow } from './watch';
 
@@ -143,6 +144,12 @@ export function useWatchRows() {
   return { ...board, rows: board.data ? toWatchRows(board.data) : [] };
 }
 
+/** Today's date on this device, as YYYY-MM-DD. */
+export function localDay(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** Each title once, first time it appears. */
 function uniqueRefs(refs: TitleRef[]): TitleRef[] {
   const seen = new Set<string>();
@@ -150,7 +157,9 @@ function uniqueRefs(refs: TitleRef[]): TitleRef[] {
 }
 
 /**
- * Watch-next picks for one row, leaving out anything marked Not for me.
+ * Watch-next picks for one row: a fresh mix each day, with titles friends
+ * loved and new releases that fit the row first. Leaves out anything marked
+ * Not for me, saved, watched, loved or started, and what's on your other rows.
  * `more.refresh(onScreen)` swaps in new picks: nothing the row has shown
  * before, nothing already on one of your rows, and nothing you've saved or
  * watched. `more.startOver()` goes back to the row's first picks.
@@ -158,28 +167,37 @@ function uniqueRefs(refs: TitleRef[]): TitleRef[] {
 export function useRowPicks(row: WatchRow | undefined) {
   const library = useLibrary();
   const board = useBoard();
+  const friendLoves = useFriendLoves();
   const notForMe = (library.data ?? []).filter((e) => e.notForMe).map((e) => e.title);
+  // Saved, watched, loved or started: no need to suggest it again.
+  const marked = (library.data ?? []).filter((e) => e.saved || e.watched || e.loved || e.watching).map((e) => e.title);
+  const friendLoved = uniqueRefs((friendLoves.data ?? []).map((g) => g.title));
   const seeds = row?.seeds ?? [];
   const seedKey = seeds.map(refKey).join(',');
-  const excludeKey = notForMe.map(refKey).sort().join(',');
+  const excludeKey = [...notForMe, ...marked].map(refKey).sort().join(',');
+  const friendKey = friendLoved.map(refKey).sort().join(',');
+  // Today's date where the person is: a new mix each day.
+  const day = localDay();
   const more = useRefresh(`row:${row?.id ?? ''}:${seedKey}`);
   const { round, seen } = more;
   const query = useQuery({
-    queryKey: ['row-picks', seedKey, excludeKey, round],
-    enabled: seeds.length > 0 && !library.isPending,
+    queryKey: ['row-picks', seedKey, excludeKey, round, day, friendKey],
+    // Waits for friends' loves (or for them to fail), so the row doesn't reshuffle when they arrive.
+    enabled: seeds.length > 0 && !library.isPending && !(friendLoves.isPending && friendLoves.fetchStatus === 'fetching'),
     staleTime: 6 * HOUR,
     // While new picks load, the row keeps showing the old ones.
     placeholderData: keepPreviousData,
     queryFn: async () => {
       if (!supabase) return round ? [] : seeds; // demo mode: show what the row learned from
-      const onMyRows = round && board.data ? toWatchRows(board.data).flatMap((r) => r.seeds) : [];
-      const marked = round ? (library.data ?? []).filter((e) => e.saved || e.watched || e.loved || e.watching).map((e) => e.title) : [];
+      const onMyRows = board.data ? toWatchRows(board.data).flatMap((r) => r.seeds).filter((t) => !seeds.some((s) => refKey(s) === refKey(t))) : [];
       const { results } = await invoke<{ results: SearchResult[] }>('row-suggestions', {
         seeds: seeds.map(({ kind, externalId }) => ({ kind, externalId })),
         // Seen titles go in exclude too, so a server from before Refresh still leaves them out.
         exclude: uniqueRefs([...notForMe, ...seen, ...onMyRows, ...marked]).slice(0, 500),
         shown: seen,
         round,
+        day,
+        friendLoved: friendLoved.slice(0, 100),
       });
       return results.map(fromSearchResult);
     },
