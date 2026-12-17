@@ -36,6 +36,8 @@
     "@react-native/jest-preset": "^0.88.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "expo-modules-core": "~58.2.1",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
@@ -53,7 +55,8 @@
     "test": "jest",
     "eas-build-pre-install": "node scripts/tv-skip-updates.js",
     "firetv:build": "EXPO_TV=1 eas build --platform android --profile firetv",
-    "firetv:release": "EXPO_TV=1 eas build --platform android --profile production_firetv"
+    "firetv:release": "EXPO_TV=1 eas build --platform android --profile production_firetv",
+    "lint": "expo lint"
   },
   "private": true,
   "jest": {

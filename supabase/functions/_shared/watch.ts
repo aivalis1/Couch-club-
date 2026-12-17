@@ -34,6 +34,13 @@ export interface SuggestionsRequest {
   shown?: TitleRef[];
   /** 0 for the row's first picks; 1, 2, ... for each tap of Refresh. */
   round?: number;
+  /**
+   * The person's date, YYYY-MM-DD. When it's there, the first picks are a
+   * fresh mix for that day instead of the same list every time.
+   */
+  day?: string;
+  /** Titles friends loved lately. Any that fit the row come first. */
+  friendLoved?: TitleRef[];
 }
 
 /** How many times Refresh can dig deeper before it starts over. */
@@ -45,13 +52,20 @@ export function parseSuggestionsRequest(body: unknown): SuggestionsRequest | und
   const seeds = parseRefs(b.seeds, 12);
   if (!seeds.length) return undefined;
   const round = typeof b.round === 'number' && Number.isFinite(b.round) ? Math.min(MAX_ROUND, Math.max(0, Math.floor(b.round))) : 0;
-  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round };
+  const day = typeof b.day === 'string' && DAY.test(b.day) && !Number.isNaN(Date.parse(b.day)) ? b.day : undefined;
+  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round, day, friendLoved: parseRefs(b.friendLoved, 100) };
 }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Watch-next picks for a row: TMDB's recommendations for each loved title,
  * merged so a title recommended by several of them, or near the top of a
  * list, comes first. Seeds, excluded and already shown titles never come back.
+ *
+ * Picks stay on the row's theme (see rowTheme), so a Horror row only gets
+ * horror. With a day, the first picks are that day's mix (see dailyMix) from
+ * two pages per loved title: most of the row stays, a few new picks rotate in.
  *
  * On a refresh (round 1 and up) it reads two pages per loved title instead
  * of one, and if that still leaves too few new picks, it follows the
@@ -63,40 +77,185 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
   const shown = req.shown ?? [];
   const skip = new Set([...req.seeds, ...req.exclude, ...shown].map(refKey));
   const scored = new Map<string, { title: ProviderTitle; score: number }>();
-  const add = (lists: ProviderTitle[][], weight: number, offset = 0) => {
+  const add = (lists: ProviderTitle[][], weight: number, offset = 0, into = scored) => {
     for (const list of lists) {
       list.forEach((title, rank) => {
         const key = refKey(title);
         if (skip.has(key)) return;
-        const entry = scored.get(key) ?? { title, score: 0 };
+        const entry = into.get(key) ?? { title, score: 0 };
         entry.score += weight / (offset + rank + 3);
-        scored.set(key, entry);
+        into.set(key, entry);
       });
     }
   };
   const fetchAll = (refs: TitleRef[], page: number) =>
     Promise.all(refs.map((s) => provider.recommendations(s.kind, s.externalId, page).catch(() => [] as ProviderTitle[])));
 
-  add(await fetchAll(req.seeds, 1), 1);
+  // What the row is about, from its loved titles' genres, fetched alongside the first page.
+  const [first, seedDetails] = await Promise.all([
+    fetchAll(req.seeds, 1),
+    Promise.all(req.seeds.map((s) => provider.getDetails(s.kind, s.externalId, 'US').catch(() => undefined))),
+  ]);
+  const theme = rowTheme(seedDetails.flatMap((d) => (d ? [d] : [])));
+  // Only candidates on the row's theme count; recommendations stray (a horror film's include comedies).
+  // Off-theme titles are kept aside, only for a row that would otherwise be nearly empty.
+  const offTheme = new Map<string, { title: ProviderTitle; score: number }>();
+  const addThemed = (lists: ProviderTitle[][], weight: number, offset = 0) => {
+    add(lists.map((l) => l.filter((t) => fitsTheme(t, theme))), weight, offset);
+    add(lists.map((l) => l.filter((t) => !fitsTheme(t, theme))), weight, offset, offTheme);
+  };
+  addThemed(first, 1);
+  const themed = (): { title: ProviderTitle; score: number }[] =>
+    scored.size >= MIN_ON_THEME ? [...scored.values()] : [...scored.values(), ...offTheme.values()];
+  if (round === 0 && req.day) {
+    // A bigger pool to choose each day's mix from: page 2 for each loved
+    // title, and with only a few loved titles, what the best picks point to.
+    addThemed(await fetchAll(req.seeds, 2), 1, 20);
+    if (req.seeds.length < 4) {
+      const best = [...scored.values()].sort((a, b) => b.score - a.score).slice(0, HOP).map((e) => e.title);
+      addThemed(await fetchAll(best, 1), 0.4);
+    }
+    return dailyMix(themed(), req.day, req.seeds.map(refKey).sort().join(','), new Set((req.friendLoved ?? []).map(refKey)), limit);
+  }
   if (round > 0) {
     // Page 2 ranks below page 1, so its titles count for less.
     const second = await fetchAll(req.seeds, 2);
-    add(second, 1, 20);
+    addThemed(second, 1, 20);
     if (scored.size < limit && shown.length) {
       // Next hop: what the earlier picks point to. Each refresh moves a few further along.
       const start = ((round - 1) * HOP) % shown.length;
       const hop = [...shown.slice(start), ...shown.slice(0, start)].slice(0, HOP);
-      add(await fetchAll(hop, 1), 0.5);
+      addThemed(await fetchAll(hop, 1), 0.5);
     }
   }
-  return [...scored.values()]
+  return themed()
     .sort((a, b) => b.score - a.score || b.title.popularity - a.title.popularity)
     .slice(0, limit)
     .map((e) => e.title);
 }
 
+/** Below this many on-theme picks, off-theme ones fill the rest of the row, after them. */
+const MIN_ON_THEME = 6;
+
+// Genres too broad to say what a row is about on their own (TMDB ids):
+// Action, Adventure, Comedy, Crime, Drama, Mystery, Romance, Thriller, and
+// the TV ones Action & Adventure.
+const BROAD = new Set([28, 12, 35, 80, 18, 9648, 10749, 53, 10759]);
+
+/**
+ * What a row is about, for each kind: the genres every loved title of that
+ * kind shares. If those include a telling genre (Horror, Sci-Fi, Animation...),
+ * a pick must have all of the telling ones; otherwise any one of them. With
+ * nothing shared, the genres at least half of them have, any one of them.
+ */
+export interface RowTheme {
+  movie?: { all: number[] } | { any: number[] };
+  show?: { all: number[] } | { any: number[] };
+}
+
+export function rowTheme(seeds: Pick<ProviderTitle, 'kind' | 'genreIds'>[]): RowTheme {
+  const theme: RowTheme = {};
+  for (const kind of ['movie', 'show'] as const) {
+    const lists = seeds.filter((s) => s.kind === kind && s.genreIds?.length).map((s) => s.genreIds!);
+    if (!lists.length) continue;
+    const counts = new Map<number, number>();
+    for (const ids of lists) for (const id of new Set(ids)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const shared = [...counts].filter(([, n]) => n === lists.length).map(([id]) => id);
+    const telling = shared.filter((id) => !BROAD.has(id));
+    if (telling.length) theme[kind] = { all: telling };
+    else if (shared.length) theme[kind] = { any: shared };
+    else {
+      const most = [...counts].filter(([, n]) => n * 2 >= lists.length).map(([id]) => id);
+      if (most.length) theme[kind] = { any: most };
+    }
+  }
+  return theme;
+}
+
+/** Whether a title fits the row's theme. A title or kind with nothing to go on fits. */
+export function fitsTheme(t: Pick<ProviderTitle, 'kind' | 'genreIds'>, theme: RowTheme): boolean {
+  const rule = theme[t.kind];
+  if (!rule || !t.genreIds?.length) return true;
+  const ids = new Set(t.genreIds);
+  return 'all' in rule ? rule.all.every((id) => ids.has(id)) : rule.any.some((id) => ids.has(id));
+}
+
 /** How many earlier picks a refresh follows when the loved titles run dry. */
 const HOP = 6;
+
+/** A number from 0 to 1 that's always the same for the same text. */
+function unit(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // Mix the bits well, as nearly identical texts differ only at the end.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return ((h >>> 0) + 0.5) / 4294967296;
+}
+
+/** How many of a row's titles swap out for new picks each day. */
+export const DAILY_NEW = 5;
+
+/**
+ * One day's picks for a row, from a pool of scored candidates. Most of the
+ * row stays put (its best matches, best first); each day a few of them rest
+ * and the same number of new picks from further down the pool take their
+ * places, spread through the front of the row. The same day gives the same
+ * row on every device.
+ *
+ * New picks favour titles friends loved, then releases from this year or
+ * last, then a draw where better matches are likelier. A title friends loved
+ * never rests, and the top three never do either.
+ */
+export function dailyMix(
+  pool: { title: ProviderTitle; score: number }[],
+  day: string,
+  salt: string,
+  friendLoved: Set<string>,
+  limit = 20,
+): ProviderTitle[] {
+  const d = Math.floor(Date.parse(day) / 86_400_000);
+  const year = Number(day.slice(0, 4));
+  const isNew = (t: ProviderTitle) => !!t.year && t.year >= year - 1;
+  const loved = (t: ProviderTitle) => friendLoved.has(refKey(t));
+  const weight = (e: { title: ProviderTitle; score: number }) => Math.max(e.score, 1e-6) * (isNew(e.title) ? 2 : 1);
+  const dice = (e: { title: ProviderTitle }, what: string) => unit(`${salt}|${what}|${d}|${refKey(e.title)}`);
+  const ranked = [...pool].sort((a, b) => weight(b) - weight(a) || b.title.popularity - a.title.popularity);
+  const base = ranked.slice(0, limit);
+  // Weighted draw without repeats: the biggest u^(1/w) wins. Friends' loves, then new releases, go first.
+  const tier = (e: { title: ProviderTitle }) => (loved(e.title) ? 0 : isNew(e.title) ? 1 : 2);
+  const extras = ranked
+    .slice(limit)
+    .map((e) => ({ e, k: Math.log(dice(e, 'new')) / weight(e) }))
+    .sort((a, b) => tier(a.e) - tier(b.e) || b.k - a.k)
+    .map(({ e }) => e);
+  const n = Math.min(DAILY_NEW, extras.length);
+  const resting = new Set(
+    base
+      .slice(3)
+      .filter((e) => !loved(e.title))
+      .sort((a, b) => dice(a, 'rest') - dice(b, 'rest'))
+      .slice(0, n)
+      .map((e) => refKey(e.title)),
+  );
+  const stay = base.filter((e) => !resting.has(refKey(e.title)));
+  const fresh = extras.slice(0, base.length - stay.length);
+  // New picks at every other spot near the front, so they're easy to spot.
+  const out: ProviderTitle[] = [];
+  let i = 0;
+  let j = 0;
+  while (out.length < limit && (i < stay.length || j < fresh.length)) {
+    if (j < fresh.length && (out.length % 2 === 1 || i >= stay.length)) out.push(fresh[j++].title);
+    else out.push(stay[i++].title);
+  }
+  return out;
+}
 
 /** Trending: one row's next page (for its Refresh button), or undefined for both rows' first page. */
 export function parseTrendingPage(body: unknown): { kind: TitleKind; page: number } | undefined {

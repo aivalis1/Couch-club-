@@ -12,6 +12,10 @@ import {
   trendingOnServices,
   rowStarters,
   rowSuggestions,
+  dailyMix,
+  DAILY_NEW,
+  fitsTheme,
+  rowTheme,
   themeTerms,
 } from './watch.ts';
 
@@ -91,7 +95,11 @@ test('requests are validated', () => {
     exclude: [],
     shown: [],
     round: 0,
+    day: undefined,
+    friendLoved: [],
   });
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: '2026-12-17' })?.day, '2026-12-17');
+  assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: 'tomorrow' })?.day, undefined);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: 999 })?.round, 20);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: -3 })?.round, 0);
   assert.equal(parseTrendingPage({}), undefined, 'no kind: both rows, first page');
@@ -159,4 +167,71 @@ test('trending on services keeps only titles that really stream on them', async 
   assert.deepEqual(out.map((x) => x.externalId), ['1', '3']);
   assert.deepEqual(seen, ['1', '2', '3', '4', '5']);
   assert.deepEqual((await keepStreamingOn([t('show', '1'), t('show', '3')], [8, 15], async (x) => where[x.externalId], 1)).map((x) => x.externalId), ['1']);
+});
+
+const mk = (id: string, kind: TitleKind = 'movie', year = 2010): ProviderTitle => ({ ...t(kind, id), year });
+const pool = (n: number) => Array.from({ length: n }, (_, i) => ({ title: mk(`p${i}`), score: 1 / (i + 3) }));
+
+const front = (titles: ProviderTitle[], n = 8) => titles.slice(0, n).map((x) => x.externalId);
+
+const ids = (titles: ProviderTitle[]) => titles.map((x) => x.externalId);
+
+test('each day most of the row stays and a few new picks rotate in', () => {
+  const p = pool(80);
+  const today = dailyMix(p, '2026-12-17', 'row', new Set());
+  assert.equal(today.length, 20);
+  assert.equal(new Set(ids(today)).size, 20, 'no repeats');
+  assert.deepEqual(ids(dailyMix(p, '2026-12-17', 'row', new Set())), ids(today), 'same all day');
+  const best20 = new Set(ids(p.slice(0, 20).map((e) => e.title)));
+  assert.equal(ids(today).filter((id) => !best20.has(id)).length, DAILY_NEW, 'five new picks');
+  assert.deepEqual(ids(today).slice(0, 1), ['p0'], 'the best match stays first');
+  const tomorrow = dailyMix(p, '2026-12-18', 'row', new Set());
+  const kept = ids(tomorrow).filter((id) => ids(today).includes(id)).length;
+  assert.ok(kept >= 10 && kept < 20, `kept ${kept}`);
+});
+
+test("friends' loves and new releases are the first new picks, and a friend's love never rests", () => {
+  const p = [...pool(40), { title: mk('new', 'show', 2026), score: 0.001 }];
+  const out = dailyMix(p, '2026-12-17', 'row', new Set(['movie:p30', 'movie:p10']));
+  assert.equal(out[1].externalId, 'p30');
+  assert.equal(out[3].externalId, 'new');
+  assert.ok(ids(out).includes('p10'));
+});
+
+test('a row stays on its theme: horror picks for a horror row', () => {
+  const horror = (id: string, extra: number[] = []) => ({ ...t('movie', id), genreIds: [27, ...extra] });
+  const theme = rowTheme([horror('a', [53]), horror('b', [9648, 53])]);
+  assert.deepEqual(theme.movie, { all: [27] });
+  assert.ok(fitsTheme(horror('c'), theme));
+  assert.ok(!fitsTheme({ ...t('movie', 'd'), genreIds: [53, 35] }, theme), 'a comedy thriller is not horror');
+  assert.deepEqual(rowTheme([{ ...t('show', 'x'), genreIds: [18, 80] }, { ...t('show', 'y'), genreIds: [18] }]).show, { any: [18] });
+});
+
+test('row picks leave out titles off the theme', async () => {
+  const provider = fake({
+    getDetails: async (kind, id) => ({ ...t(kind, id), genreIds: [27], offers: [] }) as never,
+    recommendations: async () =>
+      Array.from({ length: 20 }, (_, i) => ({ ...t('movie', `r${i}`), genreIds: i % 2 ? [35] : [27, 53] })),
+  });
+  const out = await rowSuggestions(provider, { seeds: [{ kind: 'movie', externalId: 's' }], exclude: [] });
+  assert.equal(out.length, 10);
+  assert.ok(out.every((x) => x.genreIds?.includes(27)));
+});
+
+test('with a day, first picks read two pages and still skip exclusions', async () => {
+  const pages: number[] = [];
+  const provider = fake({
+    recommendations: async (_k, id, page = 1) => {
+      pages.push(page);
+      return id === 's' ? Array.from({ length: 20 }, (_, i) => mk(`${page}-${i}`)) : [];
+    },
+  });
+  const out = await rowSuggestions(provider, {
+    seeds: [{ kind: 'movie', externalId: 's' }],
+    exclude: [{ kind: 'movie', externalId: '1-0' }],
+    day: '2026-12-17',
+  });
+  assert.ok(pages.includes(2));
+  assert.equal(out.length, 20);
+  assert.ok(!out.some((x) => x.externalId === '1-0'));
 });

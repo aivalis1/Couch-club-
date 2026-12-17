@@ -15,3 +15,8 @@ test("only a title's kind and id are kept", () => {
   const next = nextRound({ round: 0, seen: [] }, [{ ...ref('1'), name: 'Severance' } as never]);
   expect(next.seen).toEqual([ref('1')]);
 });
+
+test("today's date is the device's own, as YYYY-MM-DD", () => {
+  const { localDay } = jest.requireActual('../watchApi') as typeof import('../watchApi');
+  expect(localDay(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+});

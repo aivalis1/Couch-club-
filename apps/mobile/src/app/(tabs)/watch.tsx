@@ -299,10 +299,10 @@ function IconButton({ icon, text, label, onPress }: { icon: ComponentProps<typeo
   );
 }
 
-/** A row shows what you put on it first, then the picks that grow from those. */
+/** A row shows today's picks first, then what you put on it, so the front of the row is new each day. */
 function rowTitles(row: WatchRow, picks: PickTitle[] | undefined): PickTitle[] {
   const mine = new Set(row.seeds.map(refKey));
-  return [...row.seeds, ...(picks ?? []).filter((p) => !mine.has(refKey(p)))];
+  return [...(picks ?? []).filter((p) => !mine.has(refKey(p))), ...row.seeds];
 }
 
 /** The last tile in a row: add more shows and films to it. */
@@ -556,7 +556,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
   const picks = useRowPicks(row);
   const { round, refresh, startOver } = picks.more;
   const tune = () => router.push({ pathname: '/row', params: { id: row.id } });
-  // First time round the row shows what you put on it, then its picks; after a refresh, only new picks.
+  // First time round the row shows today's picks, then what you put on it; after a refresh, only new picks.
   const titles = round === 0 ? rowTitles(row, picks.data) : (picks.data ?? []);
   const loadingNew = round > 0 && picks.isFetching && picks.isPlaceholderData;
   const ended = round > 0 && picks.isSuccess && !picks.isPlaceholderData && titles.length === 0;

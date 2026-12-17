@@ -1,5 +1,5 @@
 // Edge Function: watch-next picks for one of the person's rows.
-// POST {seeds: [{kind, externalId}], exclude: [{kind, externalId}]}
+// POST {seeds: [{kind, externalId}], exclude: [{kind, externalId}], shown?, round?, day?: 'YYYY-MM-DD', friendLoved?: [{kind, externalId}]}
 // Returns {results: ProviderTitle[]}, best match first. Signed-in users only
 // (the function gateway checks the caller's JWT).
 // Deploy: supabase functions deploy row-suggestions
