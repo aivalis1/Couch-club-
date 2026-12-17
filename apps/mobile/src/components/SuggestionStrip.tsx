@@ -6,7 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { Pressable } from '@/components/TvPressable';
 import { ScrollView } from '@/components/TvScroll';
-import { useFriendActions, useFriendSuggestions, useFriends, useHideSuggestion, usePeopleSuggestions, type Suggestion } from '@/lib/friendsApi';
+import { useFriendActions, useFriendSuggestions, useFriends, useHiddenSuggestions, useHideSuggestion, usePeopleSuggestions, type Suggestion } from '@/lib/friendsApi';
 import { bigScreen } from '@/lib/layout';
 import { useBlockedIds } from '@/lib/safetyApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -25,11 +25,12 @@ export function SuggestionStrip() {
   const blocked = useBlockedIds();
   const actions = useFriendActions();
   const hide = useHideSuggestion();
+  const hidden = useHiddenSuggestions();
 
   const f = friends.data;
   if (!f || !suggestions.isSuccess) return null;
   const taken = new Set([...f.friends, ...f.incoming, ...f.sent].map((p) => p.id));
-  const free = (id: string) => !taken.has(id) && !blocked.has(id);
+  const free = (id: string) => !taken.has(id) && !blocked.has(id) && !hidden.has(id);
   let cards: Suggestion[] = suggestions.data.filter((s) => free(s.person.id));
   if (!cards.length) cards = (newest.data ?? []).filter((p) => free(p.id)).map((person) => ({ person, reason: 'New on Couch Club' }));
   cards = cards.slice(0, 12);
