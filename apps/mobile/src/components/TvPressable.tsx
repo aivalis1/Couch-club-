@@ -2,6 +2,7 @@ import { forwardRef, useState } from 'react';
 import { Platform, Pressable as RNPressable, type PressableProps, type PressableStateCallbackType } from 'react-native';
 
 import { colors } from '@/lib/theme';
+import { useTVFocusMemory } from '@/lib/tvFocus';
 
 /**
  * React Native's Pressable, plus a clear highlight on a TV when the remote is
@@ -10,13 +11,19 @@ import { colors } from '@/lib/theme';
  */
 export const Pressable = forwardRef<any, PressableProps>(function Pressable({ style, onFocus, onBlur, ...rest }, ref) {
   const [focused, setFocused] = useState(false);
+  const memory = useTVFocusMemory();
   if (!Platform.isTV) return <RNPressable ref={ref} style={style} onFocus={onFocus} onBlur={onBlur} {...rest} />;
   return (
     <RNPressable
-      ref={ref}
+      ref={(node) => {
+        memory.setRef(node);
+        if (typeof ref === 'function') ref(node);
+        else if (ref) ref.current = node;
+      }}
       {...rest}
       onFocus={(e) => {
         setFocused(true);
+        memory.noteFocus();
         onFocus?.(e);
       }}
       onBlur={(e) => {

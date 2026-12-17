@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
+import { useTVFocusMemory } from '@/lib/tvFocus';
 
 const isTV = bigScreen;
 export const PICK_WIDTH = isTV ? 200 : 112;
@@ -21,15 +22,20 @@ interface Props {
 /** A poster for a TMDB title. Falls back to the name on a plain card. */
 export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showName }: Props) {
   const [focused, setFocused] = useState(false);
+  const memory = useTVFocusMemory();
   const uri = pickPoster(title, isTV ? 'w342' : 'w185');
   const height = width * 1.5;
   return (
     <Pressable
+      ref={memory.setRef}
       accessibilityRole="button"
       accessibilityLabel={[title.name, title.year].filter(Boolean).join(', ')}
       accessibilityState={ticked === undefined ? undefined : { checked: ticked }}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        memory.noteFocus();
+      }}
       onBlur={() => setFocused(false)}
       style={[styles.tile, { width }, focused && styles.focused]}
     >
