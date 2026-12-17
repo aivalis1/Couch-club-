@@ -219,10 +219,11 @@ export function dailyMix(
   salt: string,
   friendLoved: Set<string>,
   limit = 20,
+  favourNew = true,
 ): ProviderTitle[] {
   const d = Math.floor(Date.parse(day) / 86_400_000);
   const year = Number(day.slice(0, 4));
-  const isNew = (t: ProviderTitle) => !!t.year && t.year >= year - 1;
+  const isNew = (t: ProviderTitle) => favourNew && !!t.year && t.year >= year - 1;
   const loved = (t: ProviderTitle) => friendLoved.has(refKey(t));
   const weight = (e: { title: ProviderTitle; score: number }) => Math.max(e.score, 1e-6) * (isNew(e.title) ? 2 : 1);
   const dice = (e: { title: ProviderTitle }, what: string) => unit(`${salt}|${what}|${d}|${refKey(e.title)}`);
@@ -255,6 +256,20 @@ export function dailyMix(
     else out.push(stay[i++].title);
   }
   return out;
+}
+
+/**
+ * A trending row for one day: keeps most of the top 20 in trending order and
+ * swaps a few for titles from further down the list (see dailyMix).
+ */
+export function dailyTrending(list: ProviderTitle[], day: string, salt: string, limit = 20): ProviderTitle[] {
+  return dailyMix(list.map((title, i) => ({ title, score: 1 / (i + 3) })), day, salt, new Set(), limit, false);
+}
+
+/** The person's date, YYYY-MM-DD, if the request has a valid one. */
+export function parseDay(body: unknown): string | undefined {
+  const day = body && typeof body === 'object' ? (body as Record<string, unknown>).day : undefined;
+  return typeof day === 'string' && DAY.test(day) && !Number.isNaN(Date.parse(day)) ? day : undefined;
 }
 
 /** Trending: one row's next page (for its Refresh button), or undefined for both rows' first page. */

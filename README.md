@@ -42,6 +42,8 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 
 **Fresh picks every day**: each of your own Watch rows keeps most of its picks, and every day five of them rest while five new picks take their places, the same on your phone, the website and the TV. Picks stay on the row's theme (a Horror row only gets horror, from the genres its loved titles share). New picks favour titles friends loved lately, then new releases from this year or last. Anything you've saved, watched, loved or started, or put on another row, is left out, and the row's own titles move to the end. (`row-suggestions` takes `day` and `friendLoved`.)
 
+**Trending changes daily too**: Trending movies and Trending shows keep most of the week's top 20 in order, and each day five of them rest while five titles from further down the week's list take their places. Anything you've saved, watched, loved, started or turned down is left out. (`trending` takes `day`.)
+
 **Refresh on rows**: your Watch rows and the Trending movies and Trending shows rows each have a **Refresh** button. It swaps in new picks, never ones the row has already shown, nothing already on one of your rows, and nothing you've saved, watched or turned down. Keep tapping and it digs further: a second page of recommendations for what you loved, then what the earlier picks point to. When there's nothing new left it turns into **Start over**.
 
 ## New design: stage 2 (Friends)

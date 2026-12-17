@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import type { LiveSportsRules } from './liveRules';
 import { boardKey, importTitle, useBoard } from './boardApi';
@@ -220,8 +221,11 @@ export function useTrendingFilter() {
  */
 export function useTrending() {
   const { services, country, ready } = useTrendingFilter();
-  return useQuery({
-    queryKey: ['trending', 'split', services.join(','), country],
+  const library = useLibrary();
+  // A new mix each day: most of the top titles stay, a few new ones rotate in.
+  const day = localDay();
+  const query = useQuery({
+    queryKey: ['trending', 'split', services.join(','), country, day],
     enabled: !!supabase && ready,
     staleTime: 6 * HOUR,
     queryFn: async () => {
@@ -230,7 +234,7 @@ export function useTrending() {
         shows?: SearchResult[];
         results?: SearchResult[];
         onServices?: { movie?: boolean; show?: boolean };
-      }>('trending', services.length ? { services, country } : {});
+      }>('trending', services.length ? { services, country, day } : { day });
       // A server from before the split only sends results: sort that by kind instead.
       const movies = data.movies ?? (data.results ?? []).filter((r) => r.kind === 'movie');
       const shows = data.shows ?? (data.results ?? []).filter((r) => r.kind === 'show');
@@ -241,6 +245,16 @@ export function useTrending() {
       };
     },
   });
+  // Nothing you've saved, watched, loved, started or turned down.
+  const data = useMemo(() => {
+    if (!query.data) return undefined;
+    const skip = new Set(
+      (library.data ?? []).filter((e) => e.saved || e.watched || e.loved || e.watching || e.notForMe).map((e) => refKey(e.title)),
+    );
+    const keep = (t: PickTitle) => !skip.has(refKey(t));
+    return { ...query.data, movies: query.data.movies.filter(keep), shows: query.data.shows.filter(keep) };
+  }, [query.data, library.data]);
+  return { ...query, data };
 }
 
 /**

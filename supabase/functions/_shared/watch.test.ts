@@ -13,6 +13,8 @@ import {
   rowStarters,
   rowSuggestions,
   dailyMix,
+  dailyTrending,
+  parseDay,
   DAILY_NEW,
   fitsTheme,
   rowTheme,
@@ -234,4 +236,18 @@ test('with a day, first picks read two pages and still skip exclusions', async (
   assert.ok(pages.includes(2));
   assert.equal(out.length, 20);
   assert.ok(!out.some((x) => x.externalId === '1-0'));
+});
+
+test('trending keeps most of its top 20 in order and rotates a few in each day', () => {
+  const list = Array.from({ length: 40 }, (_, i) => mk(`r${i}`, 'movie', 2026));
+  const today = dailyTrending(list, '2026-12-17', 'movie');
+  assert.equal(today.length, 20);
+  assert.deepEqual(ids(today).slice(0, 1), ['r0'], 'the top title stays first');
+  const deep = ids(today).filter((id) => Number(id.slice(1)) >= 20);
+  assert.equal(deep.length, DAILY_NEW);
+  assert.notDeepEqual(ids(dailyTrending(list, '2026-12-18', 'movie')), ids(today));
+  const kept = ids(today).filter((id) => !deep.includes(id)).map((id) => Number(id.slice(1)));
+  assert.deepEqual(kept, [...kept].sort((a, b) => a - b), 'trending order kept');
+  assert.equal(parseDay({ day: '2026-12-17' }), '2026-12-17');
+  assert.equal(parseDay({ day: 'x' }), undefined);
 });
