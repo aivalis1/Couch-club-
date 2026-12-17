@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusButton } from '@/components/FocusButton';
 import { GameCard } from '@/components/GameCard';
+import { RemindMe } from '@/components/RemindMe';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { bigScreen } from '@/lib/layout';
 import { openFirst } from '@/lib/openWatch';
@@ -16,7 +17,7 @@ import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = bigScreen;
 
-/** One game, and where to watch it: your services that carry the league first, then the others. */
+/** One game, and where to watch it: your services that carry the league first, then the others. Before it starts, Remind me. */
 export default function GameScreen() {
   const { g } = useLocalSearchParams<{ g?: string }>();
   const profile = useProfile();
@@ -55,6 +56,7 @@ export default function GameScreen() {
       <ScreenHeader title={`${game.homeTeamName} v ${game.awayTeamName}`} subtitle={game.leagueName} />
       <ScrollView contentContainerStyle={styles.body}>
         <GameCard game={game} live={live} clock={game.clock} />
+        <RemindMe game={game} />
         {channels.length ? <Text style={styles.help}>On TV in the US: {channels.join(', ')}</Text> : null}
 
         {mine.length ? (

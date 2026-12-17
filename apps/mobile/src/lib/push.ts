@@ -8,7 +8,8 @@ import { useUnreadMessages } from './messagesApi';
 import { supabase } from './supabase';
 
 /**
- * Phone notifications for messages, and the red number on the app icon.
+ * Phone notifications for messages and game reminders, and the red number on
+ * the app icon.
  *
  * Only the iPhone app has them: the TV apps leave expo-notifications out of
  * their builds, and the website has no app icon. The server sends the banner
@@ -38,7 +39,9 @@ let currentPath = '';
 
 const urlOf = (data: unknown): string | null => {
   const url = (data as { url?: unknown } | null)?.url;
-  return typeof url === 'string' && /^\/(chat|group)\/[0-9a-f-]{36}$/i.test(url) ? url : null;
+  if (typeof url !== 'string') return null;
+  // A chat, a group, or a game someone asked to be reminded about.
+  return /^\/(chat|group)\/[0-9a-f-]{36}$/i.test(url) || /^\/game\?g=[^#]{1,6000}$/.test(url) ? url : null;
 };
 
 let handlerSet = false;
