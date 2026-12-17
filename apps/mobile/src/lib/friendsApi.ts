@@ -110,6 +110,8 @@ export function usePeopleSuggestions() {
         .from('profiles')
         .select('id, display_name, username, avatar_url')
         .neq('id', me ?? '')
+        // Skip accounts that never set a name: they'd only show as "Couch Club member".
+        .or('display_name.not.is.null,username.not.is.null')
         .order('created_at', { ascending: false })
         .limit(40);
       if (error) throw error;
@@ -174,6 +176,26 @@ export function useFriendSuggestions() {
   });
 }
 
+export const hiddenSuggestionsKey = ['friend-suggestion-hides'] as const;
+
+/**
+ * Everyone you tapped ✕ on. people_you_may_know() already leaves them out, but the
+ * "New on Couch Club" fallback lists come straight from profiles, so they filter with this.
+ */
+export function useHiddenSuggestions() {
+  const me = useMe();
+  const query = useQuery({
+    queryKey: [...hiddenSuggestionsKey, me],
+    enabled: !!supabase && !!me,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await requireSupabase().from('friend_suggestion_hides').select('hidden_id');
+      if (error) throw error;
+      return (data ?? []).map((r: { hidden_id: string }) => r.hidden_id);
+    },
+  });
+  return new Set(query.data ?? []);
+}
+
 /** Hide someone from People you may know for good. */
 export function useHideSuggestion() {
   const queryClient = useQueryClient();
@@ -185,8 +207,13 @@ export function useHideSuggestion() {
     },
     onMutate: (id: string) => {
       queryClient.setQueriesData<Suggestion[]>({ queryKey: suggestionsKey }, (old) => old?.filter((s) => s.person.id !== id));
+      queryClient.setQueriesData<string[]>({ queryKey: hiddenSuggestionsKey }, (old) => (old?.includes(id) ? old : [...(old ?? []), id]));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: suggestionsKey }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: suggestionsKey }),
+        queryClient.invalidateQueries({ queryKey: hiddenSuggestionsKey }),
+      ]),
   });
 }
 

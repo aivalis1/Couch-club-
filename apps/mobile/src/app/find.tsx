@@ -9,7 +9,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
-import { useFriendActions, useFriendSuggestions, useFriends, useHideSuggestion, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
+import { useFriendActions, useFriendSuggestions, useFriends, useHiddenSuggestions, useHideSuggestion, usePeopleSearch, usePeopleSuggestions, type Person } from '@/lib/friendsApi';
 import { useBlockedIds } from '@/lib/safetyApi';
 import { inviteText, shareOut } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -25,6 +25,7 @@ export default function FindFriends() {
   const newest = usePeopleSuggestions();
   const mayKnow = useFriendSuggestions();
   const hide = useHideSuggestion();
+  const hidden = useHiddenSuggestions();
   const actions = useFriendActions();
   const blockedIds = useBlockedIds();
   const open = (p: Person) => () => router.push({ pathname: '/person', params: { id: p.id } });
@@ -48,7 +49,7 @@ export default function FindFriends() {
   const isOpen = (p: Person) => status(p) === 'none' && !blockedIds.has(p.id);
   const known = (mayKnow.data ?? []).filter((s) => isOpen(s.person));
   const knownIds = new Set(known.map((s) => s.person.id));
-  const fresh = (newest.data ?? []).filter((p) => isOpen(p) && !knownIds.has(p.id)).slice(0, known.length ? 10 : 20);
+  const fresh = (newest.data ?? []).filter((p) => isOpen(p) && !knownIds.has(p.id) && !hidden.has(p.id)).slice(0, known.length ? 10 : 20);
 
   return (
     <SafeAreaView style={styles.screen}>
