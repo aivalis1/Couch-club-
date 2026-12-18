@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Couch Club</title>
+<!--
+  The Samsung TV app: the Couch Club website in TV mode, full screen. The
+  website handles the remote's arrows, OK and Back itself (src/lib/samsungTv.ts
+  in apps/mobile) and asks this page, which has the TV's own tools, to leave
+  the app or open a streaming app.
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #14110f; overflow: hidden; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #offline { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; color: #f4efe9; font: 36px/1.4 sans-serif; text-align: center; }
+  #offline b { font-size: 52px; }
+</style>
+</head>
+<body>
+<iframe id="app" src="https://couchclubtv.com/?tv=samsung" allow="autoplay; encrypted-media; fullscreen"></iframe>
+<div id="offline"><b>No internet connection</b>Couch Club will open as soon as the TV is back online.</div>
+<script>
+  var frame = document.getElementById('app');
+  var hasTizen = typeof tizen !== 'undefined';
+
+  // The play/pause keys (the arrows, OK and Back always reach the app).
+  try { ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (k) { tizen.tvinputdevice.registerKey(k); }); } catch (e) {}
+
+  // Keep the remote's presses going to the website.
+  function focusApp() { try { frame.contentWindow.focus(); } catch (e) {} }
+  frame.addEventListener('load', focusApp);
+  document.addEventListener('keydown', function (e) {
+    // A press that reached this page instead: pass it on.
+    try {
+      frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, keyCode: e.keyCode, which: e.keyCode, bubbles: true, cancelable: true }));
+    } catch (err) {}
+    if (e.keyCode === 10009) e.preventDefault();
+    focusApp();
+  });
+
+  // Requests from the website.
+  window.addEventListener('message', function (e) {
+    if (e.origin !== 'https://couchclubtv.com' || !e.data || !e.data.couchClubTv) return;
+    if (!hasTizen) return;
+    if (e.data.couchClubTv === 'exit') tizen.application.getCurrentApplication().exit();
+    if (e.data.couchClubTv === 'open-app' && e.data.id) {
+      tizen.application.launch(String(e.data.id), function () {}, function () {});
+    }
+  });
+
+  // No connection: say so instead of a blank screen, and try again when it's back.
+  function online() { return navigator.onLine !== false; }
+  function showState() {
+    document.getElementById('offline').style.display = online() ? 'none' : 'flex';
+    frame.style.display = online() ? 'block' : 'none';
+  }
+  window.addEventListener('offline', showState);
+  window.addEventListener('online', function () { showState(); frame.src = frame.src; });
+  showState();
+</script>
+</body>
+</html>

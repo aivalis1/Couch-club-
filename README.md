@@ -9,6 +9,7 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 | Path | What it is |
 | --- | --- |
 | `apps/mobile` | The Expo app (React Native with `react-native-tvos`, Expo Router) |
+| `apps/samsung-tv` | The Samsung TV (Tizen) app: the website in TV mode. Try it at couchclubtv.com/samsung-tv/ |
 | `supabase/migrations` | Database schema and row-level security |
 | `supabase/functions` | Edge Functions; `_shared/providers` holds the data-source adapters |
 | `supabase/tests` | Access-rule tests that run on plain Postgres 16 |
@@ -219,3 +220,7 @@ The same app runs in a browser at **https://couchclubtv.com**, built with Expo's
 - **Public or Friends only**: pick who can see a post when you share it. Posts show which one they are.
 - Report any message (flag, or press and hold); block hides the whole conversation both ways. Hold your own message to unsend it.
 - Migration `20261209000003_direct_messages.sql` (needs `20261209000002_report_and_block.sql` first).
+
+## Samsung TV
+
+The Samsung TV app (`apps/samsung-tv`) is the website in TV mode: it turns on for a Samsung TV's browser (Tizen) or with `?tv=samsung`, and uses the same TV layout as the Apple TV and Fire TV apps. `src/lib/samsungTv.ts` moves between buttons with the remote's arrows, presses with OK, and goes back with Back. On a TV, Watch opens the streaming service's Samsung app. **https://couchclubtv.com/samsung-tv/** is a simulator: a 1920 x 1080 TV screen with a remote, for trying it without a Samsung TV.

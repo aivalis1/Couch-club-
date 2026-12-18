@@ -2,6 +2,9 @@
 // the routes inside itself, so an error anywhere during startup shows on
 // screen instead of closing the app (an Apple TV gives no other way to see
 // what went wrong).
+// On the website, the Samsung TV switch goes first: it turns on TV mode before
+// any screen reads Platform.isTV (see src/lib/samsungTv.ts).
+import './src/lib/samsungTv';
 import { AppRegistry, Platform } from 'react-native';
 
 import { CrashGuard } from './src/components/CrashGuard';

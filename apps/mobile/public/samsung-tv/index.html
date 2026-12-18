@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Couch Club · Samsung TV simulator</title>
+<!--
+  Try the Samsung TV app without a Samsung TV: a 1920 x 1080 screen showing the
+  website in TV mode (?tv=samsung), exactly what the Tizen app (apps/samsung-tv)
+  shows, driven by the keyboard or the remote drawn on the right.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(ellipse at 50% 30%, #2a2420 0%, #0d0b0a 70%); color: #efe8e1; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 14px 24px 0; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .2px; }
+  header span { color: #a69a8f; font-size: 13px; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 36px; padding: 16px 24px 24px; min-height: 0; }
+  .tv { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; max-width: 1500px; }
+  .bezel { width: 100%; aspect-ratio: 16 / 9; background: #050505; border-radius: 10px; padding: 0.7%; box-shadow: 0 0 0 1px #2c2c2c, 0 30px 80px rgba(0,0,0,.6); position: relative; }
+  .screen { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; border-radius: 3px; }
+  .screen iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; }
+  .stand { width: 22%; height: 14px; background: linear-gradient(#2b2b2b, #151515); border-radius: 0 0 8px 8px; }
+  .toast { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); background: rgba(20,17,15,.92); border: 1px solid #4a4038; color: #fff; padding: 12px 20px; border-radius: 12px; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; }
+  .side { width: 200px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .remote { width: 150px; background: linear-gradient(#2d2d30, #1b1b1d); border-radius: 75px / 60px; padding: 26px 18px 34px; display: flex; flex-direction: column; align-items: center; gap: 18px; box-shadow: inset 0 1px 0 #444, 0 18px 40px rgba(0,0,0,.55); }
+  .row { display: flex; gap: 14px; }
+  .remote button { background: #3a3a3e; color: #eee; border: 0; border-radius: 50%; width: 40px; height: 40px; font-size: 15px; cursor: pointer; box-shadow: inset 0 1px 0 #555; }
+  .remote button:active, .remote button.hit { background: #e85d4a; color: #fff; }
+  .dpad { position: relative; width: 120px; height: 120px; border-radius: 50%; background: #111; box-shadow: inset 0 0 0 1px #3c3c3f; }
+  .dpad button { position: absolute; background: transparent; box-shadow: none; width: 40px; height: 40px; font-size: 13px; color: #bbb; }
+  .dpad .up { left: 40px; top: 0; } .dpad .down { left: 40px; bottom: 0; } .dpad .left { left: 0; top: 40px; } .dpad .right { right: 0; top: 40px; }
+  .dpad .ok { left: 32px; top: 32px; width: 56px; height: 56px; background: #2e2e31; color: #fff; font-weight: 700; box-shadow: inset 0 1px 0 #4a4a4e; }
+  .label { font-size: 10px; color: #9a9a9a; text-align: center; margin-top: 4px; }
+  .keys { font-size: 12.5px; color: #a69a8f; text-align: left; width: 100%; }
+  .keys b { color: #efe8e1; font-weight: 600; }
+  kbd { background: #2a2522; border: 1px solid #4a4038; border-radius: 4px; padding: 0 5px; font: 11.5px ui-monospace, Menlo, monospace; color: #efe8e1; }
+  .links { font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+  .links a, .links button { color: #f08a78; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Couch Club · Samsung TV simulator</h1>
+  <span>A 1920 × 1080 TV screen running the Samsung TV app, driven by your keyboard or the remote.</span>
+</header>
+<main>
+  <div class="tv">
+    <div class="bezel">
+      <div class="screen" id="screen">
+        <iframe id="app" title="Couch Club on a Samsung TV" src="/?tv=samsung" allow="autoplay; encrypted-media; fullscreen"></iframe>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+    <div class="stand"></div>
+  </div>
+  <div class="side">
+    <div class="remote" aria-label="Remote">
+      <div class="row"><div><button data-key="Home" title="Home: leave the app">⌂</button><div class="label">Home</div></div><div><button data-key="XF86Back" title="Back">↩</button><div class="label">Back</div></div></div>
+      <div class="dpad">
+        <button class="up" data-key="ArrowUp" title="Up">▲</button>
+        <button class="left" data-key="ArrowLeft" title="Left">◀</button>
+        <button class="ok" data-key="Enter" title="OK">OK</button>
+        <button class="right" data-key="ArrowRight" title="Right">▶</button>
+        <button class="down" data-key="ArrowDown" title="Down">▼</button>
+      </div>
+      <div class="row"><div><button data-key="MediaPlayPause" title="Play / pause">⏯</button><div class="label">Play</div></div></div>
+    </div>
+    <div class="keys">
+      <div><b>Arrows</b> <kbd>← ↑ → ↓</kbd></div>
+      <div><b>OK</b> <kbd>Enter</kbd></div>
+      <div><b>Back</b> <kbd>Esc</kbd> or <kbd>⌫</kbd></div>
+      <div><b>Type</b> press OK on a text box, then type</div>
+    </div>
+    <div class="links">
+      <button id="restart">Restart the app</button>
+      <a href="/?tv=off">Back to the website</a>
+    </div>
+  </div>
+</main>
+<script>
+  var frame = document.getElementById('app');
+  var screen = document.getElementById('screen');
+  var toastEl = document.getElementById('toast');
+  var KEYCODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, XF86Back: 10009, MediaPlayPause: 10252 };
+
+  // Draw the 1920 x 1080 page at whatever size the screen is.
+  function fit() { frame.style.transform = 'scale(' + (screen.clientWidth / 1920) + ')'; }
+  window.addEventListener('resize', fit);
+  new ResizeObserver(fit).observe(screen);
+  fit();
+
+  var toastTimer;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+  }
+
+  // A press of the remote, sent to the app as the TV would.
+  function press(key) {
+    if (key === 'Home') { toast('Home: on a real TV this leaves Couch Club'); return; }
+    var win = frame.contentWindow;
+    var ev = new win.KeyboardEvent('keydown', { key: key, keyCode: KEYCODES[key] || 0, which: KEYCODES[key] || 0, bubbles: true, cancelable: true });
+    (win.document.activeElement || win.document.body).dispatchEvent(ev);
+    win.focus();
+  }
+  document.querySelectorAll('[data-key]').forEach(function (b) {
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function () { press(b.dataset.key); });
+  });
+
+  // Keys pressed while this page (not the TV screen) has the keyboard.
+  document.addEventListener('keydown', function (e) {
+    var map = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1 };
+    if (map[e.key]) { e.preventDefault(); press(e.key); }
+    else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); press('XF86Back'); }
+  });
+
+  // Mouse clicks on the screen would be cheating: a TV has only the remote.
+  // (Clicks still reach it, so a text box can be typed into.)
+  frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
+
+  // What the app asks the TV to do.
+  window.addEventListener('message', function (e) {
+    if (e.source !== frame.contentWindow || !e.data || !e.data.couchClubTv) return;
+    if (e.data.couchClubTv === 'exit') toast('Back on the first screen: on a real TV this leaves Couch Club');
+    if (e.data.couchClubTv === 'open-app') toast(e.data.id ? 'On a real TV this opens the ' + e.data.name + ' app' : e.data.name + ' has no Samsung TV app link yet');
+  });
+
+  document.getElementById('restart').addEventListener('click', function () { frame.src = '/?tv=samsung'; });
+</script>
+</body>
+</html>

@@ -1,9 +1,10 @@
 import { createStandardRouterNavigator, StackRouter, type NavigatorContentProps } from 'expo-router';
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, TVEventControl, TVFocusGuideView, View } from 'react-native';
+import { BackHandler, StyleSheet, TVEventControl, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
 import { lastTVFocus } from '@/lib/tvFocus';
+import { FocusGuide } from '@/components/FocusGuide';
 
 type TvStackOptions = {
   presentation?: string;
@@ -52,7 +53,7 @@ function TvStackContent({ state, descriptors, actions }: NavigatorContentProps<T
  * (the focus guide remembers it), so going back returns you to the same row.
  */
 // The TV focus guide takes a ref (it carries requestTVFocus); its types don't say so.
-const Guide = TVFocusGuideView as unknown as ComponentType<Record<string, unknown>>;
+const Guide = FocusGuide as unknown as ComponentType<Record<string, unknown>>;
 
 function TvScreen({ top, children }: { top: boolean; children: ReactNode }) {
   const guide = useRef<View & { requestTVFocus?: () => void }>(null);
@@ -79,6 +80,8 @@ function TvScreen({ top, children }: { top: boolean; children: ReactNode }) {
       ref={guide}
       autoFocus
       focusable={top}
+      // Marks the top screen for the Samsung TV's remote (src/lib/samsungTv.ts).
+      dataSet={{ tvScreen: top ? 'top' : 'below' }}
       style={[styles.fill, styles.screen, !top && styles.hidden]}
       pointerEvents={top ? 'auto' : 'none'}
     >

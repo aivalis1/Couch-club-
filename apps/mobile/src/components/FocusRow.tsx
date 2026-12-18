@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import {
   Platform,
-  TVFocusGuideView,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { FocusGuide } from '@/components/FocusGuide';
 
 /**
  * A row of things the remote can move between. On a TV, moving up or down
@@ -21,8 +21,8 @@ export function FocusRow({
 }) {
   if (!Platform.isTV) return <View style={style}>{children}</View>;
   return (
-    <TVFocusGuideView autoFocus style={style}>
+    <FocusGuide autoFocus style={style}>
       {children}
-    </TVFocusGuideView>
+    </FocusGuide>
   );
 }
