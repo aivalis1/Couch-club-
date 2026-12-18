@@ -477,6 +477,13 @@ reset role;
 -- Game reminders: your own only, and only the server marks them sent.
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+-- Betting app: private to you.
+insert into betting_prefs (user_id, sportsbook) values (auth.uid(), 'draftkings');
+select pg_temp.expect_error($$insert into betting_prefs (user_id, sportsbook) values ('00000000-0000-0000-0000-000000000003', 'fanduel')$$, 'no betting app for someone else');
+select pg_temp.expect_error($$update betting_prefs set sportsbook = 'Not A Slug!'$$, 'only plain betting app ids');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.expect_eq((select count(*) from betting_prefs), 0, 'betting apps are private');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 insert into game_reminders (user_id, game_id, starts_at, minutes_before, game)
   values (auth.uid(), 'espn-1', now() + interval '10 minutes', 15, '{"homeTeamName":"A","awayTeamName":"B"}');
 insert into game_reminders (user_id, game_id, starts_at, minutes_before, game)
