@@ -6,8 +6,12 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/TvPressable';
 
 import { Avatar } from '@/components/Avatar';
-import { timeAgo, usePostActions, type Post } from '@/lib/friendsApi';
+import { TeamBadge, openGame } from '@/components/GameCard';
+import { sportsSubject, timeAgo, usePostActions, type Post, type PostGame } from '@/lib/friendsApi';
+import { openTeam } from '@/lib/openTeam';
 import { openTitle } from '@/lib/openTitle';
+import { kickoffLabel, scoreLine } from '@/lib/sportsApi';
+import type { Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { backdropUrl, pickPoster } from '@/lib/watch';
 import { bigScreen, realTV, siteLayout } from '@/lib/layout';
@@ -20,22 +24,25 @@ const isTV = bigScreen;
  */
 export function PostCard({ post, onComment }: { post: Post; onComment?: () => void }) {
   const actions = usePostActions();
-  const verb = post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends';
-  const art = backdropUrl(post.title.backdropPath) ?? pickPoster(post.title, 'w500');
-  const meta = [post.title.year, post.title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ');
+  const title = post.title;
+  const verb = sportsVerb(post) ?? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends');
+  const art = title ? (backdropUrl(title.backdropPath) ?? pickPoster(title, 'w500')) : undefined;
+  const meta = title ? [title.year, title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · ') : '';
   const comment = onComment ?? (() => router.push({ pathname: '/post', params: { id: post.id } }));
   // The paper plane sends the post to friends (in Messages) or to a group (in its chat).
   const share = () =>
     router.push({
       pathname: '/send',
-      params: {
-        post: post.id,
-        kind: post.title.kind,
-        id: post.title.externalId,
-        name: post.title.name,
-        poster: post.title.posterPath ?? '',
-        year: post.title.year ? String(post.title.year) : '',
-      },
+      params: title
+        ? {
+            post: post.id,
+            kind: title.kind,
+            id: title.externalId,
+            name: title.name,
+            poster: title.posterPath ?? '',
+            year: title.year ? String(title.year) : '',
+          }
+        : { post: post.id },
     });
 
   return (
@@ -79,20 +86,24 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
       {post.headline ? <Text style={styles.headline}>{post.headline}</Text> : null}
       {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
 
-      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${post.title.name}`} onPress={() => openTitle(post.title)} style={styles.media}>
-        {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
-        <LinearGradient colors={['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
-        <View style={styles.tags}>
-          {post.watching ? <Text style={[styles.tag, styles.tagWatching]}>● WATCHING</Text> : null}
-          {post.recommend ? <Text style={[styles.tag, styles.tagRec]}>♥ RECOMMENDS</Text> : null}
-        </View>
-        <View style={styles.mediaText}>
-          <Text style={styles.mediaTitle} numberOfLines={2}>
-            {post.title.name}
-          </Text>
-          {meta ? <Text style={styles.mediaMeta}>{meta}</Text> : null}
-        </View>
-      </Pressable>
+      {post.topic === 'sports' ? <SportsMedia game={post.game} team={post.team} watching={post.watching} postedAt={post.createdAt} /> : null}
+
+      {title ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} onPress={() => openTitle(title)} style={styles.media}>
+          {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+          <LinearGradient colors={['rgba(11,13,17,0)', 'rgba(11,13,17,0.85)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+          <View style={styles.tags}>
+            {post.watching ? <Text style={[styles.tag, styles.tagWatching]}>● WATCHING</Text> : null}
+            {post.recommend ? <Text style={[styles.tag, styles.tagRec]}>♥ RECOMMENDS</Text> : null}
+          </View>
+          <View style={styles.mediaText}>
+            <Text style={styles.mediaTitle} numberOfLines={2}>
+              {title.name}
+            </Text>
+            {meta ? <Text style={styles.mediaMeta}>{meta}</Text> : null}
+          </View>
+        </Pressable>
+      ) : null}
 
       <View style={styles.bar}>
         <View style={styles.counts}>
@@ -118,15 +129,125 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
             <Ionicons name="paper-plane-outline" size={19} color={colors.text} />
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Save" onPress={() => openTitle(post.title)} style={styles.save} hitSlop={6}>
-          <Ionicons name="bookmark-outline" size={20} color={colors.text} />
-        </Pressable>
+        {title ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Save" onPress={() => openTitle(title)} style={styles.save} hitSlop={6}>
+            <Ionicons name="bookmark-outline" size={20} color={colors.text} />
+          </Pressable>
+        ) : post.game ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Where to watch this game" onPress={() => openGame(post.game!)} style={styles.save} hitSlop={6}>
+            <Ionicons name="tv-outline" size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
 }
 
+/** "is watching", "is talking about", "posted about Olympiacos": the line under a sports post's author. */
+function sportsVerb(post: Post): string | undefined {
+  if (post.topic !== 'sports') return undefined;
+  if (post.game) return post.watching ? `is watching ${sportsSubject(post)}` : `is talking about ${sportsSubject(post)}`;
+  return `posted about ${sportsSubject(post)}`;
+}
+
+/** A game's live label only means something for a few hours after it was posted. */
+const FRESH_MS = 4 * 60 * 60 * 1000;
+const isFresh = (postedAt?: string) => !postedAt || Date.now() - Date.parse(postedAt) < FRESH_MS;
+
+/**
+ * The big picture of a sports post: the game (both badges, the score or kick-off,
+ * the league) or the team. Tapping a game opens where to watch it; a team, its page.
+ */
+export function SportsMedia({ game, team, watching, postedAt, compact }: { game?: PostGame; team?: Team; watching?: boolean; postedAt?: string; compact?: boolean }) {
+  if (game) {
+    const fresh = isFresh(postedAt);
+    const live = game.status === 'live' && fresh;
+    const score = game.status === 'final' || live ? scoreLine(game) : undefined;
+    const when = live ? `● LIVE${game.clock ? ` · ${game.clock}` : ''}` : game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt);
+    const badge = compact ? 34 : isTV ? 84 : 56;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${game.homeTeamName} versus ${game.awayTeamName}, where to watch`}
+        onPress={() => openGame(game)}
+        style={[styles.sportsMedia, compact && styles.sportsCompact]}
+      >
+        <LinearGradient colors={['#123B2E', '#0B1A24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        {!compact ? (
+          <View style={styles.tags}>
+            {watching ? <Text style={[styles.tag, styles.tagWatching]}>● WATCHING</Text> : null}
+            <Text style={[styles.tag, styles.tagSports]}>SPORTS</Text>
+          </View>
+        ) : null}
+        <View style={styles.sportsTop}>
+          <Text style={[styles.sportsWhen, live && styles.sportsLive]}>{when}</Text>
+          {game.leagueName ? (
+            <Text style={styles.sportsLeague} numberOfLines={1}>
+              {game.leagueName}
+            </Text>
+          ) : null}
+        </View>
+        <View style={styles.sportsTeams}>
+          <View style={styles.sportsTeam}>
+            <TeamBadge url={game.homeBadge} name={game.homeTeamName} size={badge} />
+            <Text style={[styles.sportsName, compact && styles.sportsNameSmall]} numberOfLines={2}>
+              {game.homeTeamName}
+            </Text>
+          </View>
+          <Text style={[styles.sportsScore, compact && styles.sportsScoreSmall]}>{score ?? 'v'}</Text>
+          <View style={styles.sportsTeam}>
+            <TeamBadge url={game.awayBadge} name={game.awayTeamName} size={badge} />
+            <Text style={[styles.sportsName, compact && styles.sportsNameSmall]} numberOfLines={2}>
+              {game.awayTeamName}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
+  if (!team) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${team.name}`} onPress={() => openTeam(team)} style={[styles.sportsMedia, styles.teamMedia, compact && styles.sportsCompact]}>
+      <LinearGradient colors={['#123B2E', '#0B1A24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {!compact ? (
+        <View style={styles.tags}>
+          <Text style={[styles.tag, styles.tagSports]}>SPORTS</Text>
+        </View>
+      ) : null}
+      <TeamBadge url={team.badgeUrl} name={team.name} size={compact ? 40 : isTV ? 96 : 64} />
+      <View style={styles.grow}>
+        <Text style={[styles.mediaTitle, compact && styles.sportsName]} numberOfLines={2}>
+          {team.name}
+        </Text>
+        {team.leagueName || team.sport ? <Text style={styles.mediaMeta}>{[team.leagueName, team.sport].filter(Boolean).join(' · ')}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = themed(() => ({
+  sportsMedia: {
+    ...(siteLayout ? { aspectRatio: 16 / 7 } : { minHeight: isTV ? 300 : 190 }),
+    borderRadius: 22,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    padding: spacing.md,
+    paddingTop: 48,
+    gap: spacing.sm,
+  },
+  sportsCompact: { minHeight: 0, aspectRatio: undefined, paddingTop: spacing.sm, padding: spacing.sm, borderRadius: 14 },
+  teamMedia: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  sportsTop: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm },
+  sportsWhen: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800', letterSpacing: 0.4 },
+  sportsLive: { color: '#FF6B5E' },
+  sportsLeague: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  sportsTeams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  sportsTeam: { flex: 1, alignItems: 'center', gap: 6 },
+  sportsName: { color: '#FFFFFF', fontSize: isTV ? 22 : 16, fontWeight: '800', textAlign: 'center' },
+  sportsNameSmall: { fontSize: 13 },
+  sportsScore: { color: '#FFFFFF', fontSize: isTV ? 44 : 30, fontWeight: '900', minWidth: 60, textAlign: 'center' },
+  sportsScoreSmall: { fontSize: 20, minWidth: 40 },
+  tagSports: { backgroundColor: 'rgba(37,99,235,0.9)' },
   grow: { flex: 1 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
   card: {

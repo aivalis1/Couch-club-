@@ -16,7 +16,8 @@ import { PostCard } from '@/components/PostCard';
 import { SuggestionStrip } from '@/components/SuggestionStrip';
 import { TabHeader } from '@/components/TabHeader';
 import { useAuth } from '@/lib/auth';
-import { useFeed, useFriendLoves, useFriends, useGroups, useUnreadGroups, type FeedScope, type Person } from '@/lib/friendsApi';
+import { useFeed, useFriendLoves, useFriends, useGroups, useUnreadGroups, type FeedScope, type FeedTopic, type Person } from '@/lib/friendsApi';
+import { Chip } from '@/components/Chip';
 import { UnreadBadge } from '@/components/UnreadBadge';
 import { useUnreadMessages } from '@/lib/messagesApi';
 import { mixFeed } from '@/lib/loves';
@@ -96,7 +97,7 @@ function SegmentButton({ label, on, onPress, icon, badge = 0 }: { label: string;
 }
 
 /** The row of friends along the top, each in a gradient ring, with you first to post. */
-function FriendsRow() {
+function FriendsRow({ topic }: { topic: FeedTopic }) {
   const friends = useFriends();
   const profile = useProfile();
   // Friends who posted show first, in a reel ring that opens their reel. The rest
@@ -108,7 +109,12 @@ function FriendsRow() {
   const list = [...all.filter((f) => reelBy.has(f.id)), ...all.filter((f) => !reelBy.has(f.id))];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendsRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Post what you're watching" onPress={() => router.push('/share')} style={styles.story}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={topic === 'sports' ? "Post the game you're watching" : "Post what you're watching"}
+        onPress={() => router.push(topic === 'sports' ? '/share-sports' : '/share')}
+        style={styles.story}
+      >
         <View style={styles.storyRingPlain}>
           <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={58} />
           <View style={styles.storyPlus}>
@@ -206,12 +212,21 @@ function ReelStrip() {
   );
 }
 
+/** The three feeds: everything, just shows and films, just sports. */
+const TOPICS: { id: FeedTopic; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'shows', label: 'Shows & movies' },
+  { id: 'sports', label: 'Sports' },
+];
+
 function Feed() {
   const [scope, setScope] = useState<FeedScope>('friends');
-  const feed = useFeed(scope);
-  // Friends' Loved it taps, as small grouped cards between posts (Friends view only).
-  const loves = useFriendLoves(scope === 'friends');
-  const items = feed.isSuccess ? mixFeed(feed.data, scope === 'friends' ? (loves.data ?? []) : []) : [];
+  const [topic, setTopic] = useState<FeedTopic>('all');
+  const feed = useFeed(scope, topic);
+  // Friends' Loved it taps, as small grouped cards between posts (Friends view, not the sports feed).
+  const showLoves = scope === 'friends' && topic !== 'sports';
+  const loves = useFriendLoves(showLoves);
+  const items = feed.isSuccess ? mixFeed(feed.data, showLoves ? (loves.data ?? []) : []) : [];
   const friends = useFriends();
   const noFriends = friends.isSuccess && friends.data.friends.length === 0;
   // Pulling down reloads everything on this screen, not just the posts,
@@ -235,15 +250,39 @@ function Feed() {
       onRefresh={refresh}
       ListHeaderComponent={
         <View>
-          {!realTV ? <FriendsRow /> : null}
-          <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={[styles.compose, depth.card]}>
-            <Ionicons name="sparkles" size={18} color={colors.accent} />
-            <Text style={styles.composeText}>What are you watching?</Text>
-            <View style={styles.composeButton}>
-              <Text style={styles.composeButtonText}>Post</Text>
+          {!realTV ? <FriendsRow topic={topic} /> : null}
+          <View style={styles.topics} accessibilityRole="tablist">
+            {TOPICS.map((t) => (
+              <Chip key={t.id} label={t.label} on={topic === t.id} onPress={() => setTopic(t.id)} />
+            ))}
+          </View>
+          {topic === 'all' ? (
+            <View style={[styles.compose, depth.card]}>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={styles.composeTap}>
+                <Ionicons name="sparkles" size={18} color={colors.accent} />
+                <Text style={styles.composeText} numberOfLines={1}>
+                  Post
+                </Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Post a show or movie" onPress={() => router.push('/share')} style={[styles.composeButton, styles.composeSecond]}>
+                <Ionicons name="film-outline" size={15} color={colors.text} />
+                <Text style={[styles.composeButtonText, styles.composeSecondText]}>Show</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Post a game" onPress={() => router.push('/share-sports')} style={styles.composeButton}>
+                <Ionicons name="football-outline" size={15} color={colors.background} />
+                <Text style={styles.composeButtonText}>Game</Text>
+              </Pressable>
             </View>
-          </Pressable>
-          {!realTV ? <ReelStrip /> : null}
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => router.push(topic === 'sports' ? '/share-sports' : '/share')} style={[styles.compose, depth.card]}>
+              <Ionicons name={topic === 'sports' ? 'football-outline' : 'sparkles'} size={18} color={colors.accent} />
+              <Text style={styles.composeText}>{topic === 'sports' ? 'What game are you watching?' : 'What are you watching?'}</Text>
+              <View style={styles.composeButton}>
+                <Text style={styles.composeButtonText}>Post</Text>
+              </View>
+            </Pressable>
+          )}
+          {!realTV && topic !== 'sports' ? <ReelStrip /> : null}
           {scope === 'friends' ? <SuggestionStrip /> : null}
           <View style={styles.scopes}>
             <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
@@ -257,9 +296,13 @@ function Feed() {
       ListEmptyComponent={
         feed.isSuccess ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{scope === 'everyone' ? 'No public posts yet' : noFriends ? 'Add your friends' : 'Nothing here yet'}</Text>
+            <Text style={styles.emptyTitle}>
+              {topic === 'sports' && !noFriends ? 'No sports posts yet' : scope === 'everyone' ? 'No public posts yet' : noFriends ? 'Add your friends' : 'Nothing here yet'}
+            </Text>
             <Text style={styles.emptyText}>
-              {scope === 'everyone'
+              {topic === 'sports' && !noFriends
+                ? 'Share the game you are watching, or a team, and talk it over with friends. Only games and teams go in this feed.'
+                : scope === 'everyone'
                 ? 'Posts shared with everyone on Couch Club show up here. Be the first: pick "Everyone on Couch Club" when you post.'
                 : noFriends
                 ? 'Find friends to see what they are watching and what they recommend.'
@@ -312,6 +355,10 @@ function Groups() {
 const pad = isTV ? spacing.xl : spacing.md;
 
 const styles = themed(() => ({
+  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  composeTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 54 },
+  composeSecond: { backgroundColor: colors.surfaceRaised, marginRight: 4 },
+  composeSecondText: { color: colors.text },
   scopes: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xs },
   screen: { flex: 1 },
   pad: { paddingHorizontal: pad },
@@ -416,6 +463,8 @@ const styles = themed(() => ({
   },
   composeText: { flex: 1, color: colors.textMuted, fontSize: 15 },
   composeButton: {
+    flexDirection: 'row',
+    gap: 5,
     paddingHorizontal: 18,
     height: 42,
     borderRadius: 21,

@@ -57,6 +57,11 @@ export default function GameScreen() {
       <ScreenHeader title={`${game.homeTeamName} v ${game.awayTeamName}`} subtitle={game.leagueName} />
       <ScrollView contentContainerStyle={styles.body}>
         <GameCard game={game} live={live} clock={game.clock} />
+        <FocusButton
+          label={live ? "I'm watching: tell friends" : 'Share this game'}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/share-sports', params: { g: JSON.stringify(game) } })}
+        />
         <RemindMe game={game} />
         <PlaceBet game={game} />
         {channels.length ? <Text style={styles.help}>On TV in the US: {channels.join(', ')}</Text> : null}

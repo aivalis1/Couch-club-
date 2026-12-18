@@ -12,7 +12,7 @@ import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SharedItem } from '@/components/SharedItem';
 import { TextField } from '@/components/TextField';
-import { useFeed, useFriends, useGroups } from '@/lib/friendsApi';
+import { sportsSubject, useFeed, useFriends, useGroups } from '@/lib/friendsApi';
 import { useMessageActions } from '@/lib/messagesApi';
 import { shareOut, titleShareText } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -74,11 +74,15 @@ export default function SendScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScreenHeader title="Send" subtitle={shown?.name} />
+        <ScreenHeader title="Send" subtitle={shown?.name ?? (post?.topic === 'sports' ? sportsSubject(post) : undefined)} />
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <SharedItem
             title={shown}
-            post={post && !post.mine ? { id: post.id, author: post.author, watching: post.watching, recommend: post.recommend, headline: post.headline, body: post.body } : undefined}
+            post={
+              post && (!post.mine || post.topic === 'sports')
+                ? { id: post.id, author: post.author, topic: post.topic, game: post.game, team: post.team, watching: post.watching, recommend: post.recommend, headline: post.headline, body: post.body }
+                : undefined
+            }
           />
 
           {sent ? (

@@ -67,6 +67,7 @@ function AuthGate() {
       <AppStack.Screen name="organize" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="sports-row" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="share" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="share-sports" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="game" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="welcome" options={{ presentation: 'modal' }} />

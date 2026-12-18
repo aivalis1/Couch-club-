@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,6 +36,12 @@ export default function TeamPage() {
             onPress={() => (following ? actions.unfollow.mutate(team) : actions.follow.mutate(team))}
           />
         </View>
+        <FocusButton
+          label={`Post about ${team.name}`}
+          variant="secondary"
+          size="small"
+          onPress={() => router.push({ pathname: '/share-sports', params: { team: JSON.stringify(team) } })}
+        />
         {schedule.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
         {schedule.error ? <Notice text={errorText(schedule.error, 'Could not load the schedule.')} tone="error" /> : null}
 
