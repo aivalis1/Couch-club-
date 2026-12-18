@@ -84,3 +84,26 @@ export function useSetSportsbook() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 }
+
+/**
+ * The game's own page in your sportsbook, so Place a bet lands on the game
+ * instead of the sportsbook's front page. Asked for as soon as the game page
+ * shows, so the tap opens it straight away. Null when the sportsbook doesn't
+ * list the game (or can't be asked): then the button opens its home page.
+ */
+export function useBetLink(game: Fixture, sportsbook: Sportsbook | null) {
+  return useQuery({
+    queryKey: ['bet-link', sportsbook?.id, game.externalId],
+    enabled: !!supabase && !!sportsbook && canBet(game),
+    staleTime: 10 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await requireSupabase().functions.invoke<{ url: string | null }>('bet-link', {
+        body: { sportsbook: sportsbook!.id, leagueName: game.leagueName, home: game.homeTeamName, away: game.awayTeamName, startsAt: game.startsAt },
+      });
+      if (error) return null;
+      const url = data?.url;
+      return typeof url === 'string' && /^https:\/\//i.test(url) ? url : null;
+    },
+  });
+}
