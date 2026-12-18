@@ -55,6 +55,7 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       }}
       onBlur={() => setFocused(false)}
       hasTVPreferredFocus={preferFocus}
+      {...({ dataSet: preferFocus ? { tvPreferred: 'true' } : undefined } as object)}
       style={({ pressed }) => [
         styles.base,
         size === 'small' && styles.small,

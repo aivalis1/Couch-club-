@@ -54,7 +54,8 @@ export default function TabsLayout() {
     <GradientBackground>
       <Tabs
         // Native screens close the app on the Apple TV; plain Views there.
-        detachInactiveScreens={!Platform.isTV}
+        // (The Samsung TV is the website, where they're fine.)
+        detachInactiveScreens={!Platform.isTV || Platform.OS === 'web'}
         // The website and the TV share the slim bar across the top; the phone
         // keeps its floating bar at the bottom.
         tabBar={siteLayout ? (props) => <TopNav {...props} /> : (props) => <FloatingTabBar {...props} />}

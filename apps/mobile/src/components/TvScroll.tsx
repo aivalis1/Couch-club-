@@ -1,8 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref } from 'react';
-import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, TVFocusGuideView, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
+import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
 
 import { Pressable } from '@/components/TvPressable';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusGuide } from '@/components/FocusGuide';
 
 /**
  * On a TV the remote scrolls a page only by moving between things it can
@@ -33,12 +34,12 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
   useImperativeHandle(ref, () => inner.current as ScrollViewInstance);
   if (!Platform.isTV || props.horizontal) return <RNScrollView ref={inner} {...props}>{children}</RNScrollView>;
   return (
-    <TVFocusGuideView autoFocus style={styles.guide}>
+    <FocusGuide autoFocus style={styles.guide}>
       <RNScrollView ref={inner} {...props}>
         {children}
         <BackToTop onPress={() => inner.current?.scrollTo({ y: 0, animated: true })} />
       </RNScrollView>
-    </TVFocusGuideView>
+    </FocusGuide>
   );
 }) as unknown as typeof RNScrollView;
 
@@ -49,7 +50,7 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const Footer = props.ListFooterComponent;
   const footer = Footer ? (typeof Footer === 'function' ? <Footer /> : Footer) : null;
   return (
-    <TVFocusGuideView autoFocus style={styles.guide}>
+    <FocusGuide autoFocus style={styles.guide}>
     <RNFlatList
       ref={inner}
       {...props}
@@ -60,7 +61,7 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
         </>
       }
     />
-    </TVFocusGuideView>
+    </FocusGuide>
   );
 }
 

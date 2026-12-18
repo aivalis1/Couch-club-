@@ -1,6 +1,6 @@
 import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 
-/** A real TV (Apple TV, Fire TV or Google TV), with a remote. */
+/** A real TV (Apple TV, Fire TV, Google TV, or the website on a Samsung TV), with a remote. */
 export const realTV = Platform.isTV;
 
 /** An Apple TV. */
@@ -13,7 +13,7 @@ export const androidTV = realTV && Platform.OS === 'android';
 export const tvLinks: boolean | 'android' = androidTV ? 'android' : realTV;
 
 /** A computer's browser window: wide enough for the TV layout. Decided when the site loads. */
-export const wideWeb = Platform.OS === 'web' && Dimensions.get('window').width >= 900;
+export const wideWeb = Platform.OS === 'web' && !Platform.isTV && Dimensions.get('window').width >= 900;
 
 /**
  * Big-screen layout: the side rail, the full-width hero and larger posters.

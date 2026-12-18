@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Couch Club for Samsung TVs (Tizen). The app is a small page (index.html) that
+  shows the Couch Club website in TV mode, so every website update reaches the
+  Samsung app too, with no new submission. See README.md.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://couchclubtv.com/samsung-tv" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="CouchClubT.CouchClub" package="CouchClubT" required_version="6.0"/>
+    <tizen:profile name="tv-samsung"/>
+    <name>Couch Club</name>
+    <description>Your shows, your teams and your friends, on the big screen.</description>
+    <author href="https://couchclubtv.com">Couch Club</author>
+    <icon src="icon.png"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>couchclubtv.com *.supabase.co</tizen:allow-navigation>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>
