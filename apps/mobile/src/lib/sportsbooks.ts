@@ -85,25 +85,43 @@ export function useSetSportsbook() {
   });
 }
 
+export interface GameOdds {
+  /** The sportsbook the prices are from, e.g. "DraftKings". */
+  book: string;
+  home: number;
+  away: number;
+  draw?: number;
+}
+
+/** American odds as sportsbooks show them: +150, -120, EVEN for +100. */
+export const formatOdds = (price: number) => (price === 100 ? 'EVEN' : price > 0 ? `+${price}` : `${price}`);
+
+const okOdds = (o: unknown): GameOdds | null => {
+  const v = o as Partial<GameOdds> | null;
+  if (!v || typeof v.book !== 'string' || !Number.isFinite(v.home) || !Number.isFinite(v.away)) return null;
+  return { book: v.book.slice(0, 40), home: Math.round(v.home!), away: Math.round(v.away!), ...(Number.isFinite(v.draw) ? { draw: Math.round(v.draw!) } : {}) };
+};
+
 /**
- * The game's own page in your sportsbook, so Place a bet lands on the game
- * instead of the sportsbook's front page. Asked for as soon as the game page
- * shows, so the tap opens it straight away. Null when the sportsbook doesn't
- * list the game (or can't be asked): then the button opens its home page.
+ * The game's odds, and its own page in your sportsbook, so Place a bet lands on
+ * the game instead of the sportsbook's front page. Asked for as soon as the game
+ * page shows, so the tap opens it straight away. The link is null when the
+ * sportsbook doesn't list the game (then the button opens its home page); the
+ * odds are your sportsbook's, or the first one that prices the game.
  */
-export function useBetLink(game: Fixture, sportsbook: Sportsbook | null) {
+export function useBetLink(game: Fixture, sportsbook: Sportsbook | null, on = true) {
   return useQuery({
-    queryKey: ['bet-link', sportsbook?.id, game.externalId],
-    enabled: !!supabase && !!sportsbook && canBet(game),
+    queryKey: ['bet-link', sportsbook?.id ?? 'any', game.externalId],
+    enabled: !!supabase && on && canBet(game),
     staleTime: 10 * 60_000,
     retry: false,
-    queryFn: async (): Promise<string | null> => {
-      const { data, error } = await requireSupabase().functions.invoke<{ url: string | null }>('bet-link', {
-        body: { sportsbook: sportsbook!.id, leagueName: game.leagueName, home: game.homeTeamName, away: game.awayTeamName, startsAt: game.startsAt },
+    queryFn: async (): Promise<{ url: string | null; odds: GameOdds | null }> => {
+      const { data, error } = await requireSupabase().functions.invoke<{ url?: unknown; odds?: unknown }>('bet-link', {
+        body: { sportsbook: sportsbook?.id, leagueName: game.leagueName, home: game.homeTeamName, away: game.awayTeamName, startsAt: game.startsAt },
       });
-      if (error) return null;
-      const url = data?.url;
-      return typeof url === 'string' && /^https:\/\//i.test(url) ? url : null;
+      if (error) return { url: null, odds: null };
+      const url = typeof data?.url === 'string' && /^https:\/\//i.test(data.url) ? data.url : null;
+      return { url, odds: okOdds(data?.odds) };
     },
   });
 }
