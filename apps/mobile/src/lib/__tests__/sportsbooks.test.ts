@@ -1,4 +1,4 @@
-import { NO_BETTING, SPORTSBOOKS, canBet, sportsbookById } from '../sportsbooks';
+import { NO_BETTING, SPORTSBOOKS, canBet, formatOdds, sportsbookById } from '../sportsbooks';
 
 describe('betting apps', () => {
   it('offers Place a bet only before and during a game', () => {
@@ -21,5 +21,11 @@ describe('betting apps', () => {
       expect(b.url).toMatch(/^https:\/\//);
     }
     expect(new Set(SPORTSBOOKS.map((b) => b.id)).size).toBe(SPORTSBOOKS.length);
+  });
+
+  it('shows odds the way sportsbooks do', () => {
+    expect(formatOdds(150)).toBe('+150');
+    expect(formatOdds(-120)).toBe('-120');
+    expect(formatOdds(100)).toBe('EVEN');
   });
 });

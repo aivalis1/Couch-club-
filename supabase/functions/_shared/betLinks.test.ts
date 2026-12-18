@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { eventLink, findEvent, oddsSportKey, parseBetLinkRequest, sameTeam, type OddsEvent } from './betLinks.ts';
+import { eventLink, eventOdds, findEvent, oddsSportKey, parseBetLinkRequest, sameTeam, type OddsEvent } from './betLinks.ts';
 
 test('leagues map to the odds feed', () => {
   assert.equal(oddsSportKey('NFL'), 'americanfootball_nfl');
@@ -57,5 +57,25 @@ test('requests are checked', () => {
     leagueName: undefined,
   });
   assert.equal(parseBetLinkRequest({ sportsbook: 'draftkings', home: 'A' }), undefined);
+  assert.equal(parseBetLinkRequest({ home: 'A', away: 'B', startsAt: 'x' })?.sportsbook, undefined, 'odds only');
   assert.equal(parseBetLinkRequest(null), undefined);
+});
+
+const priced: OddsEvent = {
+  home_team: 'Lazio',
+  away_team: 'Frosinone',
+  commence_time: '2026-12-18T19:45:00Z',
+  bookmakers: [
+    { key: 'fanduel', title: 'FanDuel', markets: [{ key: 'h2h', outcomes: [{ name: 'Lazio', price: -120 }, { name: 'Frosinone', price: 330 }, { name: 'Draw', price: 260 }] }] },
+    { key: 'draftkings', title: 'DraftKings', markets: [{ key: 'h2h', outcomes: [{ name: 'Lazio', price: -125 }, { name: 'Frosinone', price: 340 }, { name: 'Draw', price: 255 }] }] },
+  ],
+};
+
+test('odds come from your sportsbook, matched to our home and away teams', () => {
+  // Our feed has Frosinone at home; theirs lists Lazio first.
+  const game = { home: 'Frosinone', away: 'SS Lazio', startsAt: '2026-12-18T19:45:00Z' };
+  assert.deepEqual(eventOdds(priced, game, 'fanduel'), { book: 'FanDuel', home: 330, away: -120, draw: 260 });
+  assert.deepEqual(eventOdds(priced, game), { book: 'DraftKings', home: 340, away: -125, draw: 255 }, 'DraftKings first otherwise');
+  assert.equal(eventOdds(priced, game, 'betmgm')?.book, 'DraftKings', 'falls back when yours has none');
+  assert.equal(eventOdds({ ...priced, bookmakers: [] }, game), undefined);
 });

@@ -66,7 +66,12 @@ export interface OddsEvent {
   home_team: string;
   away_team: string;
   commence_time: string;
-  bookmakers?: { key: string; link?: string | null; markets?: { link?: string | null }[] }[];
+  bookmakers?: {
+    key: string;
+    title?: string;
+    link?: string | null;
+    markets?: { key?: string; link?: string | null; outcomes?: { name: string; price: number }[] }[];
+  }[];
 }
 
 export interface BetGame {
@@ -94,8 +99,41 @@ export function eventLink(event: OddsEvent, bookmakerKey: string): string | unde
   return link && /^https:\/\//i.test(link) ? link : undefined;
 }
 
+/** Odds books in the order we fall back to when yours doesn't price the game. */
+export const ODDS_FALLBACK = ['draftkings', 'fanduel', 'betmgm', 'espnbet', 'williamhill_us', 'fanatics'];
+
+export interface GameOdds {
+  /** The sportsbook the prices are from, e.g. "DraftKings". */
+  book: string;
+  /** American moneyline odds, e.g. -150 or 130. */
+  home: number;
+  away: number;
+  draw?: number;
+}
+
+/**
+ * The match-winner (moneyline) odds for our game, from your sportsbook if it
+ * prices it, otherwise the first that does. Prices are matched to our home and
+ * away teams by name, since the feed may list them the other way round.
+ */
+export function eventOdds(event: OddsEvent, game: BetGame, preferred?: string): GameOdds | undefined {
+  const order = [...(preferred ? [preferred] : []), ...ODDS_FALLBACK.filter((k) => k !== preferred)];
+  for (const key of order) {
+    const book = event.bookmakers?.find((b) => b.key === key);
+    const outcomes = book?.markets?.find((m) => (m.key ?? 'h2h') === 'h2h')?.outcomes ?? [];
+    const price = (team: string) => outcomes.find((o) => o.name !== 'Draw' && sameTeam(o.name, team))?.price;
+    const home = price(game.home);
+    const away = price(game.away);
+    if (!book || !Number.isFinite(home) || !Number.isFinite(away)) continue;
+    const draw = outcomes.find((o) => o.name === 'Draw')?.price;
+    return { book: (book.title ?? key).slice(0, 40), home: home!, away: away!, ...(Number.isFinite(draw) ? { draw } : {}) };
+  }
+  return undefined;
+}
+
 export interface BetLinkRequest extends BetGame {
-  sportsbook: string;
+  /** Your linked sportsbook; empty for just the odds. */
+  sportsbook?: string;
   leagueName?: string;
 }
 
@@ -107,6 +145,6 @@ export function parseBetLinkRequest(body: unknown): BetLinkRequest | undefined {
   const home = str(b.home, 120);
   const away = str(b.away, 120);
   const startsAt = str(b.startsAt, 40);
-  if (!sportsbook || !home || !away || !startsAt) return undefined;
+  if (!home || !away || !startsAt) return undefined;
   return { sportsbook, home, away, startsAt, leagueName: str(b.leagueName, 120) };
 }
