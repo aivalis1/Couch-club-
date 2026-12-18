@@ -75,6 +75,15 @@ Every account gets a **Live sports** row on Watch: games on right now, with the 
 - Games come from ESPN's public scoreboard feed (no key), through the `sports` function's new `live` action (`_shared/liveSports.ts`), cached a minute per league. The channels it lists are US ones; `sportsWatch.ts` turns them into apps, including live TV apps (YouTube TV, Fubo, Sling).
 - The row is a shelf whose `rules` say `{type: 'live-sports', ...}`, so no migration. Redeploy with `supabase functions deploy sports`.
 
+## Sports feed
+
+The Friends feed has three tabs: **All** (everything), **Shows & movies**, and **Sports**.
+
+- Only games and teams go in the sports feed. **Post a game** (the Game button, or Post on the Sports tab) lists games on now and today and tomorrow (your teams first), your teams' next games, your teams, and a team search. Pick one, say whether you're watching it, add what you think, and post to friends or everyone.
+- Every game page has **Share this game** (or **I'm watching: tell friends** while it's on), and every team page has **Post about** the team, so any game, past or future, can be posted.
+- Sports posts show the game card (both teams, score or kick-off, league) or the team. Tap it for where to watch. Comments, likes, reports, blocks and sending the post to friends or groups work as for shows.
+- Migration `20261218000002_sports_feed.sql` adds `topic` ('shows' or 'sports'), `game` and `team` to posts. The database itself makes sure a sports post is about a game or a team and never a show, and a shows post is about a show or film and never a game.
+
 ## Game reminders
 
 Tap a game that hasn't started (from Live sports, Sports or a team page) and its page has **Remind me**: **15 minutes before**, **1 hour before** or **At kick-off**. Games with a reminder show a small bell on their card. Change or cancel it on the same page, on the phone, the website or the TV.

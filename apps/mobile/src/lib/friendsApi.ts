@@ -6,6 +6,7 @@ import { importTitle } from './boardApi';
 import { toBoardTitle, type TitleRow } from './catalog';
 import { groupLoves, type LoveGroup } from './loves';
 import type { SharedPost } from './messagesApi';
+import type { Fixture, Team } from './sportsApi';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
 
@@ -257,11 +258,52 @@ function notify(body: { kind: 'group'; groupId: string; userId: string } | { kin
 
 // ---------- Feed ----------
 
+/** A shared post as it comes back from the database. */
+export interface SharedPostRow {
+  id: string;
+  author_id: string;
+  topic?: string | null;
+  game?: PostGame | null;
+  team?: Team | null;
+  watching: boolean;
+  recommend: boolean;
+  headline: string | null;
+  body: string | null;
+}
+
+export function toSharedPost(r: SharedPostRow, author: Person): SharedPost {
+  const sports = r.topic === 'sports';
+  return {
+    id: r.id,
+    author,
+    topic: sports ? 'sports' : 'shows',
+    game: sports ? (r.game ?? undefined) : undefined,
+    team: sports ? (r.team ?? undefined) : undefined,
+    watching: r.watching,
+    recommend: r.recommend,
+    headline: r.headline,
+    body: r.body,
+  };
+}
+
+
+/** Which feed a post is in: shows and films, or sports (games and teams). */
+export type PostTopic = 'shows' | 'sports';
+
+/** A game kept on a sports post: the game card's own fields, so it draws without a lookup. */
+export type PostGame = Fixture & { clock?: string; broadcasts?: string[]; leagueId?: string; sport?: string };
+
 export interface Post {
   id: string;
   author: Person;
   mine: boolean;
-  title: PickTitle;
+  topic: PostTopic;
+  /** The show or film (shows posts). */
+  title?: PickTitle;
+  /** The game (sports posts about a game). */
+  game?: PostGame;
+  /** The team (sports posts about a team). */
+  team?: Team;
   watching: boolean;
   recommend: boolean;
   headline: string | null;
@@ -278,6 +320,9 @@ interface PostRow {
   id: string;
   author_id: string;
   visibility?: string;
+  topic?: string | null;
+  game?: PostGame | null;
+  team?: Team | null;
   watching: boolean;
   recommend: boolean;
   headline: string | null;
@@ -290,20 +335,26 @@ interface PostRow {
 
 export const feedKey = ['feed'] as const;
 
-const POST_SELECT = `id, author_id, visibility, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`;
+const POST_SELECT = `id, author_id, visibility, topic, game, team, watching, recommend, headline, body, created_at, ${TITLE_SELECT}, post_likes ( user_id ), post_comments ( id )`;
 
 async function toPosts(rows: PostRow[], me: string | undefined): Promise<Post[]> {
   const authors = await people(rows.map((r) => r.author_id));
   return rows.flatMap((r) => {
+    const topic: PostTopic = r.topic === 'sports' ? 'sports' : 'shows';
     const title = pick(r.titles);
+    const game = r.game ?? undefined;
+    const team = r.team ?? undefined;
     const author = authors.get(r.author_id);
-    if (!title || !author) return [];
+    if (!author || (topic === 'shows' ? !title : !game && !team)) return [];
     const likes = r.post_likes ?? [];
     return [{
       id: r.id,
       author,
       mine: r.author_id === me,
-      title,
+      topic,
+      title: topic === 'shows' ? title : undefined,
+      game: topic === 'sports' ? game : undefined,
+      team: topic === 'sports' ? team : undefined,
       watching: r.watching,
       recommend: r.recommend,
       headline: r.headline,
@@ -339,16 +390,20 @@ export function usePersonPosts(id: string | undefined) {
 /** Your friends' posts and your own, newest first. Row-level security decides who sees what. */
 export type FeedScope = 'friends' | 'everyone';
 
+/** Which posts: shows and films, sports, or both mixed together. */
+export type FeedTopic = PostTopic | 'all';
+
 /**
  * The feed. Friends: your posts and your friends' (public or not).
  * Everyone: public posts from anyone on Couch Club.
+ * Topic: the shows feed, the sports feed, or all of it.
  */
-export function useFeed(scope: FeedScope = 'friends') {
+export function useFeed(scope: FeedScope = 'friends', topic: FeedTopic = 'all') {
   const me = useMe();
   const friends = useFriends();
   const friendIds = new Set((friends.data?.friends ?? []).map((f) => f.id));
   return useQuery({
-    queryKey: [...feedKey, me, scope, scope === 'friends' ? [...friendIds].sort().join(',') : ''],
+    queryKey: [...feedKey, me, scope, topic, scope === 'friends' ? [...friendIds].sort().join(',') : ''],
     enabled: !!supabase && !!me && (scope === 'everyone' || friends.isSuccess),
     refetchInterval: 60_000,
     queryFn: async (): Promise<Post[]> => {
@@ -358,6 +413,7 @@ export function useFeed(scope: FeedScope = 'friends') {
         .order('created_at', { ascending: false })
         .limit(60);
       if (scope === 'everyone') query = query.eq('visibility', 'public');
+      if (topic !== 'all') query = query.eq('topic', topic);
       const { data, error } = await query;
       if (error) throw error;
       const rows = (data as unknown as PostRow[]).filter((r) => scope === 'everyone' || r.author_id === me || friendIds.has(r.author_id));
@@ -464,6 +520,60 @@ export function useShare() {
       }
     },
   });
+}
+
+export interface SportsShareDraft {
+  /** A game, or a team, or both (a team's game). */
+  game?: PostGame;
+  team?: Team;
+  watching: boolean;
+  headline: string;
+  body: string;
+  isPublic?: boolean;
+}
+
+/** Keeps just what a game card needs, so the copy on the post stays small. */
+export function gameCopy(g: PostGame): PostGame {
+  const { externalId, homeTeamId, awayTeamId, homeTeamName, awayTeamName, homeBadge, awayBadge, startsAt, status, homeScore, awayScore, leagueName, venue, leagueId, sport } = g;
+  return { externalId, homeTeamId, awayTeamId, homeTeamName, awayTeamName, homeBadge, awayBadge, startsAt, status, homeScore, awayScore, leagueName, venue, leagueId, sport };
+}
+
+export function teamCopy(t: Team): Team {
+  const { externalId, name, shortName, badgeUrl, leagueName, sport } = t;
+  return { externalId, name, shortName, badgeUrl, leagueName, sport };
+}
+
+/** A post on the sports feed: about a game (watching it, or talking about it) or a team. */
+export function useShareSports() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  return useMutation({
+    onSettled: () => queryClient.invalidateQueries({ queryKey: feedKey }),
+    mutationFn: async (d: SportsShareDraft) => {
+      if (!me) throw new Error('Sign in first');
+      if (!d.game && !d.team) throw new Error('Pick a game or a team first');
+      const { error } = await requireSupabase()
+        .from('posts')
+        .insert({
+          author_id: me,
+          topic: 'sports',
+          game: d.game ? gameCopy(d.game) : null,
+          team: d.team ? teamCopy(d.team) : null,
+          watching: !!d.game && d.watching,
+          recommend: false,
+          headline: d.headline.trim() || null,
+          body: d.body.trim() || null,
+          visibility: d.isPublic ? 'public' : 'friends',
+        });
+      if (error) throw error;
+    },
+  });
+}
+
+/** One line naming what a sports post is about: "Olympiacos v PAOK", or the team. */
+export function sportsSubject(p: Pick<Post, 'game' | 'team'>): string {
+  if (p.game) return `${p.game.homeTeamName} v ${p.game.awayTeamName}`;
+  return p.team?.name ?? 'Sports';
 }
 
 export function usePostActions() {
@@ -613,7 +723,7 @@ export function useGroupChat(groupId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const { data, error } = await requireSupabase()
         .from('group_messages')
-        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, watching, recommend, headline, body )`)
+        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`)
         .eq('group_id', groupId!)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -624,7 +734,7 @@ export function useGroupChat(groupId: string | undefined) {
         body: string | null;
         created_at: string;
         titles: TitleRow | null;
-        posts: { id: string; author_id: string; watching: boolean; recommend: boolean; headline: string | null; body: string | null } | null;
+        posts: SharedPostRow | null;
       }[];
       const senders = await people(rows.flatMap((r) => [r.sender_id, ...(r.posts ? [r.posts.author_id] : [])]));
       const someone = (id: string): Person =>
@@ -636,9 +746,7 @@ export function useGroupChat(groupId: string | undefined) {
           mine: r.sender_id === me,
           body: r.body,
           title: pick(r.titles),
-          post: r.posts
-            ? { id: r.posts.id, author: someone(r.posts.author_id), watching: r.posts.watching, recommend: r.posts.recommend, headline: r.posts.headline, body: r.posts.body }
-            : undefined,
+          post: r.posts ? toSharedPost(r.posts, someone(r.posts.author_id)) : undefined,
           createdAt: r.created_at,
         }))
         .reverse();
@@ -739,10 +847,10 @@ export function useMarkGroupRead(groupId: string | undefined, latest: string | u
  * Built from their posts, since what they save is private to them.
  */
 export function useFriendsTop() {
-  const feed = useFeed('friends');
+  const feed = useFeed('friends', 'shows');
   const counts = new Map<string, { title: PickTitle; people: Set<string>; latest: string }>();
   for (const p of feed.data ?? []) {
-    if (p.mine) continue;
+    if (p.mine || !p.title) continue;
     const key = `${p.title.kind}:${p.title.externalId}`;
     const entry = counts.get(key) ?? { title: p.title, people: new Set<string>(), latest: p.createdAt };
     entry.people.add(p.author.id);

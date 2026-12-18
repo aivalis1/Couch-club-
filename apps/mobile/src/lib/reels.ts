@@ -23,7 +23,7 @@ export function useReels(mode: ReelMode) {
   const a = useRowPicks(rows[0]);
   const b = useRowPicks(rows[1]);
   const c = useRowPicks(rows[2]);
-  const feed = useFeed();
+  const feed = useFeed('friends', 'shows');
 
   const seen = new Set<string>();
   const once = (r: Reel) => {
@@ -35,7 +35,7 @@ export function useReels(mode: ReelMode) {
 
   if (mode === 'friends') {
     const reels = (feed.data ?? [])
-      .filter((p) => !p.mine)
+      .flatMap((p) => (!p.mine && p.title ? [{ ...p, title: p.title }] : []))
       .map((p) => ({
         title: p.title,
         friend: p.author,

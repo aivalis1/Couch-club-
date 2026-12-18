@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 
 import { importTitle } from './boardApi';
 import type { TitleRow } from './catalog';
-import { TITLE_SELECT, groupsKey, people, pick, useMe, type Person } from './friendsApi';
+import { TITLE_SELECT, groupsKey, people, pick, toSharedPost, useMe, type Person, type PostGame, type PostTopic, type SharedPostRow } from './friendsApi';
+import type { Team } from './sportsApi';
 import { requireSupabase, supabase } from './supabase';
 import type { PickTitle } from './watch';
 
@@ -11,6 +12,9 @@ import type { PickTitle } from './watch';
 export interface SharedPost {
   id: string;
   author: Person;
+  topic?: PostTopic;
+  game?: PostGame;
+  team?: Team;
   watching: boolean;
   recommend: boolean;
   headline: string | null;
@@ -45,10 +49,10 @@ interface MessageRow {
   read_at: string | null;
   created_at: string;
   titles: TitleRow | null;
-  posts: { id: string; author_id: string; watching: boolean; recommend: boolean; headline: string | null; body: string | null } | null;
+  posts: SharedPostRow | null;
 }
 
-const SELECT = `id, sender_id, recipient_id, body, post_id, read_at, created_at, ${TITLE_SELECT}, posts ( id, author_id, watching, recommend, headline, body )`;
+const SELECT = `id, sender_id, recipient_id, body, post_id, read_at, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`;
 
 export const messagesKey = ['messages'] as const;
 
@@ -62,7 +66,7 @@ async function toMessages(rows: MessageRow[], me: string): Promise<{ messages: D
     body: r.body,
     title: pick(r.titles),
     post: r.posts
-      ? { id: r.posts.id, author: r.posts.author_id === me ? { id: me, name: 'You', username: null, avatarUrl: null } : someone(r.posts.author_id), watching: r.posts.watching, recommend: r.posts.recommend, headline: r.posts.headline, body: r.posts.body }
+      ? toSharedPost(r.posts, r.posts.author_id === me ? { id: me, name: 'You', username: null, avatarUrl: null } : someone(r.posts.author_id))
       : undefined,
     createdAt: r.created_at,
     read: r.sender_id === me || !!r.read_at,

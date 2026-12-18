@@ -504,4 +504,29 @@ select pg_temp.expect_eq((select count(*) from game_reminders where game_id = 'e
 update game_reminders set starts_at = now() - interval '2 hours' where game_id = 'espn-1';
 select pg_temp.expect_eq((select count(*) from claim_game_reminders()), 0, 'a reminder long past is dropped, not sent');
 
+-- Sports feed: sports posts are about a game or a team, never a show; shows posts never carry a game.
+-- Fresh friends 31 and 32, and stranger 33.
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-000000000031'), ('00000000-0000-0000-0000-000000000032'), ('00000000-0000-0000-0000-000000000033');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000032');
+insert into posts (author_id, topic, game, watching, body)
+  values (auth.uid(), 'sports', '{"externalId":"espn-9","homeTeamName":"Olympiacos","awayTeamName":"PAOK"}', true, 'Who else is on this?');
+insert into posts (author_id, topic, team, body) values (auth.uid(), 'sports', '{"externalId":"133","name":"Olympiacos"}', 'Big week');
+select pg_temp.expect_error($$insert into posts (author_id, topic, body) values (auth.uid(), 'sports', 'just chatting')$$, 'a sports post needs a game or a team');
+select pg_temp.expect_error($$insert into posts (author_id, topic, title_id, game) values (auth.uid(), 'sports', '10000000-0000-0000-0000-000000000001', '{"homeTeamName":"A","awayTeamName":"B"}')$$, 'a sports post cannot carry a show');
+select pg_temp.expect_error($$insert into posts (author_id, topic, title_id, watching, game) values (auth.uid(), 'shows', '10000000-0000-0000-0000-000000000001', true, '{"homeTeamName":"A","awayTeamName":"B"}')$$, 'a shows post cannot carry a game');
+select pg_temp.expect_error($$insert into posts (author_id, topic, watching) values (auth.uid(), 'shows', true)$$, 'a shows post needs a show');
+select pg_temp.expect_error($$insert into posts (author_id, topic, game) values (auth.uid(), 'sports', '{"homeTeamName":"A"}')$$, 'a game needs both teams');
+select pg_temp.expect_error($$insert into posts (author_id, topic, title_id, watching) values (auth.uid(), 'news', '10000000-0000-0000-0000-000000000001', true)$$, 'only shows and sports topics');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+select accept_friend('00000000-0000-0000-0000-000000000031');
+select pg_temp.expect_eq((select count(*) from posts where topic = 'sports' and author_id = '00000000-0000-0000-0000-000000000031'), 2, 'friends see sports posts');
+insert into post_comments (post_id, author_id, body) select id, auth.uid(), 'Watching too!' from posts where topic = 'sports' and game is not null;
+select pg_temp.expect_eq((select count(*) from post_comments c join posts p on p.id = c.post_id where p.topic = 'sports'), 1, 'friends discuss a game');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
+select pg_temp.expect_eq((select count(*) from posts where topic = 'sports'), 0, 'strangers see no friends-only sports posts');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED

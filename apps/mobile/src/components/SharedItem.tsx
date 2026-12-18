@@ -4,7 +4,8 @@ import { Pressable } from '@/components/TvPressable';
 
 import { Avatar } from '@/components/Avatar';
 import { PickPoster } from '@/components/PickPoster';
-import { useMe } from '@/lib/friendsApi';
+import { SportsMedia } from '@/components/PostCard';
+import { sportsSubject, useMe } from '@/lib/friendsApi';
 import type { SharedPost } from '@/lib/messagesApi';
 import { openTitle } from '@/lib/openTitle';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -17,7 +18,8 @@ import type { PickTitle } from '@/lib/watch';
 export function SharedItem({ title, post }: { title?: PickTitle; post?: SharedPost }) {
   const me = useMe();
   if (!title && !post) return null;
-  const verb = post ? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends') : '';
+  const sports = post?.topic === 'sports';
+  const verb = sports ? (post!.game ? (post!.watching ? `is watching ${sportsSubject(post!)}` : `is talking about ${sportsSubject(post!)}`) : `posted about ${sportsSubject(post!)}`) : post ? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends') : '';
   const openAuthor = () => (post?.author.id === me ? router.push('/profile') : router.push({ pathname: '/person', params: { id: post!.author.id } }));
   return (
     <View style={styles.card}>
@@ -35,6 +37,7 @@ export function SharedItem({ title, post }: { title?: PickTitle; post?: SharedPo
           {post.body}
         </Text>
       ) : null}
+      {sports ? <SportsMedia game={post!.game} team={post!.team} compact /> : null}
       {title ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} onPress={() => openTitle(title)} style={styles.title}>
           <PickPoster title={title} width={52} onPress={() => openTitle(title)} />
