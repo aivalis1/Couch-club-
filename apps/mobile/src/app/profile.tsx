@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useIsOwner } from '@/lib/ownerApi';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
+import { NO_BETTING, sportsbookById, useSportsbook } from '@/lib/sportsbooks';
 import { deleteAccount } from '@/lib/safetyApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
   const me = profile.data;
   const services = (me?.myServices ?? []).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
   const shareLoves = me?.shareLoves ?? true;
+  const sportsbook = useSportsbook().data;
   const report = { onError: (err: unknown) => setError(errorText(err)) };
 
   const changePhoto = () => {
@@ -113,6 +115,18 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.chevron}>›</Text>
           </Pressable>
+
+          {configured ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/sportsbook')} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>My betting app</Text>
+                <Text style={styles.muted} numberOfLines={2}>
+                  {sportsbookById(sportsbook)?.name ?? (sportsbook === NO_BETTING ? 'Betting hidden' : 'Link DraftKings, FanDuel and more, for Place a bet on games')}
+                </Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
 
           {configured ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')} style={styles.card}>
