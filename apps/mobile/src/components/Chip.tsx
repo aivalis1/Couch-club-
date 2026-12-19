@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, spacing, themed } from '@/lib/theme';
+import { colors, spacing, themed, tvFocusLook } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
 import { useTVFocusMemory } from '@/lib/tvFocus';
 
@@ -22,9 +22,11 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
         memory.noteFocus();
       }}
       onBlur={() => setFocused(false)}
-      style={[styles.chip, on && styles.on, focused && styles.focused]}
+      {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
+      // On a TV the chip that's on is coral, so the white one is always where the remote is.
+      style={[styles.chip, on && (realTV ? styles.onTV : styles.on), focused && (realTV ? tvFocusLook.fill : styles.focused)]}
     >
-      <Text style={[styles.label, on && styles.onLabel]} numberOfLines={1}>
+      <Text style={[styles.label, on && (realTV ? styles.onTVLabel : styles.onLabel), realTV && focused && tvFocusLook.ink]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -47,4 +49,6 @@ const styles = themed(() => ({
   focused: { borderColor: colors.focus },
   label: { color: colors.text, fontSize: isTV ? 22 : 15, fontWeight: '700' },
   onLabel: { color: colors.background },
+  onTV: { backgroundColor: colors.accent, borderColor: colors.accent },
+  onTVLabel: { color: colors.onAccent },
 }));

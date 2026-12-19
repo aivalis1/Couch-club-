@@ -119,3 +119,25 @@ export const depth = themed(() => ({
 }));
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 40 };
+
+/**
+ * How the thing the TV remote is on looks, everywhere in the app: filled
+ * white with dark writing, a little bigger, with a soft glow, so it stands out
+ * from across the room. (A thin outline alone was too hard to see.)
+ */
+export const tvFocusLook = themed(() => ({
+  fill: {
+    backgroundColor: colors.focus,
+    borderColor: colors.focus,
+    transform: [{ scale: 1.08 }],
+    shadowColor: colors.focus,
+    shadowOpacity: 0.55,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 12,
+  },
+  ink: { color: colors.scheme === 'dark' ? '#14161C' : '#FFFFFF' },
+}));
+
+/** The writing and icon colour on the TV's white focus fill. */
+export const tvFocusInk = () => (colors.scheme === 'dark' ? '#14161C' : '#FFFFFF');

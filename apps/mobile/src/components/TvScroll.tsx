@@ -13,6 +13,13 @@ import { FocusGuide } from '@/components/FocusGuide';
  * of the page into view, and pressing it jumps back up. Elsewhere, and for
  * sideways or chat (inverted) lists, they are exactly React Native's own.
  *
+ * On a TV these lists also follow the remote: whatever it moves onto (every
+ * button and tile marks itself with scrollSnapAlign "center") is scrolled to
+ * the middle of the screen, so the next thing down is always in view and
+ * nothing ends up hidden at the bottom edge. And they never take buttons that
+ * are off screen out of the page (Android's removeClippedSubviews), because
+ * the remote can only move to buttons that are there.
+ *
  * On a TV each list also sits in a focus guide as wide as the list, so the
  * remote can move down into it from the Back button even when the list's
  * buttons are in a narrower centred column (the TV only looks straight down).
@@ -35,7 +42,7 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
   if (!Platform.isTV || props.horizontal) return <RNScrollView ref={inner} {...props}>{children}</RNScrollView>;
   return (
     <FocusGuide autoFocus style={styles.guide}>
-      <RNScrollView ref={inner} {...props}>
+      <RNScrollView ref={inner} snapToAlignment="item" removeClippedSubviews={false} {...props}>
         {children}
         <BackToTop onPress={() => inner.current?.scrollTo({ y: 0, animated: true })} />
       </RNScrollView>
@@ -53,6 +60,8 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
     <FocusGuide autoFocus style={styles.guide}>
     <RNFlatList
       ref={inner}
+      snapToAlignment="item"
+      removeClippedSubviews={false}
       {...props}
       ListFooterComponent={
         <>

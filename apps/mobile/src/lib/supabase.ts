@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -35,6 +35,24 @@ if (supabase && Platform.OS !== 'web') {
     if (state === 'active') supabase.auth.startAutoRefresh();
     else supabase.auth.stopAutoRefresh();
   });
+}
+
+/**
+ * The sign-in saved on this device, read straight from storage without asking
+ * the server. getSession() first renews an expired sign-in over the network,
+ * which can take a long time (or fail) on a slow connection; this lets the app
+ * open on what it already knows meanwhile.
+ */
+export async function savedSession(): Promise<Session | null> {
+  if (!url || Platform.OS === 'web') return null;
+  try {
+    const key = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+    const raw = await AsyncStorage.getItem(key);
+    const saved = raw ? (JSON.parse(raw) as Session) : null;
+    return saved?.access_token && saved.user ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The client, for code that only runs once someone is signed in. */
