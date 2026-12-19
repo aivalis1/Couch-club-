@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, depth, spacing, themed } from '@/lib/theme';
+import { colors, depth, spacing, themed, tvFocusInk, tvFocusLook } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
 import { useTVFocusMemory } from '@/lib/tvFocus';
 
@@ -39,6 +39,9 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
   const [focused, setFocused] = useState(false);
   const memory = useTVFocusMemory();
   const inactive = disabled || busy;
+  // On a TV the button the remote is on turns solid white with dark writing.
+  const lit = realTV && focused;
+  const shownIcon = lit && isValidElement<{ color?: string }>(icon) ? cloneElement(icon, { color: tvFocusInk() }) : icon;
 
   return (
     <Pressable
@@ -56,6 +59,8 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       onBlur={() => setFocused(false)}
       hasTVPreferredFocus={preferFocus}
       {...({ dataSet: preferFocus ? { tvPreferred: 'true' } : undefined } as object)}
+      // TV: when the remote lands here, the page scrolls to bring it to the middle of the screen.
+      {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
       style={({ pressed }) => [
         styles.base,
         size === 'small' && styles.small,
@@ -63,13 +68,14 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
         (pressed || focused) && styles.focused,
         inactive && styles.disabled,
         style,
+        lit && tvFocusLook.fill,
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={ink} />
+        <ActivityIndicator color={lit ? tvFocusInk() : ink} />
       ) : (
         <>
-          {icon}
+          {shownIcon}
           <Text
             style={[
               styles.label,
@@ -78,6 +84,7 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
               variant === 'light' && styles.lightLabel,
               variant === 'photoGlass' && styles.photoLabel,
               variant === 'danger' && styles.dangerLabel,
+              lit && tvFocusLook.ink,
             ]}
             numberOfLines={1}
           >

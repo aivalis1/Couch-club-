@@ -8,7 +8,7 @@ import { UnreadBadge } from '@/components/UnreadBadge';
 import { LogoMark } from '@/components/Logo';
 import { FocusRow } from '@/components/FocusRow';
 import { useProfile } from '@/lib/profileApi';
-import { colors, spacing, themed } from '@/lib/theme';
+import { colors, spacing, themed, tvFocusInk, tvFocusLook } from '@/lib/theme';
 import { pageColumn, realTV } from '@/lib/layout';
 
 /** The TV is seen from the couch, so the bar is bigger there. */
@@ -25,6 +25,10 @@ type Hoverable = { hovered?: boolean; focused?: boolean };
 
 /** Pointed at: the mouse on the website, the remote's focus on a TV. */
 const lit = (state: unknown) => !!((state as Hoverable).hovered || (state as Hoverable).focused);
+
+/** On a TV the remote's item turns solid white with dark writing; on the website a soft pill. */
+const tvLit = (state: unknown) => realTV && !!(state as Hoverable).focused;
+const focusStyle = (state: unknown) => (tvLit(state) ? tvFocusLook.fill : (state as Hoverable).focused && styles.focused);
 
 /**
  * The website's navigation on a computer: one slim bar across the top, like
@@ -47,11 +51,15 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
   return (
     <View style={styles.bar}>
       <FocusRow style={styles.inner}>
-        <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={(state) => [styles.brand, (state as Hoverable).focused && styles.focused]}>
-          <LogoMark size={30 * k} />
-          <Text style={styles.brandText}>
-            COUCH <Text style={styles.brandAccent}>CLUB</Text>
-          </Text>
+        <Pressable accessibilityRole="link" accessibilityLabel="Couch Club home" onPress={() => go('watch')} style={(state) => [styles.brand, focusStyle(state)]}>
+          {(state) => (
+            <>
+              <LogoMark size={30 * k} />
+              <Text style={[styles.brandText, tvLit(state) && tvFocusLook.ink]}>
+                COUCH <Text style={styles.brandAccent}>CLUB</Text>
+              </Text>
+            </>
+          )}
         </Pressable>
 
         <View style={styles.links}>
@@ -64,12 +72,12 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={label}
                 onPress={() => go(name)}
-                style={(state) => [styles.link, (state as Hoverable).focused && styles.focused]}
+                style={(state) => [styles.link, focusStyle(state)]}
               >
                 {(state) => (
                   <>
                     <View style={styles.linkRow}>
-                      <Text style={[styles.linkText, (on || lit(state)) && styles.linkOn]}>{label}</Text>
+                      <Text style={[styles.linkText, (on || lit(state)) && styles.linkOn, tvLit(state) && tvFocusLook.ink]}>{label}</Text>
                       <UnreadBadge count={badgeFor(name)} />
                     </View>
                     <View style={[styles.underline, !on && styles.hidden]} />
@@ -81,16 +89,16 @@ export function TopNav({ state, descriptors, emitter, navigateToTab }: BottomTab
         </View>
 
         <View style={styles.right}>
-          <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={(state) => [styles.iconButton, (state as Hoverable).focused && styles.focused]}>
+          <Pressable accessibilityRole="tab" accessibilityLabel="Search" accessibilityState={{ selected: current === 'search' }} onPress={() => go('search')} style={(state) => [styles.iconButton, focusStyle(state)]}>
             {(state) => (
               <Ionicons
                 name="search-outline"
                 size={21 * k}
-                color={current === 'search' ? colors.accent : lit(state) ? colors.text : colors.textMuted}
+                color={tvLit(state) ? tvFocusInk() : current === 'search' ? colors.accent : lit(state) ? colors.text : colors.textMuted}
               />
             )}
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} style={(state) => [styles.avatarButton, (state as Hoverable).focused && styles.focused]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} style={(state) => [styles.avatarButton, focusStyle(state)]}>
             <Avatar name={profile.data?.displayName ?? 'You'} url={profile.data?.avatarUrl} size={32 * k} />
           </Pressable>
         </View>

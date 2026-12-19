@@ -34,7 +34,8 @@ export function SearchResultRow({ result, action, actionTone = 'accent', disable
       onPress={onPress}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => [styles.row, (focused || pressed) && styles.focused]}
+      style={({ pressed }) => [styles.row, (focused || pressed) && styles.focused, realTV && focused && styles.focusedTV]}
+      {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
     >
       {thumb ? (
         <Image source={thumb} style={styles.thumb} contentFit="cover" transition={100} />
@@ -71,6 +72,8 @@ const styles = themed(() => ({
     marginBottom: spacing.xs,
   },
   focused: { borderColor: colors.focus, backgroundColor: colors.surface },
+  // On a TV: a thick white frame, a lighter card and a lift, easy to spot from the couch.
+  focusedTV: { borderWidth: 5, backgroundColor: colors.surfaceRaised, transform: [{ scale: 1.03 }], shadowColor: colors.focus, shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
   thumb: { width: THUMB_W, height: THUMB_W * 1.5, borderRadius: 6 },
   noThumb: { backgroundColor: colors.surfaceRaised },
   text: { flex: 1 },

@@ -1,7 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { supabase } from './supabase';
+import { savedSession, supabase } from './supabase';
+
+/** How long opening waits for the server to renew an expired sign-in. */
+const SLOW_START_MS = 3000;
 
 interface AuthState {
   /** False in demo mode, when the Supabase keys are not set. */
@@ -23,14 +26,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled) setState((s) => ({ ...s, loading: false, session: data.session }));
-    });
+    const open = (session: Session | null) => {
+      if (!cancelled) setState((s) => ({ ...s, loading: false, session }));
+    };
+    // Opening waits for the saved sign-in. When it has expired, getSession()
+    // renews it over the network first, which on a slow connection (often a
+    // TV's) could keep the app on its spinner for a long time, or for good if
+    // it failed. So after a few seconds, or on a failure, open on the sign-in
+    // saved on the device; the renewed one replaces it when it arrives.
+    const fallback = setTimeout(() => void savedSession().then((saved) => setState((s) => (s.loading && !cancelled ? { ...s, loading: false, session: saved } : s))), SLOW_START_MS);
+    supabase.auth
+      .getSession()
+      // A renewal that failed for want of a connection is not a sign-out.
+      .then(({ data, error }) => (data.session || !error ? open(data.session) : savedSession().then(open)))
+      .catch(() => savedSession().then(open))
+      .finally(() => clearTimeout(fallback));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setState((s) => ({ ...s, loading: false, session }));
     });
     return () => {
       cancelled = true;
+      clearTimeout(fallback);
       data.subscription.unsubscribe();
     };
   }, []);

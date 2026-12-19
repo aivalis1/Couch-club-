@@ -37,6 +37,7 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
         memory.noteFocus();
       }}
       onBlur={() => setFocused(false)}
+      {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
       style={[styles.tile, { width }, focused && styles.focused]}
     >
       {uri ? (
@@ -64,7 +65,7 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
 
 const styles = themed(() => ({
   tile: { borderRadius: 12, borderWidth: 3, borderColor: 'transparent', ...depth.poster },
-  focused: { borderColor: colors.focus, transform: [{ scale: 1.08 }], shadowOpacity: 0.8, shadowRadius: 24 },
+  focused: { borderColor: colors.focus, borderWidth: isTV ? 5 : 3, transform: [{ scale: 1.08 }], shadowColor: colors.focus, shadowOpacity: 0.8, shadowRadius: 24 },
   // A hairline of light round the edge makes dark posters stand off the page.
   image: { width: '100%', borderRadius: 9, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.scheme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)' },
   tickedImage: { opacity: 0.85 },

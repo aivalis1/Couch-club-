@@ -101,8 +101,11 @@ export default function Watch() {
       <ScrollView ref={scroller} contentContainerStyle={[styles.body, pageColumn]}>
         {/* On a TV the top pick runs full width under the header; on a phone it is a rounded card below it. */}
         {/* In a browser the header sits above a framed banner, so it reads in light mode too. */}
-        <View style={{ paddingTop: insets.top }}>{header}</View>
-        {heroRow && siteLayout ? <Hero rows={heroRows} topInset={0} onFocusTop={toTop} /> : null}
+        {/* On a TV, moving onto anything up here (the top pick's buttons) shows the page from the very top. */}
+        <View {...(realTV ? ({ scrollSnapOffset: 0 } as object) : {})}>
+          <View style={{ paddingTop: insets.top }}>{header}</View>
+          {heroRow && siteLayout ? <Hero rows={heroRows} topInset={0} onFocusTop={toTop} /> : null}
+        </View>
         {!isTV ? chips : null}
         {heroRow && !isTV ? <Hero rows={heroRows} topInset={0} /> : null}
         {!isTV && watch.rows.length ? (
