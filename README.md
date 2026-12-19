@@ -84,6 +84,7 @@ The Friends feed has three tabs: **All** (everything), **Shows & movies**, and *
 - Every game page has **Share this game** (or **I'm watching: tell friends** while it's on), and every team page has **Post about** the team, so any game, past or future, can be posted.
 - Sports posts show the game card (both teams, score or kick-off, league) or the team. Tap it for where to watch. Comments, likes, reports, blocks and sending the post to friends or groups work as for shows.
 - Migration `20261218000002_sports_feed.sql` adds `topic` ('shows' or 'sports'), `game` and `team` to posts. The database itself makes sure a sports post is about a game or a team and never a show, and a shows post is about a show or film and never a game.
+- **Send a game to friends and groups**: **Post or send this game** on a game's page (and the sports compose screen) can post it on the sports feed, send it to friends (in Messages) and groups (in their chat), or both. Turn off **Post it on my feed** to just send it. Migration `20261219000001_send_games.sql` adds `game` and `team` to `direct_messages` and `group_messages`, and notifications say "Sent you Giants v Browns".
 
 ## Game reminders
 

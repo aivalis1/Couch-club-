@@ -5,19 +5,21 @@ import { Pressable } from '@/components/TvPressable';
 import { Avatar } from '@/components/Avatar';
 import { PickPoster } from '@/components/PickPoster';
 import { SportsMedia } from '@/components/PostCard';
-import { sportsSubject, useMe } from '@/lib/friendsApi';
+import { sportsSubject, useMe, type PostGame } from '@/lib/friendsApi';
 import type { SharedPost } from '@/lib/messagesApi';
 import { openTitle } from '@/lib/openTitle';
+import type { Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import type { PickTitle } from '@/lib/watch';
 
 /**
- * The show, or the post, inside a message. A shared post shows who posted it;
- * tap them to open their profile and add them as a friend.
+ * The show, the game, or the post, inside a message. A shared post shows who
+ * posted it; tap them to open their profile and add them as a friend. A game
+ * opens its page (where to watch it).
  */
-export function SharedItem({ title, post }: { title?: PickTitle; post?: SharedPost }) {
+export function SharedItem({ title, post, game, team }: { title?: PickTitle; post?: SharedPost; game?: PostGame; team?: Team }) {
   const me = useMe();
-  if (!title && !post) return null;
+  if (!title && !post && !game && !team) return null;
   const sports = post?.topic === 'sports';
   const verb = sports ? (post!.game ? (post!.watching ? `is watching ${sportsSubject(post!)}` : `is talking about ${sportsSubject(post!)}`) : `posted about ${sportsSubject(post!)}`) : post ? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends') : '';
   const openAuthor = () => (post?.author.id === me ? router.push('/profile') : router.push({ pathname: '/person', params: { id: post!.author.id } }));
@@ -37,7 +39,7 @@ export function SharedItem({ title, post }: { title?: PickTitle; post?: SharedPo
           {post.body}
         </Text>
       ) : null}
-      {sports ? <SportsMedia game={post!.game} team={post!.team} compact /> : null}
+      {sports ? <SportsMedia game={post!.game} team={post!.team} compact /> : game || team ? <SportsMedia game={game} team={team} compact /> : null}
       {title ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} onPress={() => openTitle(title)} style={styles.title}>
           <PickPoster title={title} width={52} onPress={() => openTitle(title)} />
