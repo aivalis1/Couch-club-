@@ -530,6 +530,11 @@ export interface SportsShareDraft {
   headline: string;
   body: string;
   isPublic?: boolean;
+  /** Post it on the sports feed (on unless you only want to send it). */
+  post?: boolean;
+  /** Friends (in Messages) and groups (in their chat) to send it to. */
+  friendIds?: string[];
+  groupIds?: string[];
 }
 
 /** Keeps just what a game card needs, so the copy on the post stays small. */
@@ -548,24 +553,45 @@ export function useShareSports() {
   const queryClient = useQueryClient();
   const me = useMe();
   return useMutation({
-    onSettled: () => queryClient.invalidateQueries({ queryKey: feedKey }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: feedKey }),
+        queryClient.invalidateQueries({ queryKey: ['group-chat'] }),
+        queryClient.invalidateQueries({ queryKey: groupsKey }),
+        queryClient.invalidateQueries({ queryKey: ['messages'] }),
+      ]),
     mutationFn: async (d: SportsShareDraft) => {
       if (!me) throw new Error('Sign in first');
       if (!d.game && !d.team) throw new Error('Pick a game or a team first');
-      const { error } = await requireSupabase()
-        .from('posts')
-        .insert({
-          author_id: me,
-          topic: 'sports',
-          game: d.game ? gameCopy(d.game) : null,
-          team: d.team ? teamCopy(d.team) : null,
-          watching: !!d.game && d.watching,
-          recommend: false,
-          headline: d.headline.trim() || null,
-          body: d.body.trim() || null,
-          visibility: d.isPublic ? 'public' : 'friends',
-        });
-      if (error) throw error;
+      const db = requireSupabase();
+      const headline = d.headline.trim() || null;
+      const body = d.body.trim() || null;
+      const game = d.game ? gameCopy(d.game) : null;
+      const team = d.team ? teamCopy(d.team) : null;
+      const friendIds = d.friendIds ?? [];
+      const groupIds = d.groupIds ?? [];
+      if (d.post === false && !friendIds.length && !groupIds.length) throw new Error('Pick who to send it to');
+      let postId: string | null = null;
+      if (d.post !== false) {
+        const { data, error } = await db
+          .from('posts')
+          .insert({ author_id: me, topic: 'sports', game, team, watching: !!d.game && d.watching, recommend: false, headline, body, visibility: d.isPublic ? 'public' : 'friends' })
+          .select('id')
+          .single();
+        if (error) throw error;
+        postId = (data as { id: string }).id;
+      }
+      // The game always rides along, so a group member who can't see a
+      // friends-only post still sees the game. With a post, its text is on the card.
+      const text = postId ? null : [headline, body].filter(Boolean).join('\n') || null;
+      if (groupIds.length) {
+        const { error } = await db.from('group_messages').insert(groupIds.map((g) => ({ group_id: g, sender_id: me, post_id: postId, game, team, body: text })));
+        if (error) throw error;
+      }
+      if (friendIds.length) {
+        const { error } = await db.from('direct_messages').insert(friendIds.map((id) => ({ sender_id: me, recipient_id: id, post_id: postId, game, team, body: text })));
+        if (error) throw error;
+      }
     },
   });
 }
@@ -710,6 +736,9 @@ export interface ChatMessage {
   title?: PickTitle;
   /** A feed post someone shared into the group, when you're allowed to see it. */
   post?: SharedPost;
+  /** A game or a team sent into the group. */
+  game?: PostGame;
+  team?: Team;
   createdAt: string;
 }
 
@@ -723,7 +752,7 @@ export function useGroupChat(groupId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const { data, error } = await requireSupabase()
         .from('group_messages')
-        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`)
+        .select(`id, sender_id, body, created_at, game, team, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`)
         .eq('group_id', groupId!)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -735,6 +764,8 @@ export function useGroupChat(groupId: string | undefined) {
         created_at: string;
         titles: TitleRow | null;
         posts: SharedPostRow | null;
+        game: PostGame | null;
+        team: Team | null;
       }[];
       const senders = await people(rows.flatMap((r) => [r.sender_id, ...(r.posts ? [r.posts.author_id] : [])]));
       const someone = (id: string): Person =>
@@ -747,6 +778,8 @@ export function useGroupChat(groupId: string | undefined) {
           body: r.body,
           title: pick(r.titles),
           post: r.posts ? toSharedPost(r.posts, someone(r.posts.author_id)) : undefined,
+          game: r.game ?? undefined,
+          team: r.team ?? undefined,
           createdAt: r.created_at,
         }))
         .reverse();

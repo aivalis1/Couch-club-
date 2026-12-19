@@ -105,7 +105,7 @@ function Bubble({ message, armed, onLongPress, onReport, onUnsend }: { message: 
   return (
     <View style={[styles.bubbleRow, message.mine && styles.bubbleRowMine]}>
       <Pressable onLongPress={onLongPress} delayLongPress={400} style={[styles.bubble, message.mine && styles.bubbleMine]}>
-        {message.title || message.post ? <SharedItem title={message.title} post={message.post} /> : null}
+        {message.title || message.post || message.game || message.team ? <SharedItem title={message.title} post={message.post} game={message.game} team={message.team} /> : null}
         {message.body ? <Text style={[styles.bubbleText, message.mine && styles.mineText]}>{message.body}</Text> : null}
         <Text style={[styles.time, message.mine && styles.mineTime]}>{timeAgo(message.createdAt)}</Text>
       </Pressable>

@@ -58,7 +58,7 @@ export default function GameScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         <GameCard game={game} live={live} clock={game.clock} />
         <FocusButton
-          label={live ? "I'm watching: tell friends" : 'Share this game'}
+          label={live ? "I'm watching: tell friends" : 'Post or send this game'}
           variant="secondary"
           onPress={() => router.push({ pathname: '/share-sports', params: { g: JSON.stringify(game) } })}
         />

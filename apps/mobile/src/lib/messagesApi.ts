@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { importTitle } from './boardApi';
 import type { TitleRow } from './catalog';
-import { TITLE_SELECT, groupsKey, people, pick, toSharedPost, useMe, type Person, type PostGame, type PostTopic, type SharedPostRow } from './friendsApi';
+import { TITLE_SELECT, gameCopy, groupsKey, people, pick, sportsSubject, teamCopy, toSharedPost, useMe, type Person, type PostGame, type PostTopic, type SharedPostRow } from './friendsApi';
 import type { Team } from './sportsApi';
 import { requireSupabase, supabase } from './supabase';
 import type { PickTitle } from './watch';
@@ -30,6 +30,9 @@ export interface DirectMessage {
   title?: PickTitle;
   /** The shared post, when you're allowed to see it. */
   post?: SharedPost;
+  /** A game or a team sent on its own (or along with its post). */
+  game?: PostGame;
+  team?: Team;
   createdAt: string;
   read: boolean;
 }
@@ -50,9 +53,11 @@ interface MessageRow {
   created_at: string;
   titles: TitleRow | null;
   posts: SharedPostRow | null;
+  game: PostGame | null;
+  team: Team | null;
 }
 
-const SELECT = `id, sender_id, recipient_id, body, post_id, read_at, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`;
+const SELECT = `id, sender_id, recipient_id, body, post_id, read_at, created_at, game, team, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`;
 
 export const messagesKey = ['messages'] as const;
 
@@ -68,6 +73,8 @@ async function toMessages(rows: MessageRow[], me: string): Promise<{ messages: D
     post: r.posts
       ? toSharedPost(r.posts, r.posts.author_id === me ? { id: me, name: 'You', username: null, avatarUrl: null } : someone(r.posts.author_id))
       : undefined,
+    game: r.game ?? undefined,
+    team: r.team ?? undefined,
     createdAt: r.created_at,
     read: r.sender_id === me || !!r.read_at,
   }));
@@ -159,6 +166,9 @@ export interface Outgoing {
   body?: string;
   title?: PickTitle;
   postId?: string;
+  /** A game or a team, sent as it is (no post needed). */
+  game?: PostGame;
+  team?: Team;
 }
 
 export function useMessageActions() {
@@ -174,22 +184,23 @@ export function useMessageActions() {
     send: useMutation({
       onSettled: () =>
         Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['group-chat'] }), queryClient.invalidateQueries({ queryKey: groupsKey })]),
-      mutationFn: async ({ to, groupIds = [], body, title, postId }: Outgoing) => {
+      mutationFn: async ({ to, groupIds = [], body, title, postId, game, team }: Outgoing) => {
         if (!me) throw new Error('Sign in first');
         const text = body?.trim() || null;
-        if ((!to.length && !groupIds.length) || (!text && !title && !postId)) return;
+        if ((!to.length && !groupIds.length) || (!text && !title && !postId && !game && !team)) return;
+        const sports = { game: game ? gameCopy(game) : null, team: team ? teamCopy(team) : null };
         const titleId = title ? await importTitle(title) : null;
         const db = requireSupabase();
         if (to.length) {
           const { error } = await db
             .from('direct_messages')
-            .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null })));
+            .insert(to.map((id) => ({ sender_id: me, recipient_id: id, body: text, title_id: titleId, post_id: postId ?? null, ...sports })));
           if (error) throw error;
         }
         if (groupIds.length) {
           const { error } = await db
             .from('group_messages')
-            .insert(groupIds.map((g) => ({ group_id: g, sender_id: me, body: text, title_id: titleId, post_id: postId ?? null })));
+            .insert(groupIds.map((g) => ({ group_id: g, sender_id: me, body: text, title_id: titleId, post_id: postId ?? null, ...sports })));
           if (error) throw error;
         }
       },
@@ -211,5 +222,6 @@ export function preview(m: DirectMessage): string {
   if (m.body) return who + m.body;
   if (m.post) return `${who}sent ${m.post.author.name}'s post about ${m.title?.name ?? 'a show'}`;
   if (m.title) return `${who}sent ${m.title.name}`;
+  if (m.game || m.team) return `${who}sent ${sportsSubject({ game: m.game, team: m.team })}`;
   return `${who}sent a post`;
 }

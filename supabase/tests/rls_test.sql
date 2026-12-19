@@ -529,4 +529,21 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
 select pg_temp.expect_eq((select count(*) from posts where topic = 'sports'), 0, 'strangers see no friends-only sports posts');
 reset role;
 
+-- Sending a game or a team to a friend or a group, without posting it.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+insert into direct_messages (sender_id, recipient_id, game) values (auth.uid(), '00000000-0000-0000-0000-000000000032', '{"homeTeamName":"Giants","awayTeamName":"Browns"}');
+insert into direct_messages (sender_id, recipient_id, team) values (auth.uid(), '00000000-0000-0000-0000-000000000032', '{"name":"Giants"}');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, game) values (auth.uid(), '00000000-0000-0000-0000-000000000032', '{"homeTeamName":"Giants"}')$$, 'a sent game needs both teams');
+select pg_temp.expect_error($$insert into direct_messages (sender_id, recipient_id, game) values (auth.uid(), '00000000-0000-0000-0000-000000000033', '{"homeTeamName":"Giants","awayTeamName":"Browns"}')$$, 'games only go to friends');
+select create_group('Game day') as game_gid \gset
+insert into group_messages (group_id, sender_id, game) values (:'game_gid', auth.uid(), '{"homeTeamName":"Giants","awayTeamName":"Browns"}');
+select pg_temp.expect_error(format($$insert into group_messages (group_id, sender_id, team) values (%L, auth.uid(), '{}')$$, :'game_gid'), 'a sent team needs a name');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+select pg_temp.expect_eq((select count(*) from direct_messages where game ->> 'homeTeamName' = 'Giants' or team ->> 'name' = 'Giants'), 2, 'the friend gets the game and the team');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
+select pg_temp.expect_eq((select count(*) from direct_messages where game is not null), 0, 'strangers see no sent games');
+reset role;
+select pg_temp.expect_eq((select count(*) where public.push_preview(null, null, null, '{"homeTeamName":"Giants","awayTeamName":"Browns"}', null) = 'Sent you Giants v Browns'), 1, 'the notification names the game');
+
 \echo ALL ACCESS-RULE TESTS PASSED

@@ -124,8 +124,8 @@ function Bubble({ message }: { message: ChatMessage }) {
       {!message.mine ? <Avatar name={message.sender.name} url={message.sender.avatarUrl} size={28} /> : null}
       <View style={[styles.bubble, message.mine && styles.bubbleMine]}>
         {!message.mine ? <Text style={styles.sender}>{message.sender.name}</Text> : null}
-        {message.post ? (
-          <SharedItem title={message.title} post={message.post} />
+        {message.post || message.game || message.team ? (
+          <SharedItem title={message.title} post={message.post} game={message.game} team={message.team} />
         ) : message.title ? (
           <Pressable onPress={() => openTitle(message.title!)} style={styles.bubbleTitle}>
             <PickPoster title={message.title} width={48} onPress={() => openTitle(message.title!)} />
