@@ -1,4 +1,4 @@
-import { SERVICES, type Service } from './watch';
+import { SERVICES, phoneServiceLinks, type Service } from './watch';
 
 /**
  * Where each league's games stream in the US this season, most games first.
@@ -36,10 +36,9 @@ export function gameServices(leagueName: string | undefined, myServices: string[
   return [...all.filter((s) => s.mine), ...all.filter((s) => !s.mine)];
 }
 
-/** The service's app first, then its site; services with a search look up the home team. */
+/** The service's app first, then its site; services with a search look up the home team. Fubo, Sling and others with only a home page open their app. */
 export function serviceUrls(service: Service, team: string): string[] {
-  const q = encodeURIComponent(team.trim());
-  return [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q));
+  return phoneServiceLinks(service, encodeURIComponent(team.trim()));
 }
 
 /** A web search that finds this game's broadcaster when the league isn't one we know. */
