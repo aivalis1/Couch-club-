@@ -72,8 +72,11 @@ describe('services', () => {
     expect(bestWatchOption(offers, [])).toEqual({ label: 'On Hulu', mine: false, serviceId: 'hulu', provider: 'Hulu' });
     expect(bestWatchOption([{ service: 'Tubi TV', offer: 'free' }, ...offers], [])).toEqual({ label: 'Free on Tubi', mine: false, serviceId: 'tubi', provider: 'Tubi TV' });
     expect(bestWatchOption([{ service: 'Apple TV', offer: 'buy' }], [])).toEqual({ label: 'Rent or buy', mine: false });
-    // On a TV the app's own link comes last, so Fubo at least opens.
-    expect(watchUrls({ label: 'On Fubo', mine: false, serviceId: 'fubo', provider: 'fuboTV' }, 'Elf', undefined, true)).toEqual(['https://www.fubo.tv/', 'fubotv://']);
+    // Fubo's website is only its home page, so its app opens first, on a phone and a TV.
+    expect(watchUrls({ label: 'On Fubo', mine: false, serviceId: 'fubo', provider: 'fuboTV' }, 'Elf')).toEqual(['fubotv://', 'https://www.fubo.tv/']);
+    expect(watchUrls({ label: 'On Fubo', mine: false, serviceId: 'fubo', provider: 'fuboTV' }, 'Elf', undefined, true)).toEqual(['fubotv://', 'https://www.fubo.tv/']);
+    // A service whose web link searches keeps it first on an Apple TV, its app last.
+    expect(watchUrls({ label: 'On Hulu', mine: false, serviceId: 'hulu' }, 'Elf', undefined, true)).toEqual(['https://www.hulu.com/search?q=Elf', 'hulu://']);
     // On a Fire TV the app's own links come first, since its browser would take the web link.
     expect(watchUrls({ label: 'On Fubo', mine: false, serviceId: 'fubo', provider: 'fuboTV' }, 'Elf', undefined, 'android')).toEqual(['fubotv://', 'https://www.fubo.tv/']);
     expect(watchUrls({ label: 'Watch on Netflix', mine: true, serviceId: 'netflix' }, 'Elf', undefined, 'android')).toEqual(['nflx://www.netflix.com/search?q=Elf', 'nflx://', 'https://www.netflix.com/search?q=Elf']);
@@ -108,7 +111,7 @@ describe('services', () => {
     ]);
     expect(watchUrls({ label: 'On Hulu', mine: false, serviceId: 'hulu' }, 'Shōgun & Co', tmdb)).toEqual(['https://www.hulu.com/search?q=Sh%C5%8Dgun%20%26%20Co']);
     expect(watchUrls({ label: 'On Kanopy', mine: false, provider: 'Kanopy' }, 'X', tmdb)).toEqual(['https://www.google.com/search?q=watch%20X%20on%20Kanopy']);
-    expect(watchUrls({ label: 'On Starz', mine: false, serviceId: 'starz' }, 'X', tmdb)).toEqual(['https://www.starz.com/']);
+    expect(watchUrls({ label: 'On Starz', mine: false, serviceId: 'starz' }, 'X', tmdb)).toEqual(['starz://', 'https://www.starz.com/']);
     expect(watchUrls({ label: 'On Apple TV', mine: false, serviceId: 'apple' }, 'Severance', tmdb)).toEqual(['https://tv.apple.com/search?term=Severance']);
     expect(watchUrls({ label: 'Rent or buy', mine: false }, 'X', tmdb)).toEqual(['https://www.google.com/search?q=watch%20X']);
     expect(watchUrls(undefined, 'X')).toEqual([]);

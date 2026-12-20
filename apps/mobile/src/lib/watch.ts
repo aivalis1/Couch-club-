@@ -119,6 +119,19 @@ export const TV_APP_LINKS: Record<string, string[]> = {
   youtubetv: ['youtubetv://'],
 };
 
+/**
+ * The links that open a service on a phone, best first. When the service's web
+ * link is only its home page (Fubo, Sling, DAZN...), it opens the website's
+ * sign-up page instead of the app, so the app's own links go first there and
+ * the website is the fallback for people without the app.
+ */
+export function phoneServiceLinks(service: Service, q: string): string[] {
+  const homeOnly = !service.search?.includes('{q}');
+  const appLinks = homeOnly ? (TV_APP_LINKS[service.id] ?? []) : [];
+  const urls = [service.app, ...appLinks, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q));
+  return [...new Set(urls)];
+}
+
 export const SERVICES: Service[] = [
   { id: 'netflix', name: 'Netflix', matches: ['netflix'], app: 'nflx://www.netflix.com/search?q={q}', search: 'https://www.netflix.com/search?q={q}' },
   { id: 'prime', name: 'Prime Video', matches: ['amazonprimevideo', 'primevideo', 'amazonvideo'], search: 'https://www.primevideo.com/search?phrase={q}' },
@@ -251,10 +264,10 @@ export function watchUrls(option: WatchOption | undefined, titleName: string, _f
         // claims them, so the app's own links go first there.
         [fill(service.app), ...appLinks.filter((u) => u !== service.app), fill(service.search)].filter((u): u is string => !!u)
       : service
-        ? [service.app, service.search].filter((u): u is string => !!u).map((u) => u.replace('{q}', q))
+        ? phoneServiceLinks(service, q)
         : [];
   // On an Apple TV, the app's own links come last so the app opens even when its web link doesn't.
-  if (tv === true && service) urls.push(...appLinks);
+  if (tv === true && service) urls.push(...appLinks.filter((u) => !urls.includes(u)));
   if (!urls.some((u) => /^https?:/i.test(u))) {
     const where = service?.name ?? option.provider;
     urls.push(`https://www.google.com/search?q=${encodeURIComponent(where ? `watch ${name} on ${where}` : `watch ${name}`)}`);
