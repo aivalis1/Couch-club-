@@ -63,6 +63,23 @@ export function messageEmail(fromName: string, fromId: string, showName: string 
   };
 }
 
+/**
+ * A group chat has messages that sat unread for a while. Sent at most once per
+ * group until it's opened, so `unread` can be more than one.
+ */
+export function groupMessageEmail(groupName: string, groupId: string, fromName: string, showName: string | null, text: string | null, unread = 1) {
+  const group = escape(groupName);
+  const from = escape(fromName);
+  const more = unread > 1 ? ` (${unread} new messages)` : '';
+  const what = showName ? `${from} shared <b>${escape(showName)}</b> in "${group}"${more}.` : `${from} wrote in "${group}"${more}.`;
+  const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  const subject = unread > 1 ? `${unread} new messages in "${groupName}"` : `${fromName} wrote in "${groupName}"`;
+  return {
+    subject,
+    html: layout(`New in "${group}"`, what + quote, 'Open the group', `${SITE}/group/${groupId}`),
+  };
+}
+
 export type EmailKind = 'messages' | 'friend_requests' | 'groups';
 
 /** Whether someone's settings allow this email. No settings saved means every email is on. */
