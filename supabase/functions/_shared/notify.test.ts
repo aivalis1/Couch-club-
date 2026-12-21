@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { friendEmail, groupEmail, isFresh, messageEmail, parseNotifyRequest, wantsEmail } from './notify.ts';
+import { friendEmail, groupEmail, groupMessageEmail, isFresh, messageEmail, parseNotifyRequest, wantsEmail } from './notify.ts';
 
 const id = '8cea5809-ee00-42d1-bca2-4903c7c36d71';
 
@@ -48,4 +48,13 @@ test('emails are on unless turned off', () => {
   assert.equal(wantsEmail({ email_groups: false }, 'messages'), true);
   assert.equal(wantsEmail({ email_groups: false }, 'groups'), false);
   assert.equal(wantsEmail({ email_friend_requests: true }, 'friend_requests'), true);
+});
+
+test('group chat emails name the group and escape the text', () => {
+  const one = groupMessageEmail('Movie <night>', id, 'Jen', null, '<i>hi</i>');
+  assert.equal(one.subject, 'Jen wrote in "Movie <night>"');
+  assert.equal(one.html.includes('<i>hi</i>'), false);
+  assert.equal(one.html.includes('Movie &lt;night&gt;'), true);
+  assert.equal(one.html.includes(`/group/${id}`), true);
+  assert.equal(groupMessageEmail('Sunday', id, 'Jen', 'The Bear', null, 3).subject, '3 new messages in "Sunday"');
 });

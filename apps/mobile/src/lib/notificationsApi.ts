@@ -6,6 +6,7 @@ import { requireSupabase, supabase } from './supabase';
 /** Which emails and phone notifications someone gets. Everything is on until they turn it off. */
 export interface NotificationSettings {
   pushMessages: boolean;
+  pushFriendRequests: boolean;
   emailMessages: boolean;
   emailFriendRequests: boolean;
   emailGroups: boolean;
@@ -13,10 +14,11 @@ export interface NotificationSettings {
 
 export type NotificationSetting = keyof NotificationSettings;
 
-export const DEFAULT_NOTIFICATIONS: NotificationSettings = { pushMessages: true, emailMessages: true, emailFriendRequests: true, emailGroups: true };
+export const DEFAULT_NOTIFICATIONS: NotificationSettings = { pushMessages: true, pushFriendRequests: true, emailMessages: true, emailFriendRequests: true, emailGroups: true };
 
 const COLUMNS: Record<NotificationSetting, string> = {
   pushMessages: 'push_messages',
+  pushFriendRequests: 'push_friend_requests',
   emailMessages: 'email_messages',
   emailFriendRequests: 'email_friend_requests',
   emailGroups: 'email_groups',
@@ -33,12 +35,20 @@ export function useNotificationSettings() {
       if (!supabase || !userId) return DEFAULT_NOTIFICATIONS;
       const { data, error } = await requireSupabase()
         .from('notification_settings')
-        .select('push_messages, email_messages, email_friend_requests, email_groups')
+        .select('*, email_friend_requests, email_groups')
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw error;
       if (!data) return DEFAULT_NOTIFICATIONS;
-      return { pushMessages: data.push_messages ?? true, emailMessages: data.email_messages, emailFriendRequests: data.email_friend_requests, emailGroups: data.email_groups };
+      const row = data as Record<string, boolean | undefined>;
+      return {
+        pushMessages: row.push_messages ?? true,
+        // Read with select('*') so the screen still works before this column exists.
+        pushFriendRequests: row.push_friend_requests ?? true,
+        emailMessages: row.email_messages ?? true,
+        emailFriendRequests: row.email_friend_requests ?? true,
+        emailGroups: row.email_groups ?? true,
+      };
     },
   });
 }

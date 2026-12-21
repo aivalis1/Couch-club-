@@ -22,13 +22,14 @@ const PUSH_ROWS: Row[] = [
     title: 'Messages',
     help: 'A banner when a friend or a group messages you, and the number of unread messages on the Couch Club icon.',
   },
+  { setting: 'pushFriendRequests', title: 'Friend requests', help: 'A banner when someone asks to be your friend.' },
 ];
 
 const ROWS: Row[] = [
   {
     setting: 'emailMessages',
     title: 'Messages',
-    help: "Only if a friend's message is still unread after 30 minutes, and just one email per chat until you open it. Nothing while you're chatting.",
+    help: "Friends' messages and group chats, only if still unread after 30 minutes, and just one email per chat until you open it. Nothing while you're chatting.",
   },
   { setting: 'emailFriendRequests', title: 'Friend requests', help: 'When someone asks to be your friend.' },
   { setting: 'emailGroups', title: 'Groups', help: 'When a friend adds you to a group.' },

@@ -529,4 +529,42 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
 select pg_temp.expect_eq((select count(*) from posts where topic = 'sports'), 0, 'strangers see no friends-only sports posts');
 reset role;
 
+-- Group chats email like direct messages: once, after 30 minutes unread.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_error($$select * from claim_group_emails()$$, 'the app cannot send group chat emails');
+select pg_temp.expect_error($$select * from group_email_log$$, 'the group email log is server only');
+reset role;
+insert into groups (id, name, owner_id) values ('20000000-0000-0000-0000-000000000031', 'Sunday games', '00000000-0000-0000-0000-000000000031');
+insert into group_members (group_id, user_id, last_read_at) values
+  ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', now() - interval '1 day'),
+  ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032', now() - interval '1 day')
+  on conflict do nothing;
+insert into group_messages (group_id, sender_id, body) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'kick-off at 4');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'a new group message does not email right away');
+update group_messages set created_at = now() - interval '40 minutes' where group_id = '20000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from claim_group_emails() where user_id = '00000000-0000-0000-0000-000000000032' and group_name = 'Sunday games' and last_body = 'kick-off at 4'), 1, 'a group message unread for 30 minutes emails the others');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'and only once, never to the sender');
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'anyone?', now() - interval '35 minutes');
+update group_email_log set emailed_at = now() - interval '38 minutes';
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'no second group email until they open it');
+update group_members set last_read_at = now() where user_id = '00000000-0000-0000-0000-000000000032' and group_id = '20000000-0000-0000-0000-000000000031';
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'later one', now() + interval '1 second');
+update group_messages set created_at = now() - interval '35 minutes' where body = 'later one';
+update group_members set last_read_at = now() - interval '36 minutes' where user_id = '00000000-0000-0000-0000-000000000032' and group_id = '20000000-0000-0000-0000-000000000031';
+update group_email_log set emailed_at = now() - interval '37 minutes';
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032', 'on my way', now() - interval '10 minutes');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'writing in the group counts as seeing it');
+delete from group_messages where body = 'on my way';
+insert into notification_settings (user_id, email_messages) values ('00000000-0000-0000-0000-000000000032', false)
+  on conflict (user_id) do update set email_messages = false;
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'no group email when message emails are off');
+update notification_settings set email_messages = true where user_id = '00000000-0000-0000-0000-000000000032';
+select pg_temp.expect_eq((select count(*) from claim_group_emails() where last_body = 'later one'), 1, 'and it emails once they turn them back on');
+
+-- A friend request still goes through with the push trigger in place.
+insert into friendships (requester_id, addressee_id) values ('00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000031');
+select pg_temp.expect_eq((select count(*) from friendships where requester_id = '00000000-0000-0000-0000-000000000033' and status = 'pending'), 1, 'friend requests save with the push trigger');
+select pg_temp.expect_eq((select count(*) from notification_settings where push_friend_requests), (select count(*) from notification_settings), 'friend request pushes are on by default');
+
 \echo ALL ACCESS-RULE TESTS PASSED
