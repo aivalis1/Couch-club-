@@ -49,7 +49,7 @@ export function GameCard({
   const Box = onPress ? Pressable : View;
   return (
     <Box
-      {...(onPress ? { onPress, accessibilityRole: 'button' as const, accessibilityLabel: `${game.homeTeamName} versus ${game.awayTeamName}, where to watch` } : {})}
+      {...(onPress ? { onPress, accessibilityRole: 'button' as const, accessibilityLabel: `${game.homeTeamName} versus ${game.awayTeamName}, ${game.status === 'final' ? 'see the result' : 'where to watch'}` } : {})}
       style={[styles.card, live && styles.liveCard, width ? { width } : null]}
     >
       <View style={styles.top}>
@@ -74,7 +74,7 @@ export function GameCard({
           <Text style={styles.teamName} numberOfLines={1}>{game.awayTeamName}</Text>
         </View>
       </View>
-      {footer ? <Text style={styles.cta} numberOfLines={1}>{footer}</Text> : onPress ? <Text style={styles.cta}>{live ? 'Tap to watch' : 'Where to watch'}</Text> : null}
+      {footer ? <Text style={styles.cta} numberOfLines={1}>{footer}</Text> : onPress ? <Text style={styles.cta}>{live ? 'Tap to watch' : game.status === 'final' ? 'Share the result' : 'Where to watch'}</Text> : null}
     </Box>
   );
 }

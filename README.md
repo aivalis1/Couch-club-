@@ -82,6 +82,7 @@ The Friends feed has three tabs: **All** (everything), **Shows & movies**, and *
 
 - Only games and teams go in the sports feed. **Post a game** (the Game button, or Post on the Sports tab) lists games on now and today and tomorrow (your teams first), your teams' next games, your teams, and a team search. Pick one, say whether you're watching it, add what you think, and post to friends or everyone.
 - Every game page has **Share this game** (or **I'm watching: tell friends** while it's on), and every team page has **Post about** the team, so any game, past or future, can be posted.
+- **Past results**: tap any game under Recent results on a team page. A finished game's page leads with **Share the result**, which opens Post the result with the final score already in the title (change it or clear it), plus **Watch the highlights** on phones and the website. Where-to-watch is left off once a game is over.
 - Sports posts show the game card (both teams, score or kick-off, league) or the team. Tap it for where to watch. Comments, likes, reports, blocks and sending the post to friends or groups work as for shows.
 - Migration `20261218000002_sports_feed.sql` adds `topic` ('shows' or 'sports'), `game` and `team` to posts. The database itself makes sure a sports post is about a game or a team and never a show, and a shows post is about a show or film and never a game.
 
