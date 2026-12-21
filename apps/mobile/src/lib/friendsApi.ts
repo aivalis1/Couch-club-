@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { useAuth } from './auth';
@@ -218,6 +218,22 @@ export function useHideSuggestion() {
   });
 }
 
+const friendActionKey = ['friend-action'] as const;
+
+/**
+ * Sends a friend request. Asking twice (a double tap) is fine, and if they
+ * already asked you, it accepts theirs. True when a new request went out.
+ */
+export async function requestFriend(me: string, id: string): Promise<boolean> {
+  const { error } = await requireSupabase().from('friendships').insert({ requester_id: me, addressee_id: id });
+  if (!error) return true;
+  if (error.code !== '23505') throw error;
+  const accepted = await requireSupabase().rpc('accept_friend', { p_from: id });
+  // P0002: nothing from them to accept, so you had already asked or are already friends.
+  if (accepted.error && accepted.error.code !== 'P0002') throw accepted.error;
+  return false;
+}
+
 export function useFriendActions() {
   const queryClient = useQueryClient();
   const me = useMe();
@@ -232,15 +248,22 @@ export function useFriendActions() {
     const { error } = await op;
     if (error) throw error;
   };
+  // People whose Add or Accept is still saving, so their button can wait instead of taking a second tap.
+  const saving = useMutationState({
+    filters: { mutationKey: friendActionKey, status: 'pending' },
+    select: (m) => m.state.variables as string,
+  });
   return {
+    isSaving: (id: string) => saving.includes(id),
     request: useMutation({
+      mutationKey: friendActionKey,
       onSettled: refresh,
       mutationFn: async (id: string) => {
-        await check(db().from('friendships').insert({ requester_id: me, addressee_id: id }));
-        notify({ kind: 'friend', userId: id });
+        if (!me) throw new Error('Sign in to add friends.');
+        if (await requestFriend(me, id)) notify({ kind: 'friend', userId: id });
       },
     }),
-    accept: useMutation({ onSettled: refresh, mutationFn: (id: string) => check(db().rpc('accept_friend', { p_from: id })) }),
+    accept: useMutation({ mutationKey: friendActionKey, onSettled: refresh, mutationFn: (id: string) => check(db().rpc('accept_friend', { p_from: id })) }),
     /** Decline, cancel or unfriend: removes the friendship whichever way round it is. */
     remove: useMutation({
       onSettled: refresh,
