@@ -70,7 +70,7 @@ export function SuggestionStrip() {
                 {reason}
               </Text>
             </Pressable>
-            <FocusButton label="Add friend" size="small" variant="primary" onPress={() => actions.request.mutate(person.id)} style={styles.add} />
+            <FocusButton label="Add friend" size="small" variant="primary" busy={actions.isSaving(person.id)} onPress={() => actions.request.mutate(person.id)} style={styles.add} />
           </View>
         ))}
       </ScrollView>

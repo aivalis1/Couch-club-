@@ -43,7 +43,7 @@ export default function PersonScreen() {
   const safety = useSafetyActions();
   const blocked = useBlockedIds().has(id ?? '');
   const [error, setError] = useState<string | null>(null);
-  const report = { onError: (err: unknown) => setError(errorText(err)) };
+  const report = { onError: (err: unknown) => setError(errorText(err)), onSuccess: () => setError(null) };
 
   const data = page.data;
   const p = data?.person;
@@ -111,9 +111,9 @@ export default function PersonScreen() {
                 ) : status === 'sent' ? (
                   <FocusButton label="Requested" size="small" onPress={() => friendActions.remove.mutate(p.id, report)} />
                 ) : status === 'incoming' ? (
-                  <FocusButton label="Accept friend request" size="small" variant="primary" onPress={() => friendActions.accept.mutate(p.id, report)} />
+                  <FocusButton label="Accept friend request" size="small" variant="primary" busy={friendActions.isSaving(p.id)} onPress={() => friendActions.accept.mutate(p.id, report)} />
                 ) : (
-                  <FocusButton label="Add friend" size="small" variant="primary" onPress={() => friendActions.request.mutate(p.id, report)} />
+                  <FocusButton label="Add friend" size="small" variant="primary" busy={friendActions.isSaving(p.id)} onPress={() => friendActions.request.mutate(p.id, report)} />
                 )}
               </FocusRow>
               {error ? <Notice text={error} tone="error" /> : null}
