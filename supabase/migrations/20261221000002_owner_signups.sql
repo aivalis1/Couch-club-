@@ -85,7 +85,7 @@ begin
         'email', u.email,
         'joined', p.created_at,
         'via', coalesce(u.raw_app_meta_data->>'provider', 'email'),
-        'confirmed', (u.email_confirmed_at is not null or u.raw_app_meta_data->>'provider' <> 'email'),
+        'confirmed', (u.email_confirmed_at is not null or coalesce(u.raw_app_meta_data->>'provider', 'email') <> 'email'),
         'last_sign_in', u.last_sign_in_at
       ) order by p.created_at desc)
       from profiles p
