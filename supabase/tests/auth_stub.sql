@@ -8,7 +8,13 @@ do $$ begin
 end $$;
 create schema if not exists auth;
 create schema if not exists extensions;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (
+  id uuid primary key,
+  email text,
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
+  raw_app_meta_data jsonb not null default '{}'::jsonb
+);
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 -- Supabase's default grants: new tables and functions in public are open to
