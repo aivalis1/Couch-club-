@@ -53,7 +53,7 @@ export default function TeamPage() {
         {s && !s.next.length ? <Text style={styles.muted}>No games scheduled yet. The schedule fills in as the league publishes it.</Text> : null}
 
         {s?.past.length ? <Text style={styles.label}>RECENT RESULTS</Text> : null}
-        {s?.past.map((g) => <GameCard key={g.externalId} game={g} />)}
+        {s?.past.map((g) => <GameCard key={g.externalId} game={g} footer="Share the result" onPress={() => openGame(g)} />)}
         <Text style={styles.credit}>Sports data from TheSportsDB.</Text>
       </ScrollView>
     </SafeAreaView>

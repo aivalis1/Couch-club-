@@ -15,7 +15,7 @@ import { TextField } from '@/components/TextField';
 import { useShareSports, type PostGame } from '@/lib/friendsApi';
 import { emptyRules, leaguesToFetch, rankGames } from '@/lib/liveSports';
 import { useProfile } from '@/lib/profileApi';
-import { useFollows, useLiveGames, useMyGames, useTeamSearch, type Team } from '@/lib/sportsApi';
+import { scoreLine, useFollows, useLiveGames, useMyGames, useTeamSearch, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen } from '@/lib/layout';
 
@@ -44,17 +44,22 @@ export default function ShareSportsScreen() {
     const g = parse<PostGame>(p.g);
     return !g || g.status === 'live' || g.status === 'scheduled';
   });
-  const [headline, setHeadline] = useState('');
+  const [headline, setHeadline] = useState(() => {
+    const g = parse<PostGame>(p.g);
+    return g?.status === 'final' ? resultHeadline(g) : '';
+  });
   const [body, setBody] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const share = useShareSports();
 
   const picked = !!game || !!team;
+  const finished = game?.status === 'final';
   const pickGame = (g: PostGame) => {
     setGame(g);
     setTeam(undefined);
     setWatching(g.status === 'live' || g.status === 'scheduled');
+    if (g.status === 'final' && !headline) setHeadline(resultHeadline(g));
   };
   const pickTeam = (t: Team) => {
     setTeam(t);
@@ -77,14 +82,14 @@ export default function ShareSportsScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScreenHeader title="Post a game" subtitle={game ? `${game.homeTeamName} v ${game.awayTeamName}` : team?.name} />
+        <ScreenHeader title={finished ? 'Post the result' : 'Post a game'} subtitle={game ? `${game.homeTeamName} v ${game.awayTeamName}` : team?.name} />
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <SportsMedia game={game} team={team} compact />
           <Pressable onPress={clear} hitSlop={8}>
             <Text style={styles.link}>{game ? 'Pick another game' : 'Pick a game or another team'}</Text>
           </Pressable>
 
-          {game ? (
+          {game && !finished ? (
             <Pressable accessibilityRole="switch" accessibilityState={{ checked: watching }} onPress={() => setWatching(!watching)} style={[styles.choice, watching && styles.on]}>
               <Ionicons name="tv-outline" size={22} color={watching ? colors.accent : colors.textMuted} />
               <View style={styles.grow}>
@@ -107,7 +112,7 @@ export default function ShareSportsScreen() {
           <TextField
             value={body}
             onChangeText={setBody}
-            placeholder={game ? 'What do you think? Who wins? (optional)' : 'Say something about them (optional)'}
+            placeholder={finished ? 'What did you make of the result? (optional)' : game ? 'What do you think? Who wins? (optional)' : 'Say something about them (optional)'}
             maxLength={1000}
             multiline
             style={styles.multiline}
@@ -115,13 +120,13 @@ export default function ShareSportsScreen() {
 
           {error ? <Notice text={error} tone="error" /> : null}
           <FocusButton
-            label="Post to the sports feed"
+            label={finished ? 'Post the result' : 'Post to the sports feed'}
             variant="primary"
             busy={share.isPending}
             onPress={() => {
               setError(null);
               share.mutate(
-                { game, team, watching, headline, body, isPublic },
+                { game, team, watching: finished ? false : watching, headline, body, isPublic },
                 { onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/')), onError: (err) => setError(errorText(err, 'Could not post that.')) },
               );
             }}
@@ -131,6 +136,12 @@ export default function ShareSportsScreen() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+/** A suggested title for a result post, like "Giants 21 - 13 Browns". */
+function resultHeadline(g: PostGame): string {
+  const score = scoreLine(g);
+  return score ? `${g.homeTeamName} ${score} ${g.awayTeamName}` : `${g.homeTeamName} v ${g.awayTeamName}`;
 }
 
 /** Games on now and today (your teams first), your teams' next games, and any team. */
@@ -185,7 +196,7 @@ function Picker({ onGame, onTeam }: { onGame: (g: PostGame) => void; onTeam: (t:
               ))}
             </>
           ) : null}
-          <Text style={styles.muted}>Looking for an older game? Open the team&apos;s page, tap the game, then Share this game.</Text>
+          <Text style={styles.muted}>Looking for an older game? Open the team&apos;s page and tap it under Recent results.</Text>
         </>
       )}
     </ScrollView>
