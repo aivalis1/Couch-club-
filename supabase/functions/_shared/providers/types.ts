@@ -12,6 +12,8 @@ export interface ProviderTitle {
   kind: TitleKind;
   name: string;
   year?: number;
+  /** A film's release date or a show's first episode, as YYYY-MM-DD. */
+  releaseDate?: string;
   overview?: string;
   posterPath?: string;
   backdropPath?: string;
