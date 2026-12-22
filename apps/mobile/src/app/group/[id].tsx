@@ -11,12 +11,14 @@ import { Avatar } from '@/components/Avatar';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { FocusButton } from '@/components/FocusButton';
 import { Notice, errorText } from '@/components/Notice';
+import { ReactButton, ReactionChips, ReactionPicker } from '@/components/MessageReactions';
 import { PersonRow } from '@/components/PersonRow';
 import { PickPoster } from '@/components/PickPoster';
 import { SharedItem } from '@/components/SharedItem';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, useMarkGroupRead, type ChatMessage } from '@/lib/friendsApi';
+import { timeAgo, useFriends, useGroupActions, useGroupChat, useGroupMembers, useGroups, useMarkGroupRead, useReactToMessage, type ChatMessage } from '@/lib/friendsApi';
 import { openTitle } from '@/lib/openTitle';
+import { myReaction, type ReactionKind } from '@/lib/reactions';
 import { colors, spacing, themed } from '@/lib/theme';
 import { refKey, type PickTitle } from '@/lib/watch';
 import { bigScreen, feedColumn, realTV } from '@/lib/layout';
@@ -24,6 +26,7 @@ import { FocusRow } from '@/components/FocusRow';
 import { inviteText, shareOut } from '@/lib/shareOut';
 
 const isTV = bigScreen;
+const holdToReact = !realTV && Platform.OS !== 'web';
 type Tab = 'chat' | 'shows' | 'people';
 
 /** A private group: chat (where shows can be dropped in), the shows shared so far, and who's in it. */
@@ -68,12 +71,24 @@ export default function GroupPage() {
 function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] }) {
   const [text, setText] = useState('');
   const { send } = useGroupActions();
+  const react = useReactToMessage(groupId);
+  // The message whose reaction picker is open.
+  const [reacting, setReacting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const quick = ['Watching tonight?', 'Loved it', 'No spoilers!'];
   const post = (body: string) => {
     if (!body.trim()) return;
     setError(null);
     send.mutate({ groupId, body }, { onSuccess: () => setText(''), onError: (err) => setError(errorText(err)) });
+  };
+  // Picking the reaction you already have takes it off.
+  const toggleReaction = (message: ChatMessage, kind: ReactionKind) => {
+    setError(null);
+    setReacting(null);
+    react.mutate(
+      { messageId: message.id, kind: myReaction(message.reactions) === kind ? null : kind },
+      { onError: (err) => setError(errorText(err)) },
+    );
   };
   return (
     <View style={styles.grow}>
@@ -83,7 +98,15 @@ function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] 
         style={styles.grow}
         keyExtractor={(m) => m.id}
         contentContainerStyle={styles.chat}
-        renderItem={({ item }) => <Bubble message={item} />}
+        extraData={reacting}
+        renderItem={({ item }) => (
+          <Bubble
+            message={item}
+            picking={reacting === item.id}
+            onPick={() => setReacting(reacting === item.id ? null : item.id)}
+            onReact={(kind) => toggleReaction(item, kind)}
+          />
+        )}
         ListFooterComponent={!messages.length ? <Text style={styles.muted}>Say hi, or drop in a show to watch together.</Text> : undefined}
       />
       {error ? <Notice text={error} tone="error" /> : null}
@@ -118,24 +141,42 @@ function Chat({ groupId, messages }: { groupId: string; messages: ChatMessage[] 
   );
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
+function Bubble({ message, picking, onPick, onReact }: { message: ChatMessage; picking: boolean; onPick: () => void; onReact: (kind: ReactionKind) => void }) {
+  const inside = (
+    <>
+      {!message.mine ? <Text style={styles.sender}>{message.sender.name}</Text> : null}
+      {message.post ? (
+        <SharedItem title={message.title} post={message.post} />
+      ) : message.title ? (
+        <Pressable onPress={() => openTitle(message.title!)} onLongPress={onPick} style={styles.bubbleTitle}>
+          <PickPoster title={message.title} width={48} onPress={() => openTitle(message.title!)} />
+          <Text style={[styles.bubbleTitleName, message.mine && styles.mineText]} numberOfLines={2}>
+            {message.title.name}
+          </Text>
+        </Pressable>
+      ) : null}
+      {message.body ? <Text style={[styles.bubbleText, message.mine && styles.mineText]}>{message.body}</Text> : null}
+      <Text style={[styles.time, message.mine && styles.mineTime]}>{timeAgo(message.createdAt)}</Text>
+    </>
+  );
+  const bubble = [styles.bubble, message.mine && styles.bubbleMine];
   return (
-    <View style={[styles.bubbleRow, message.mine && styles.bubbleRowMine]}>
-      {!message.mine ? <Avatar name={message.sender.name} url={message.sender.avatarUrl} size={28} /> : null}
-      <View style={[styles.bubble, message.mine && styles.bubbleMine]}>
-        {!message.mine ? <Text style={styles.sender}>{message.sender.name}</Text> : null}
-        {message.post ? (
-          <SharedItem title={message.title} post={message.post} />
-        ) : message.title ? (
-          <Pressable onPress={() => openTitle(message.title!)} style={styles.bubbleTitle}>
-            <PickPoster title={message.title} width={48} onPress={() => openTitle(message.title!)} />
-            <Text style={[styles.bubbleTitleName, message.mine && styles.mineText]} numberOfLines={2}>
-              {message.title.name}
-            </Text>
+    <View style={[styles.message, message.mine && styles.messageMine]}>
+      <View style={[styles.bubbleRow, message.mine && styles.bubbleRowMine]}>
+        {!message.mine ? <Avatar name={message.sender.name} url={message.sender.avatarUrl} size={28} /> : null}
+        {/* Hold a message to react on a phone. On the website that would get in the way of selecting text, and on a TV the remote would stop on every message. */}
+        {holdToReact ? (
+          <Pressable onLongPress={onPick} delayLongPress={350} style={bubble}>
+            {inside}
           </Pressable>
-        ) : null}
-        {message.body ? <Text style={[styles.bubbleText, message.mine && styles.mineText]}>{message.body}</Text> : null}
-        <Text style={[styles.time, message.mine && styles.mineTime]}>{timeAgo(message.createdAt)}</Text>
+        ) : (
+          <View style={bubble}>{inside}</View>
+        )}
+        <ReactButton open={picking} onPress={onPick} />
+      </View>
+      <View style={!message.mine && styles.underBubble}>
+        {picking ? <ReactionPicker reactions={message.reactions} onReact={onReact} /> : null}
+        <ReactionChips reactions={message.reactions} mine={message.mine} onReact={onReact} />
       </View>
     </View>
   );
@@ -227,8 +268,12 @@ const styles = themed(() => ({
   tabText: { color: colors.textMuted, fontWeight: '700' },
   tabTextOn: { color: colors.onAccent },
   chat: { padding: pad, gap: spacing.sm },
-  bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, maxWidth: '85%' },
-  bubbleRowMine: { alignSelf: 'flex-end' },
+  bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  bubbleRowMine: { flexDirection: 'row-reverse' },
+  message: { alignSelf: 'flex-start', alignItems: 'flex-start', gap: 4, maxWidth: '88%' },
+  messageMine: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  // Lines up with the bubble, past the sender's photo.
+  underBubble: { marginLeft: 28 + spacing.sm },
   bubble: { backgroundColor: colors.surface, borderRadius: 20, padding: 10, gap: 4, flexShrink: 1 },
   bubbleMine: { backgroundColor: colors.accent },
   sender: { color: colors.accent, fontSize: 12, fontWeight: '800' },
