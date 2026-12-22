@@ -18,10 +18,11 @@ import { openFirst } from '@/lib/openWatch';
 import { useAppleTvPage } from '@/lib/appleTv';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { androidTV, appleTV, bigScreen, realTV, tvLinks } from '@/lib/layout';
+import { samsungTV } from '@/lib/samsungTv';
 
 const isTV = bigScreen;
-/** The remote's voice button: Siri on an Apple TV, Alexa on a Fire TV. */
-const voiceButton = androidTV ? 'Alexa' : 'Siri';
+/** The remote's voice button: Siri on an Apple TV, Alexa on a Fire TV, the mic on a Samsung TV. */
+const voiceButton = samsungTV ? 'microphone' : androidTV ? 'Alexa' : 'Siri';
 
 /**
  * A title's page: where to watch it, its trailer, and the person's marks:
