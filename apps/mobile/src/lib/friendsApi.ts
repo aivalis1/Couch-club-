@@ -6,6 +6,7 @@ import { importTitle } from './boardApi';
 import { toBoardTitle, type TitleRow } from './catalog';
 import { groupLoves, type LoveGroup } from './loves';
 import type { SharedPost } from './messagesApi';
+import { withMyReaction, type MessageReaction, type ReactionKind } from './reactions';
 import type { Fixture, Team } from './sportsApi';
 import { requireSupabase, supabase } from './supabase';
 import { fromBoardTitle, type PickTitle } from './watch';
@@ -733,6 +734,7 @@ export interface ChatMessage {
   title?: PickTitle;
   /** A feed post someone shared into the group, when you're allowed to see it. */
   post?: SharedPost;
+  reactions: MessageReaction[];
   createdAt: string;
 }
 
@@ -746,7 +748,7 @@ export function useGroupChat(groupId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const { data, error } = await requireSupabase()
         .from('group_messages')
-        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body )`)
+        .select(`id, sender_id, body, created_at, ${TITLE_SELECT}, posts ( id, author_id, topic, game, team, watching, recommend, headline, body ), group_message_reactions ( user_id, reaction )`)
         .eq('group_id', groupId!)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -758,8 +760,11 @@ export function useGroupChat(groupId: string | undefined) {
         created_at: string;
         titles: TitleRow | null;
         posts: SharedPostRow | null;
+        group_message_reactions: { user_id: string; reaction: ReactionKind }[] | null;
       }[];
-      const senders = await people(rows.flatMap((r) => [r.sender_id, ...(r.posts ? [r.posts.author_id] : [])]));
+      const senders = await people(
+        rows.flatMap((r) => [r.sender_id, ...(r.posts ? [r.posts.author_id] : []), ...(r.group_message_reactions ?? []).map((x) => x.user_id)]),
+      );
       const someone = (id: string): Person =>
         id === me ? { id, name: 'You', username: null, avatarUrl: null } : (senders.get(id) ?? { id, name: 'Couch Club member', username: null, avatarUrl: null });
       return rows
@@ -770,6 +775,7 @@ export function useGroupChat(groupId: string | undefined) {
           body: r.body,
           title: pick(r.titles),
           post: r.posts ? toSharedPost(r.posts, someone(r.posts.author_id)) : undefined,
+          reactions: (r.group_message_reactions ?? []).map((x) => ({ kind: x.reaction, userId: x.user_id, name: someone(x.user_id).name, mine: x.user_id === me })),
           createdAt: r.created_at,
         }))
         .reverse();
@@ -821,6 +827,39 @@ export function useGroupActions() {
       },
     }),
   };
+}
+
+const reactKey = ['group-react'] as const;
+
+/** Puts your reaction on a group message, or takes it off (null). Shows at once, before it saves. */
+export function useReactToMessage(groupId: string) {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const chatKey = ['group-chat', groupId];
+  return useMutation({
+    mutationKey: reactKey,
+    // One at a time, so quick taps save in the order they were made.
+    scope: { id: 'group-react' },
+    mutationFn: async ({ messageId, kind }: { messageId: string; kind: ReactionKind | null }) => {
+      if (!me) throw new Error('Sign in to react.');
+      const table = requireSupabase().from('group_message_reactions');
+      const { error } = kind
+        ? await table.upsert({ message_id: messageId, user_id: me, reaction: kind }, { onConflict: 'message_id,user_id' })
+        : await table.delete().eq('message_id', messageId).eq('user_id', me);
+      if (error) throw error;
+    },
+    onMutate: async ({ messageId, kind }) => {
+      await queryClient.cancelQueries({ queryKey: chatKey });
+      if (!me) return;
+      queryClient.setQueryData<ChatMessage[]>(chatKey, (old) =>
+        old?.map((m) => (m.id === messageId ? { ...m, reactions: withMyReaction(m.reactions, kind, me) } : m)),
+      );
+    },
+    // Reload after the last tap has saved; reloading sooner would flash the older reaction.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: reactKey }) <= 1) return queryClient.invalidateQueries({ queryKey: chatKey });
+    },
+  });
 }
 
 /** "2m", "3h", "Tue" style times for the feed and chat. */
