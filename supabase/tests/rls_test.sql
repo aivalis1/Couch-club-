@@ -567,4 +567,31 @@ insert into friendships (requester_id, addressee_id) values ('00000000-0000-0000
 select pg_temp.expect_eq((select count(*) from friendships where requester_id = '00000000-0000-0000-0000-000000000033' and status = 'pending'), 1, 'friend requests save with the push trigger');
 select pg_temp.expect_eq((select count(*) from notification_settings where push_friend_requests), (select count(*) from notification_settings), 'friend request pushes are on by default');
 
+-- Reactions on group chat messages. 31 and 32 are in Sunday games; 33 is not.
+insert into group_messages (id, group_id, sender_id, body) values ('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'What a goal');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'like');
+insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'dislike')
+  on conflict (message_id, user_id) do update set reaction = excluded.reaction;
+select pg_temp.expect_eq((select count(*) from group_message_reactions where reaction = 'dislike'), 1, 'a new reaction replaces the old one');
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 1, 'one reaction per person per message');
+select pg_temp.expect_error($$insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'like')$$, 'you cannot react as someone else');
+select pg_temp.expect_error($$update group_message_reactions set reaction = 'rude'$$, 'only the listed reactions');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'outsiders cannot see reactions');
+select pg_temp.expect_error($$insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'like')$$, 'outsiders cannot react');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 1, 'the other members see the reaction');
+update group_message_reactions set reaction = 'love';
+delete from group_message_reactions;
+select pg_temp.expect_eq((select count(*) from group_message_reactions where reaction = 'dislike'), 1, 'nobody can change or remove your reaction');
+insert into blocks (blocker_id, blocked_id) values (auth.uid(), '00000000-0000-0000-0000-000000000032');
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'reactions from someone you blocked are hidden');
+delete from blocks where blocked_id = '00000000-0000-0000-0000-000000000032';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+delete from group_message_reactions where user_id = auth.uid();
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'you can take your reaction back');
+reset role;
+
 \echo ALL ACCESS-RULE TESTS PASSED
