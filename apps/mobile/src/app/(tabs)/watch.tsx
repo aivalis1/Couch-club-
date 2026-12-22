@@ -14,6 +14,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { PICK_WIDTH, PickPoster } from '@/components/PickPoster';
+import { NewCount } from '@/components/NewCount';
 import { GameCard, openGame } from '@/components/GameCard';
 import { SportsSection } from '@/components/SportsSection';
 import { TabHeader } from '@/components/TabHeader';
@@ -21,6 +22,7 @@ import { useAuth } from '@/lib/auth';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
 import { emptyRules, leaguesToFetch, rankGames, rulesWhy, type RankedGame } from '@/lib/liveSports';
+import { useRowNews } from '@/lib/rowNews';
 import { useRowMove } from '@/lib/rowMove';
 import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
@@ -350,6 +352,7 @@ function DiscoverRows() {
           name="Popular with friends"
           why="What your friends are watching and recommending"
           titles={friends.titles}
+          newsKey="friends"
           empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
         />
       ) : null}
@@ -402,6 +405,8 @@ function TrendingRow({
       why={round ? `More of the most-watched ${what} ${where} this week` : why}
       titles={switching ? [] : titles}
       listKey={`${scope}:${round}`}
+      newsKey={`trending:${kind}:${scope}`}
+      refreshed={round > 0}
       empty={
         switching
           ? 'Loading…'
@@ -491,6 +496,8 @@ function QueueRow({
   right,
   below,
   listKey,
+  newsKey,
+  refreshed,
 }: {
   name: string;
   why: string;
@@ -501,14 +508,22 @@ function QueueRow({
   below?: ReactNode;
   /** Changes when the row's titles are swapped, so the row scrolls back to the start. */
   listKey?: string;
+  /** Set on rows whose picks change by themselves: tags what's just out or new to the row. */
+  newsKey?: string;
+  /** The titles came from Refresh, so they're all new. */
+  refreshed?: boolean;
 }) {
+  const news = useRowNews(newsKey, titles, { refreshed });
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
         <View style={styles.rowTitles}>
-          <Text style={styles.rowName} numberOfLines={1} accessibilityRole="header">
-            {name}
-          </Text>
+          <View style={styles.rowNameLine}>
+            <Text style={styles.rowName} numberOfLines={1} accessibilityRole="header">
+              {name}
+            </Text>
+            <NewCount count={news.count} />
+          </View>
           <Text style={styles.rowWhy} numberOfLines={1}>
             {why}
           </Text>
@@ -528,7 +543,7 @@ function QueueRow({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowList}
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
-          renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item)} />}
+          renderItem={({ item }) => <PickPoster title={item} tag={news.tagFor(item)} onPress={() => openTitle(item)} />}
         />
         </FocusRow>
       )}
@@ -561,16 +576,30 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
   const tune = () => router.push({ pathname: '/row', params: { id: row.id } });
   // First time round the row shows today's picks, then what you put on it; after a refresh, only new picks.
   const titles = round === 0 ? rowTitles(row, picks.data) : (picks.data ?? []);
+  const news = useRowNews(row.id, picks.data ?? [], { mine: row.seeds, refreshed: round > 0 });
   const loadingNew = round > 0 && picks.isFetching && picks.isPlaceholderData;
   const ended = round > 0 && picks.isSuccess && !picks.isPlaceholderData && titles.length === 0;
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
         <View style={styles.rowTitles}>
-          {showCategory ? <Text style={styles.rowCategory}>{row.categoryName.toUpperCase()}</Text> : null}
-          <Text style={styles.rowName} numberOfLines={1}>
-            {row.name}
-          </Text>
+          {/* A phone has no room next to the name, with this row's buttons there, so the count goes above it. */}
+          {showCategory || (!isTV && news.count) ? (
+            <View style={styles.rowNameLine}>
+              {showCategory ? (
+                <Text style={styles.rowCategory} numberOfLines={1}>
+                  {row.categoryName.toUpperCase()}
+                </Text>
+              ) : null}
+              {!isTV ? <NewCount count={news.count} /> : null}
+            </View>
+          ) : null}
+          <View style={styles.rowNameLine}>
+            <Text style={styles.rowName} numberOfLines={1}>
+              {row.name}
+            </Text>
+            {isTV ? <NewCount count={news.count} /> : null}
+          </View>
           <Text style={styles.rowWhy} numberOfLines={1}>
             {round ? `New picks${rowWhy(row.seeds).replace(/^Because/, ', because')}` : rowWhy(row.seeds)}
           </Text>
@@ -603,7 +632,7 @@ function PickRow({ row, showCategory }: { row: WatchRow; showCategory: boolean }
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowList}
           ItemSeparatorComponent={() => <View style={{ width: spacing.sm }} />}
-          renderItem={({ item }) => <PickPoster title={item} onPress={() => openTitle(item, row.id)} />}
+          renderItem={({ item }) => <PickPoster title={item} tag={news.tagFor(item)} onPress={() => openTitle(item, row.id)} />}
           ListFooterComponent={<AddTile onPress={tune} label={`Add to ${row.name}`} />}
           ListEmptyComponent={<Text style={styles.rowEmptyText}>No new picks right now. Love a few more to widen it.</Text>}
           getItemLayout={(_, index) => ({
@@ -863,12 +892,14 @@ const styles = themed(() => ({
   },
   rowTitles: { flex: 1 },
   rowCategory: {
+    flexShrink: 1,
     color: colors.accent,
     fontSize: isTV ? 16 : 10,
     fontWeight: '800',
     letterSpacing: 1.5,
   },
-  rowName: { color: colors.text, fontSize: isTV ? 30 : 19, fontWeight: '800' },
+  rowNameLine: { flexDirection: 'row', alignItems: 'center', gap: isTV ? 12 : spacing.sm },
+  rowName: { flexShrink: 1, color: colors.text, fontSize: isTV ? 30 : 19, fontWeight: '800' },
   rowWhy: { color: colors.textMuted, fontSize: isTV ? 18 : 12, marginTop: 2 },
   rowList: { paddingHorizontal: pad },
   rowSpinner: { marginVertical: spacing.lg },

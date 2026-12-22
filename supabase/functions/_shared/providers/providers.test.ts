@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { looseName, normalizeEvent, statusOf, TheSportsDbProvider } from './thesportsdb.ts';
-import { greekAppFor, hasGreekLetters, isGreekTvQuery, isNewSeries, newSeriesSince, pickTrailer, TmdbProvider } from './tmdb.ts';
+import { greekAppFor, hasGreekLetters, isGreekTvQuery, isNewSeries, newSeriesSince, normalizeTmdbTitle, pickTrailer, TmdbProvider } from './tmdb.ts';
 import { ProviderError, type FetchFn } from './types.ts';
 
 function fakeFetch(routes: Record<string, unknown>, calls: string[] = []): FetchFn {
@@ -31,6 +31,11 @@ test('TMDB search keeps movies and shows and normalizes them', async () => {
     ['show', 'The World at War', 1973],
   ]);
   assert.equal(results[1].popularity, 0);
+  assert.deepEqual(results.map((r) => r.releaseDate), ['2003-11-12', '1973-10-31']);
+});
+
+test('a title with no release date yet has none', () => {
+  assert.equal(normalizeTmdbTitle({ id: 1, title: 'Someday', release_date: '' }, 'movie').releaseDate, undefined);
 });
 
 test('TMDB getTitle reads genres and runtime', async () => {
