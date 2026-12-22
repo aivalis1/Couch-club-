@@ -47,12 +47,14 @@ function yearOf(date?: string): number | undefined {
 }
 
 export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitle {
+  const released = kind === 'movie' ? r.release_date : r.first_air_date;
   return {
     provider: 'tmdb',
     externalId: String(r.id),
     kind,
     name: (kind === 'movie' ? r.title : r.name) ?? r.name ?? r.title ?? '',
-    year: yearOf(kind === 'movie' ? r.release_date : r.first_air_date),
+    year: yearOf(released),
+    releaseDate: released && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : undefined,
     overview: r.overview || undefined,
     posterPath: r.poster_path ?? undefined,
     backdropPath: r.backdrop_path ?? undefined,

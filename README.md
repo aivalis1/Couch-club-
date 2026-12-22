@@ -111,6 +111,15 @@ The TV app also runs on **Fire TV** (and Google TV): the same code as the Apple 
 - **Watch** tries the streaming app's own link first (Netflix, Prime Video, Disney+ and the rest), then its website, since a Fire TV would open a web link in its browser. **Trailer** opens in the YouTube app.
 - Build a test copy to sideload: `npm run firetv:build` (an APK from Expo). Build for the Amazon Appstore: `npm run firetv:release`.
 
+## What's new in a row
+
+Posters on the trending rows, Popular with friends and your own rows can carry a tag (`src/lib/rowNews.ts`):
+
+- **Just out**: released in the last 30 days (a show counts from its first episode). It needs `releaseDate` from the `trending` and `row-suggestions` functions, so redeploy both; without it the tag just doesn't show.
+- **New pick**: the row hasn't shown it before on this device. It stays for that day. Nothing is a new pick the first time a row is seen, or after Refresh, when everything is.
+
+A title that is both says Just out. The count by the row's name ("3 new") is how many titles joined the row that day, whichever tag they carry. What each row has shown is kept on the device, per person.
+
 ## Search by mood
 
 Type what you're in the mood for into **Search**, like *murder mystery*, *funny sci-fi*, *true crime* or *time travel*, and above the title matches you get **Recommended for "murder mystery"**: a row of shows and a row of movies. Say *shows* or *movies* to get just one. A title's name, like *Breaking Bad*, still puts that title first.

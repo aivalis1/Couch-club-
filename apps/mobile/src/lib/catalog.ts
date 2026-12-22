@@ -13,6 +13,8 @@ export interface SearchResult {
   kind: Exclude<TitleKind, 'sport'>;
   name: string;
   year?: number;
+  /** When it came out, as YYYY-MM-DD: a film's release, a show's first episode. */
+  releaseDate?: string;
   overview?: string;
   posterPath?: string;
   backdropPath?: string;

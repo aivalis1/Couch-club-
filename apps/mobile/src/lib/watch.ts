@@ -9,6 +9,8 @@ export type TitleRef = Pick<SearchResult, 'kind' | 'externalId'>;
 export interface PickTitle extends TitleRef {
   name: string;
   year?: number;
+  /** When it came out, as YYYY-MM-DD, on picks from the server. */
+  releaseDate?: string;
   posterPath?: string;
   backdropPath?: string;
   overview?: string;
@@ -22,6 +24,7 @@ export function fromSearchResult(r: SearchResult): PickTitle {
     externalId: r.externalId,
     name: r.name,
     year: r.year,
+    ...(r.releaseDate ? { releaseDate: r.releaseDate } : {}),
     posterPath: r.posterPath,
     backdropPath: r.backdropPath,
     overview: r.overview,
