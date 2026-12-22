@@ -11,6 +11,7 @@ import {
   type TitleDetails,
   type TitleKind,
 } from './types.ts';
+import type { DecideFilter } from '../decide.ts';
 import type { DiscoverFilter } from '../moods.ts';
 
 // TMDB API v3. Free for non-commercial use with attribution; a commercial
@@ -326,6 +327,37 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     // A comma means "all of these", a pipe "any of these".
     if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join(','));
     if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
+  /**
+   * Well-liked, popular titles for "What to watch?": any one of the genres,
+   * keywords and services, within the length and dates.
+   */
+  async discoverForDecider(kind: TitleKind, filter: DecideFilter): Promise<ProviderTitle[]> {
+    const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      'vote_count.gte': kind === 'movie' ? '100' : '40',
+      'vote_average.gte': '6.5',
+      page: String(Math.max(1, Math.floor(filter.page))),
+    });
+    // A pipe means "any of these".
+    if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join('|'));
+    if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    // News, talk, reality and soaps aren't what anyone means by "a show to watch".
+    if (kind === 'show') params.set('without_genres', '10763,10767,10764,10766');
+    if (filter.providerIds.length) {
+      params.set('watch_region', filter.region.toUpperCase());
+      params.set('with_watch_providers', filter.providerIds.join('|'));
+      params.set('with_watch_monetization_types', 'flatrate|free|ads');
+    }
+    if (filter.minMinutes) params.set('with_runtime.gte', String(filter.minMinutes));
+    if (filter.maxMinutes) params.set('with_runtime.lte', String(filter.maxMinutes));
+    if (filter.from) params.set(`${date}.gte`, filter.from);
+    if (filter.to) params.set(`${date}.lte`, filter.to);
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }

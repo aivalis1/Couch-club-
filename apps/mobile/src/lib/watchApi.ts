@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { LiveSportsRules } from './liveRules';
 import { boardKey, importTitle, useBoard } from './boardApi';
 import { toBoardTitle, type SearchResult, type TitleRow } from './catalog';
+import type { Answers, DecideResult, Relaxed } from './decide';
 import { useProfile } from './profileApi';
 import { useRefresh } from './refresh';
 import { useFriendLoves } from './friendsApi';
@@ -298,6 +299,18 @@ export function useRowStarters(theme: string, page = 1) {
     enabled: !!supabase && clean.length >= 2,
     staleTime: 24 * HOUR,
     queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean, page })).results.map(fromSearchResult),
+  });
+}
+
+/** Titles that fit the answers to "What to watch?", on the person's services unless `everywhere`. */
+export function useDecide(answers: Answers | undefined, everywhere: boolean) {
+  const filter = useTrendingFilter();
+  const services = everywhere ? [] : filter.services;
+  return useQuery({
+    queryKey: ['decide', answers, services.join(','), filter.country],
+    enabled: !!supabase && !!answers && filter.ready,
+    staleTime: HOUR,
+    queryFn: () => invoke<{ results: DecideResult[]; relaxed: Relaxed[] }>('decide', { ...answers, services, country: filter.country }),
   });
 }
 

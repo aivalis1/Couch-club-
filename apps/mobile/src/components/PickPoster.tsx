@@ -17,10 +17,12 @@ interface Props {
   /** A tick in the corner, for pickers. */
   ticked?: boolean;
   showName?: boolean;
+  /** Takes the remote's focus when it appears (TV). */
+  preferFocus?: boolean;
 }
 
 /** A poster for a TMDB title. Falls back to the name on a plain card. */
-export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showName }: Props) {
+export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showName, preferFocus }: Props) {
   const [focused, setFocused] = useState(false);
   const memory = useTVFocusMemory();
   const uri = pickPoster(title, isTV ? 'w342' : 'w185');
@@ -37,6 +39,8 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
         memory.noteFocus();
       }}
       onBlur={() => setFocused(false)}
+      hasTVPreferredFocus={preferFocus}
+      {...({ dataSet: preferFocus ? { tvPreferred: 'true' } : undefined } as object)}
       {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
       style={[styles.tile, { width }, focused && styles.focused]}
     >

@@ -118,6 +118,15 @@ Type what you're in the mood for into **Search**, like *murder mystery*, *funny 
 - The `mood-search` Edge Function (`_shared/moods.ts`) turns genre words (mystery, comedy, scary, sci-fi, documentary and more) into TMDB genres that must all match, and the other words into TMDB keywords (murder, heist, time travel), then asks TMDB for well-rated, popular titles. If that is too narrow it widens to just the keywords, then just the genres. Shows have no horror, thriller or romance genre on TMDB, so those become keywords for shows.
 - Deploy: `supabase functions deploy mood-search` (uses the same `TMDB_READ_TOKEN`).
 
+## What to watch?
+
+**Can't decide what to watch?** on Watch asks four quick questions (movie or show, mood, how long, new or classic), then three rounds of "this or that" between real titles, and ends on one pick with **Watch**, **Another one**, **Save** and **Seen it**. **Just pick for me** skips the questions. The same on the phone, the website and the TV.
+
+- With services ticked it only picks from those, with an **Everywhere** switch on the first question. It never picks anything you've watched, loved, started or turned down, and leans towards your Watchlist.
+- When too little fits, it lets go of the length, then the age, then your services (never the mood), and says so.
+- Each choice between two titles counts for the genres that set them apart, which decides the next pair and the final pick (`apps/mobile/src/lib/decide.ts`).
+- The titles come from the `decide` Edge Function (`_shared/decide.ts`). Deploy: `supabase functions deploy decide` (uses the same `TMDB_READ_TOKEN`). No migration.
+
 ## Safety and your account
 
 What App Store review asks of an app where people post things:
@@ -183,7 +192,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search`, `decide` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests
