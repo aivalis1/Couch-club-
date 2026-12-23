@@ -9,6 +9,7 @@ import { pushSupported } from '@/lib/push';
 import type { Fixture } from '@/lib/sportsApi';
 import { useAuth } from '@/lib/auth';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -43,10 +44,10 @@ export function RemindMe({ game }: { game: Fixture }) {
           {bell('notifications', colors.accent)}
           <Text style={styles.set}>Reminder set: {leadLabel(current).toLowerCase()}</Text>
         </View>
-        <View style={styles.buttons}>
+        <FocusRow style={styles.buttons}>
           {leads.length > 1 ? <FocusButton label="Change" size="small" onPress={() => setChoosing(true)} /> : null}
           <FocusButton label="Cancel reminder" size="small" variant="ghost" onPress={() => pick(null)} />
-        </View>
+        </FocusRow>
       </View>
     );
   }
@@ -69,7 +70,7 @@ export function RemindMe({ game }: { game: Fixture }) {
   return (
     <View style={styles.box}>
       <Text style={styles.label}>REMIND ME</Text>
-      <View style={styles.buttons}>
+      <FocusRow style={styles.buttons}>
         {leads.map((l, i) => (
           <FocusButton
             key={l.minutes}
@@ -79,7 +80,7 @@ export function RemindMe({ game }: { game: Fixture }) {
             onPress={() => pick(l.minutes)}
           />
         ))}
-      </View>
+      </FocusRow>
       <Text style={styles.help}>{where}</Text>
       <FocusButton label="Not now" size="small" variant="ghost" onPress={() => setChoosing(false)} />
     </View>

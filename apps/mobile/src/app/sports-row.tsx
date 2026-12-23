@@ -15,6 +15,7 @@ import { LIVE_LEAGUES, LIVE_SPORTS, SPORT_LABELS, emptyRules, type LiveSportsRul
 import { useFollows, useTeamSearch, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { useRowActions, useWatchRows } from '@/lib/watchApi';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -109,19 +110,19 @@ export default function SportsRowSetup() {
           <TextField value={name} onChangeText={setName} placeholder="Live sports" maxLength={40} returnKeyType="done" />
 
           <Text style={styles.label}>Sports</Text>
-          <View style={styles.chips}>
+          <FocusRow style={styles.chips}>
             {LIVE_SPORTS.map((s) => (
               <Chip key={s} label={SPORT_LABELS[s]} on={rules.sports.includes(s)} onPress={() => toggleSport(s)} />
             ))}
-          </View>
+          </FocusRow>
 
           <Text style={styles.label}>Leagues{rules.leagues.length ? ` · ${rules.leagues.length} picked` : ''}</Text>
-          <View style={styles.chips}>
+          <FocusRow style={styles.chips}>
             {leagues.map((l) => {
               const at = rules.leagues.indexOf(l.id);
               return <Chip key={l.id} label={at >= 0 ? `${at + 1}. ${l.name}` : l.name} on={at >= 0} onPress={() => toggleLeague(l.id)} />;
             })}
-          </View>
+          </FocusRow>
 
           <Text style={styles.label}>Teams{rules.teams.length ? ` · ${rules.teams.length} picked` : ''}</Text>
           <TextField
@@ -134,20 +135,20 @@ export default function SportsRowSetup() {
           />
           {searching && search.isFetching ? <ActivityIndicator color={colors.accent} /> : null}
           {teamChoices.length ? (
-            <View style={styles.chips}>
+            <FocusRow style={styles.chips}>
               {teamChoices.map((t) => (
                 <Chip key={t.id} label={t.shortName || t.name} on={rules.teams.some((x) => x.id === t.id)} onPress={() => toggleTeam(t)} />
               ))}
-            </View>
+            </FocusRow>
           ) : (
             <Text style={styles.help}>{searching ? 'No teams by that name.' : 'Search for a team to put its games first.'}</Text>
           )}
 
           <Text style={styles.label}>After your picks</Text>
-          <View style={styles.chips}>
+          <FocusRow style={styles.chips}>
             <Chip label="Show other live games too" on={!rules.onlyPicks} onPress={() => setRules((r) => ({ ...r, onlyPicks: false }))} />
             <Chip label="Only my picks" on={rules.onlyPicks} onPress={() => setRules((r) => ({ ...r, onlyPicks: true }))} />
-          </View>
+          </FocusRow>
           {rules.onlyPicks && !picks ? <Text style={styles.help}>Pick at least one sport, league or team, or the row will show every game.</Text> : null}
 
           {error ? <Notice text={error} tone="error" /> : null}

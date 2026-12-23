@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useFollowActions, useFollows, useSchedule, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen, realTV } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -27,7 +28,7 @@ export default function TeamPage() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={team.name} subtitle={[team.leagueName, team.sport].filter(Boolean).join(' · ')} />
       <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.head}>
+        <FocusRow style={styles.head}>
           <TeamBadge url={team.badgeUrl} name={team.name} size={isTV ? 120 : 72} />
           <FocusButton
             label={following ? 'Following ✓' : 'Follow'}
@@ -35,7 +36,7 @@ export default function TeamPage() {
             busy={actions.follow.isPending || actions.unfollow.isPending}
             onPress={() => (following ? actions.unfollow.mutate(team) : actions.follow.mutate(team))}
           />
-        </View>
+        </FocusRow>
         <FocusButton
           label={`Post about ${team.name}`}
           variant="secondary"

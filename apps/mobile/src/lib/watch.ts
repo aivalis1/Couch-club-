@@ -75,8 +75,8 @@ export function rowWhy(seeds: Pick<PickTitle, 'name'>[]): string {
   return `Because you loved ${names.join(' and ')}`;
 }
 
-export const backdropUrl = (path?: string) =>
-  path ? `https://image.tmdb.org/t/p/w780${path.startsWith('/') ? '' : '/'}${path}` : undefined;
+export const backdropUrl = (path?: string, size: 'w780' | 'w1280' = 'w780') =>
+  path ? `https://image.tmdb.org/t/p/${size}${path.startsWith('/') ? '' : '/'}${path}` : undefined;
 
 export const pickPoster = (t: Pick<PickTitle, 'posterPath'>, size: 'w185' | 'w342' | 'w500' = 'w342') => posterUrl(t.posterPath, size);
 

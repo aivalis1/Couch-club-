@@ -233,14 +233,14 @@ function People({ groupId }: { groupId: string }) {
           }
         />
       ))}
-      <View style={styles.inviteRow}>
+      <FocusRow style={styles.inviteRow}>
         <FocusButton
           label={copied ? 'Invite link copied' : 'Invite to Couch Club'}
           variant={addable.length ? 'secondary' : 'primary'}
           onPress={async () => setCopied((await shareOut(inviteText())) === 'copied')}
         />
         <FocusButton label="Find friends" variant="secondary" onPress={() => router.push('/find')} />
-      </View>
+      </FocusRow>
       <View style={styles.leave}>
         <ConfirmButton
           label="Leave group"

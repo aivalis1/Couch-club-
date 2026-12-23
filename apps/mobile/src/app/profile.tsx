@@ -228,7 +228,7 @@ export default function ProfileScreen() {
               <Text style={styles.muted}>
                 This permanently deletes your Couch Club account: your profile and photo, your rows, posts, comments, likes, friends and group messages. It can't be undone.
               </Text>
-              <View style={styles.nameRow}>
+              <FocusRow style={styles.nameRow}>
                 <FocusButton
                   label="Delete my account"
                   variant="danger"
@@ -246,7 +246,7 @@ export default function ProfileScreen() {
                   }}
                 />
                 <FocusButton label="Cancel" variant="ghost" disabled={deleting} onPress={() => setConfirmDelete(false)} />
-              </View>
+              </FocusRow>
             </View>
           ) : null}
         </View>

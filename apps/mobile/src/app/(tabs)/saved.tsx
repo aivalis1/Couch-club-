@@ -14,6 +14,7 @@ import { colors, spacing, themed } from '@/lib/theme';
 import { refKey } from '@/lib/watch';
 import { useLibrary } from '@/lib/watchApi';
 import { PAGE_MAX, bigScreen, pageColumn, realTV, useScreen, siteLayout } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 const COLUMNS = isTV ? 6 : 3;
@@ -31,10 +32,10 @@ export default function Saved() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <TabHeader title="Saved" />
-      <View style={[styles.chips, pageColumn, { paddingHorizontal: pad }]}>
+      <FocusRow style={[styles.chips, pageColumn, { paddingHorizontal: pad }]}>
         <Chip label="Saved" on={tab === 'saved'} onPress={() => setTab('saved')} />
         <Chip label="Loved" on={tab === 'loved'} onPress={() => setTab('loved')} />
-      </View>
+      </FocusRow>
       {library.isPending ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
       {library.error ? (
         <View style={[pageColumn, { paddingHorizontal: pad }]}>
