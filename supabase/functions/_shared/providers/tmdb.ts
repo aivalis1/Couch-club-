@@ -339,11 +339,13 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
    */
   async discoverForDecider(kind: TitleKind, filter: DecideFilter): Promise<ProviderTitle[]> {
     const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const recent = !!filter.from;
     const params = new URLSearchParams({
       sort_by: 'popularity.desc',
       include_adult: 'false',
-      'vote_count.gte': kind === 'movie' ? '100' : '40',
-      'vote_average.gte': '6.5',
+      // Fewer people have voted on what's just out.
+      'vote_count.gte': String((kind === 'movie' ? 100 : 40) / (recent ? 2 : 1)),
+      'vote_average.gte': '6.3',
       page: String(Math.max(1, Math.floor(filter.page))),
     });
     // A pipe means "any of these".
@@ -358,6 +360,7 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       params.set('with_watch_providers', filter.providerIds.join('|'));
       params.set('with_watch_monetization_types', 'flatrate|free|ads');
     }
+    if (filter.language) params.set('with_original_language', filter.language);
     if (filter.minMinutes) params.set('with_runtime.gte', String(filter.minMinutes));
     if (filter.maxMinutes) params.set('with_runtime.lte', String(filter.maxMinutes));
     if (filter.from) params.set(`${date}.gte`, filter.from);

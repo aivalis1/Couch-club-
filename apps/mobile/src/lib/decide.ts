@@ -88,15 +88,22 @@ export interface DecideTitle extends PickTitle {
 
 export type DecideResult = SearchResult & { genreIds?: number[] };
 
-const POOL = 40;
+const POOL = 60;
+/** With fewer titles than this left, some they were shown lately come back. */
+export const FRESH_ENOUGH = 16;
 
 /**
  * The titles in play, shuffled so asking again isn't the same evening twice.
- * Leaves out what they've seen, loved, started or turned down.
+ * Leaves out what they've seen, loved, started or turned down, and what was
+ * shown here lately (`shown`, oldest first) while enough else remains.
  */
-export function buildPool(results: DecideResult[], skip: Set<string>, saved: Set<string>, random: () => number = Math.random): DecideTitle[] {
-  const pool = results
-    .filter((r) => !skip.has(refKey(r)))
+export function buildPool(results: DecideResult[], skip: Set<string>, saved: Set<string>, shown: string[] = [], random: () => number = Math.random): DecideTitle[] {
+  const open = results.filter((r) => !skip.has(refKey(r)));
+  const lately = new Map(shown.map((key, i) => [key, i]));
+  const fresh = open.filter((r) => !lately.has(refKey(r)));
+  // Longest ago first.
+  const again = open.filter((r) => lately.has(refKey(r))).sort((a, b) => lately.get(refKey(a))! - lately.get(refKey(b))!);
+  const pool = [...fresh, ...again.slice(0, Math.max(0, FRESH_ENOUGH - fresh.length))]
     .slice(0, POOL)
     .map((r) => ({ ...fromSearchResult(r), genreIds: r.genreIds ?? [], saved: saved.has(refKey(r)) }));
   for (let i = pool.length - 1; i > 0; i--) {

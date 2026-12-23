@@ -1,4 +1,8 @@
-import { ANYTHING, ROUNDS, buildPool, nextPair, questionsFor, rank, relaxedNote, whyPick, type Answers, type DecideTitle, type Round } from '../decide';
+import { ANYTHING, FRESH_ENOUGH, ROUNDS, buildPool, nextPair, questionsFor, rank, relaxedNote, whyPick, type Answers, type DecideTitle, type Round } from '../decide';
+import { addShown, MAX_SHOWN } from '../decideShown';
+
+jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
+jest.mock('../auth', () => ({ useAuth: jest.fn() }));
 
 const t = (id: string, genreIds: number[], more: Partial<DecideTitle> = {}): DecideTitle => ({ kind: 'movie', externalId: id, name: id, genreIds, saved: false, ...more });
 const ids = (list: DecideTitle[]) => list.map((x) => x.externalId);
@@ -12,8 +16,25 @@ test('how long is asked in episodes for a show', () => {
 
 test('the pool leaves out what they have seen and marks what they saved', () => {
   const results = ['1', '2', '3'].map((externalId) => ({ provider: 'tmdb', kind: 'movie' as const, externalId, name: externalId, genreIds: [35] }));
-  const pool = buildPool(results, new Set(['movie:1']), new Set(['movie:3']), () => 0.999);
+  const pool = buildPool(results, new Set(['movie:1']), new Set(['movie:3']), [], () => 0.999);
   expect(pool.map((p) => [p.externalId, p.saved])).toEqual([['2', false], ['3', true]]);
+});
+
+test('titles shown lately stay away until too few others are left', () => {
+  const results = (n: number) => Array.from({ length: n }, (_, i) => ({ provider: 'tmdb', kind: 'movie' as const, externalId: `${i}`, name: `${i}` }));
+  const shown = ['movie:1', 'movie:0'];
+  const pool = (n: number) => ids(buildPool(results(n), new Set(), new Set(), shown));
+  expect(pool(FRESH_ENOUGH + 2)).toHaveLength(FRESH_ENOUGH);
+  expect(pool(FRESH_ENOUGH + 2)).not.toContain('1');
+  // One short: the one shown longest ago comes back.
+  expect(pool(FRESH_ENOUGH + 1)).toContain('1');
+  expect(pool(FRESH_ENOUGH + 1)).not.toContain('0');
+  expect(pool(3)).toHaveLength(3);
+});
+
+test('what was shown last is kept last, once', () => {
+  expect(addShown(['a', 'b', 'c'], ['a'])).toEqual(['b', 'c', 'a']);
+  expect(addShown(Array.from({ length: MAX_SHOWN }, (_, i) => `${i}`), ['x'])).toHaveLength(MAX_SHOWN);
 });
 
 describe('this or that', () => {
