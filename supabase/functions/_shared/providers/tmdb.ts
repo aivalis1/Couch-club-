@@ -350,7 +350,9 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join('|'));
     if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
     // News, talk, reality and soaps aren't what anyone means by "a show to watch".
-    if (kind === 'show') params.set('without_genres', '10763,10767,10764,10766');
+    const without = [...(kind === 'show' ? [10763, 10767, 10764, 10766] : []), ...filter.withoutGenreIds];
+    if (without.length) params.set('without_genres', without.join(','));
+    if (filter.withoutKeywordIds.length) params.set('without_keywords', filter.withoutKeywordIds.join(','));
     if (filter.providerIds.length) {
       params.set('watch_region', filter.region.toUpperCase());
       params.set('with_watch_providers', filter.providerIds.join('|'));

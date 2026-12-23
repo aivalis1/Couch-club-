@@ -10,7 +10,7 @@ const NOW = Date.parse('2026-12-22T00:00:00Z');
 const many = (kind: TitleKind, prefix: string, n: number): ProviderTitle[] =>
   Array.from({ length: n }, (_, i) => ({ provider: 'tmdb', externalId: `${prefix}${i}`, kind, name: `${prefix}${i}`, genres: [], popularity: 0, posterPath: '/p.jpg' }));
 
-function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[]) {
+function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[], lengths: Record<string, number> = {}) {
   const calls: { kind: TitleKind; f: DecideFilter }[] = [];
   const provider: DecideProvider = {
     searchKeywords: async (q) => [{ id: 7, name: q }, { id: 8, name: `${q} comedy` }],
@@ -18,6 +18,7 @@ function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[]) {
       calls.push({ kind, f });
       return f.page === 1 ? answer(kind, f) : [];
     },
+    getTitle: async (kind, id) => ({ ...many(kind, id, 1)[0], externalId: id, runtimeMinutes: lengths[id] }),
   };
   return { provider, calls };
 }
@@ -64,7 +65,7 @@ test('stops letting go as soon as there is enough', async () => {
 });
 
 test('a TMDB failure is an error, not an empty answer', async () => {
-  const provider: DecideProvider = { searchKeywords: async () => [], discoverForDecider: async () => Promise.reject(new Error('down')) };
+  const provider: DecideProvider = { searchKeywords: async () => [], discoverForDecider: async () => Promise.reject(new Error('down')), getTitle: async () => Promise.reject(new Error('down')) };
   await assert.rejects(decide(provider, ask({}), nowhere));
 });
 
@@ -74,11 +75,13 @@ test('TMDB is asked for any of the genres, on the services, within the length', 
     url = u;
     return new Response(JSON.stringify({ results: [{ id: 1, title: 'Clue', genre_ids: [35], poster_path: '/c.jpg' }] }));
   });
-  const [t] = await tmdb.discoverForDecider('movie', { genreIds: [9648, 53], keywordIds: [], providerIds: [8, 9], region: 'us', maxMinutes: 100, to: '1999-12-31', page: 1 });
+  const [t] = await tmdb.discoverForDecider('movie', { genreIds: [9648, 53], keywordIds: [], withoutGenreIds: [], withoutKeywordIds: [5, 6], providerIds: [8, 9], region: 'us', maxMinutes: 100, to: '1999-12-31', page: 1 });
   assert.deepEqual([t.name, t.genreIds], ['Clue', [35]]);
   const q = new URL(url).searchParams;
   assert.equal(q.get('with_genres'), '9648|53');
   assert.equal(q.get('with_watch_providers'), '8|9');
+  assert.equal(q.get('without_keywords'), '5,6');
+  assert.equal(q.get('without_genres'), null);
   assert.equal(q.get('watch_region'), 'US');
   assert.equal(q.get('with_runtime.lte'), '100');
   assert.equal(q.get('primary_release_date.lte'), '1999-12-31');
@@ -88,4 +91,19 @@ test('the app offers exactly the moods the server knows', () => {
   const app = readFileSync(new URL('../../../apps/mobile/src/lib/decide.ts', import.meta.url), 'utf8');
   const list = app.slice(app.indexOf('export const MOODS'), app.indexOf('export type Question'));
   assert.deepEqual([...list.matchAll(/value: '(\w+)'/g)].map((m) => m[1]), Object.keys(MOOD_RULES));
+});
+
+test('films longer than asked for are dropped even when TMDB lists them', async () => {
+  const { provider } = fake((k) => many(k, 'a', 10), { a3: 114, a4: 95 });
+  const { results } = await decide(provider, ask({ length: 'short' }), nowhere, undefined, NOW);
+  assert.deepEqual(results.map((t) => t.externalId), ['a0', 'a1', 'a2', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9']);
+});
+
+test('sexual titles are always left out, and romantic shows are live action', async () => {
+  const { provider, calls } = fake((k) => many(k, k, 9));
+  await decide(provider, ask({ kind: 'show', mood: 'romance' }), nowhere, undefined, NOW);
+  assert.equal(calls[0].f.withoutKeywordIds.length, 4);
+  assert.deepEqual(calls[0].f.withoutGenreIds, [16]);
+  await decide(provider, ask({ kind: 'show', mood: 'laugh' }), nowhere, undefined, NOW);
+  assert.deepEqual(calls.at(-1)!.f.withoutGenreIds, []);
 });
