@@ -183,7 +183,7 @@ export function useRowPicks(row: WatchRow | undefined) {
   const more = useRefresh(`row:${row?.id ?? ''}:${seedKey}`);
   const { round, seen } = more;
   const query = useQuery({
-    queryKey: ['row-picks', seedKey, excludeKey, round, day, friendKey],
+    queryKey: ['row-picks', row?.name, row?.categoryName, seedKey, excludeKey, round, day, friendKey],
     // Waits for friends' loves (or for them to fail), so the row doesn't reshuffle when they arrive.
     enabled: seeds.length > 0 && !library.isPending && !(friendLoves.isPending && friendLoves.fetchStatus === 'fetching'),
     staleTime: 6 * HOUR,
@@ -200,6 +200,9 @@ export function useRowPicks(row: WatchRow | undefined) {
         round,
         day,
         friendLoved: friendLoved.slice(0, 100),
+        // What the row is about, so a Nature row gets nature and not just any documentary.
+        name: row?.name,
+        chip: row?.categoryName,
       });
       return results.map(fromSearchResult);
     },

@@ -1,5 +1,6 @@
 // The Watch tab's picks, kept free of Deno and HTTP so they can be tested.
 import type { DiscoveryProvider, ProviderTitle, TitleKind } from './providers/types.ts';
+import { inferTopic, namedTopics, onTopic, type Topic, withinTopic } from './topics.ts';
 
 export interface TitleRef {
   kind: TitleKind;
@@ -41,6 +42,9 @@ export interface SuggestionsRequest {
   day?: string;
   /** Titles friends loved lately. Any that fit the row come first. */
   friendLoved?: TitleRef[];
+  /** The row's name and its chip, which say what it's about ("Nature"). */
+  name?: string;
+  chip?: string;
 }
 
 /** How many times Refresh can dig deeper before it starts over. */
@@ -53,8 +57,10 @@ export function parseSuggestionsRequest(body: unknown): SuggestionsRequest | und
   if (!seeds.length) return undefined;
   const round = typeof b.round === 'number' && Number.isFinite(b.round) ? Math.min(MAX_ROUND, Math.max(0, Math.floor(b.round))) : 0;
   const day = typeof b.day === 'string' && DAY.test(b.day) && !Number.isNaN(Date.parse(b.day)) ? b.day : undefined;
-  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round, day, friendLoved: parseRefs(b.friendLoved, 100) };
+  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round, day, friendLoved: parseRefs(b.friendLoved, 100), name: label(b.name), chip: label(b.chip) };
 }
+
+const label = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -64,8 +70,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  * list, comes first. Seeds, excluded and already shown titles never come back.
  *
  * Picks stay on the row's theme (see rowTheme), so a Horror row only gets
- * horror. With a day, the first picks are that day's mix (see dailyMix) from
- * two pages per loved title: most of the row stays, a few new picks rotate in.
+ * horror, and on its topic (see topics.ts), so a Nature row of documentaries
+ * only gets ones about nature; titles tagged with the topic fill it up. With
+ * a day, the first picks are that day's mix (see dailyMix) from two pages per
+ * loved title: most of the row stays, a few new picks rotate in.
  *
  * On a refresh (round 1 and up) it reads two pages per loved title instead
  * of one, and if that still leaves too few new picks, it follows the
@@ -88,6 +96,8 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
       });
     }
   };
+  const salt = req.seeds.map(refKey).sort().join(',');
+  const friends = new Set((req.friendLoved ?? []).map(refKey));
   const fetchAll = (refs: TitleRef[], page: number) =>
     Promise.all(refs.map((s) => provider.recommendations(s.kind, s.externalId, page).catch(() => [] as ProviderTitle[])));
 
@@ -96,7 +106,22 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
     fetchAll(req.seeds, 1),
     Promise.all(req.seeds.map((s) => provider.getDetails(s.kind, s.externalId, 'US').catch(() => undefined))),
   ]);
-  const theme = rowTheme(seedDetails.flatMap((d) => (d ? [d] : [])));
+  const known = seedDetails.flatMap((d) => (d ? [d] : []));
+  const theme = rowTheme(known);
+  const topics = req.name || req.chip ? namedTopics(req.name, req.chip) : inferTopic(known.map((d) => ({ title: d, keywords: d.keywords ?? [] })));
+  if (topics.length) {
+    add(first, 1);
+    if (round > 0 || req.day) add(await fetchAll(req.seeds, 2), 1, 20);
+    if (round > 0 && shown.length) add(await fetchAll(hopFrom(shown, round), 1), 0.5);
+    const pool = await topicPool(provider, topics, theme, [...new Set(req.seeds.map((s) => s.kind))], [...scored.values()], skip, round);
+    if (pool.length || round > 0) {
+      return round === 0 && req.day
+        ? dailyMix(pool, req.day, salt, friends, limit)
+        : pool.sort((a, b) => b.score - a.score || b.title.popularity - a.title.popularity).slice(0, limit).map((e) => e.title);
+    }
+    // Nothing at all on the topic: better the genre's picks than an empty row.
+    scored.clear();
+  }
   // Only candidates on the row's theme count; recommendations stray (a horror film's include comedies).
   // Off-theme titles are kept aside, only for a row that would otherwise be nearly empty.
   const offTheme = new Map<string, { title: ProviderTitle; score: number }>();
@@ -115,7 +140,7 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
       const best = [...scored.values()].sort((a, b) => b.score - a.score).slice(0, HOP).map((e) => e.title);
       addThemed(await fetchAll(best, 1), 0.4);
     }
-    return dailyMix(themed(), req.day, req.seeds.map(refKey).sort().join(','), new Set((req.friendLoved ?? []).map(refKey)), limit);
+    return dailyMix(themed(), req.day, salt, friends, limit);
   }
   if (round > 0) {
     // Page 2 ranks below page 1, so its titles count for less.
@@ -123,9 +148,7 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
     addThemed(second, 1, 20);
     if (scored.size < limit && shown.length) {
       // Next hop: what the earlier picks point to. Each refresh moves a few further along.
-      const start = ((round - 1) * HOP) % shown.length;
-      const hop = [...shown.slice(start), ...shown.slice(0, start)].slice(0, HOP);
-      addThemed(await fetchAll(hop, 1), 0.5);
+      addThemed(await fetchAll(hopFrom(shown, round), 1), 0.5);
     }
   }
   return themed()
@@ -133,6 +156,108 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
     .slice(0, limit)
     .map((e) => e.title);
 }
+
+/** The earlier picks one refresh follows; each refresh moves a few further along. */
+function hopFrom(shown: TitleRef[], round: number): TitleRef[] {
+  const start = ((round - 1) * HOP) % shown.length;
+  return [...shown.slice(start), ...shown.slice(0, start)].slice(0, HOP);
+}
+
+type Scored = { title: ProviderTitle; score: number };
+
+/** How many titles a topic row picks from, and how many it looks up keywords for to get there. */
+const TOPIC_POOL = 40;
+const TOPIC_CHECKS = 40;
+
+/**
+ * The titles a row on one or more topics can show: recommendations that are
+ * on every topic, then popular titles the provider tags with it. What a title
+ * is about is read from its name and description, and for the best of the
+ * rest, from its keywords. A title that can't be checked is left out.
+ */
+async function topicPool(
+  provider: DiscoveryProvider,
+  topics: Topic[],
+  theme: RowTheme,
+  kinds: TitleKind[],
+  recommended: Scored[],
+  skip: Set<string>,
+  round: number,
+): Promise<Scored[]> {
+  // Only telling genres hold here: the topic says more than Comedy or Drama do.
+  const telling = (kind: TitleKind): number[] => {
+    const rule = theme[kind];
+    const ids = rule ? ('all' in rule ? rule.all : rule.any) : [];
+    return ids.filter((id) => !BROAD.has(id));
+  };
+  const required = (kind: TitleKind): RowTheme[TitleKind] => {
+    const own = telling(kind);
+    if (own.length) return theme[kind] && 'all' in theme[kind]! ? { all: own } : { any: own };
+    // A row with shows to go on but no telling films (or the reverse) borrows the other's.
+    const other = theme[kind] ? [] : telling(kind === 'movie' ? 'show' : 'movie').filter((id) => BOTH_KINDS.has(id));
+    return other.length ? { all: other } : undefined;
+  };
+  const rules: RowTheme = { movie: required('movie'), show: required('show') };
+  const allowed = (t: ProviderTitle) => fitsTheme(t, rules) && topics.every((topic) => withinTopic(t, topic));
+
+  const pool = new Map<string, Scored>();
+  const unsure: Scored[] = [];
+  for (const e of recommended.filter((r) => allowed(r.title)).sort((a, b) => b.score - a.score)) {
+    if (topics.every((topic) => onTopic(e.title, topic))) pool.set(refKey(e.title), e);
+    else unsure.push(e);
+  }
+
+  // Popular titles tagged with the topic, a page further on each refresh.
+  const discovered = new Map<string, Scored>();
+  if (provider.discoverTopic) {
+    const [topic, ...rest] = topics;
+    const found = await Promise.all(topic.search.map((q) => provider.searchKeywords(q).then((ks) => ks.find((k) => k.name.toLowerCase() === q)).catch(() => undefined)));
+    const ids = found.flatMap((k) => (k ? [k.id] : []));
+    // The two pages overlap from one refresh to the next, as a row shows only some of what it finds.
+    const start = Math.max(1, round);
+    const pages = [start, start + 1];
+    const lists = ids.length
+      ? await Promise.all(
+          kinds.flatMap((kind) => {
+            const rule = rules[kind];
+            const genres = rule && 'all' in rule ? rule.all : [];
+            return pages.map((page) => provider.discoverTopic!(kind, ids, genres, page).then((l) => l.map((title, i) => ({ title, rank: (page - start) * 20 + i }))).catch(() => []));
+          }),
+        )
+      : [];
+    for (const { title, rank } of lists.flat()) {
+      const key = refKey(title);
+      if (skip.has(key) || !allowed(title)) continue;
+      const e = { title, score: 0.5 / (rank + 6) };
+      const already = pool.get(key);
+      if (already) already.score += e.score;
+      else if (rest.every((other) => onTopic(title, other))) discovered.set(key, e);
+      else unsure.push(e);
+    }
+  }
+
+  // Recommendations whose description doesn't settle it: ask for their keywords, best first.
+  if (provider.titleKeywords) {
+    const ask = unsure.filter((e) => !discovered.has(refKey(e.title))).slice(0, TOPIC_CHECKS);
+    for (let i = 0; i < ask.length && pool.size < TOPIC_POOL; i += 20) {
+      const part = ask.slice(i, i + 20);
+      const words = await Promise.all(part.map((e) => provider.titleKeywords!(e.title.kind, e.title.externalId).catch(() => [] as string[])));
+      part.forEach((e, j) => {
+        if (topics.every((topic) => onTopic(e.title, topic, words[j]))) pool.set(refKey(e.title), e);
+      });
+    }
+  }
+  // A recommendation that the topic's own list also has counts for both.
+  for (const e of unsure) {
+    const d = discovered.get(refKey(e.title));
+    if (d) d.score += e.score;
+  }
+  for (const [key, e] of discovered) if (!pool.has(key)) pool.set(key, e);
+  return [...pool.values()];
+}
+
+/** Genres with one TMDB id for films and shows: Documentary, Animation, Family, Western. */
+const BOTH_KINDS = new Set([99, 16, 10751, 37]);
 
 /** Below this many on-theme picks, off-theme ones fill the rest of the row, after them. */
 const MIN_ON_THEME = 6;

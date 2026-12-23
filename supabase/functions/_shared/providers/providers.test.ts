@@ -136,7 +136,7 @@ test('TMDB details bring trailer, offers and watch link in one call', async () =
   assert.equal(d.backdropPath, '/b.jpg');
   assert.equal(d.watchLink, 'https://tmdb.test/watch');
   assert.deepEqual(d.offers, [{ service: 'Hulu', offer: 'subscription', country: 'US' }]);
-  assert.ok(calls[0].includes('append_to_response=videos,watch/providers'));
+  assert.ok(calls[0].includes('append_to_response=videos,watch/providers,keywords'));
 });
 
 test('trailer picker ignores non-YouTube videos and featurettes', () => {
