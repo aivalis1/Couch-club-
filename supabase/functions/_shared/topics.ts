@@ -53,8 +53,8 @@ export const TOPICS: Topic[] = [
   {
     id: 'travel',
     named: /\b(travel|travels|travell?ing|trips?|vacations?|road trips?)\b/i,
-    keyword: /\b(travel|travels|travell?er|travell?ing|travelogue|travel show|tourism|tourist|road trip|backpacking|globetrotting|around the world|expedition)\b/i,
-    text: /\b(travels|travell?er|travell?ing|travelogue|tourists?|road trip|around the world|across the globe|destinations?|globe-?trotting)\b/i,
+    keyword: /\b(travel|travels|travell?er|travell?ing|travelogue|travel show|tourism|tourist|road trip|backpacking|globetrotting|expedition)\b/i,
+    text: /\b(travels|travell?er|travell?ing|travelogue|tourists?|road trip|travel destinations?|globe-?trotting)\b/i,
     search: ['travel', 'travelogue', 'travel documentary', 'tourism', 'road trip'],
   },
   {

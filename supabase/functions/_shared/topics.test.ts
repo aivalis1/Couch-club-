@@ -46,6 +46,11 @@ test('what a title is about comes from its name, description or keywords', () =>
   assert.ok(!onTopic(mk('1', 'Only Murders in the Building', { genreIds: [35, 9648, 80] }), topic('horror')));
 });
 
+test('footage from around the world is not travel', () => {
+  assert.ok(!onTopic(mk('1', 'Caught on Camera', { overview: 'Clips of ghosts from around the world.' }), topic('travel')));
+  assert.ok(onTopic(mk('2', 'An Idiot Abroad', { overview: 'A reluctant traveller sees the wonders.' }), topic('travel')));
+});
+
 test('a Nature row gets nature, not just any documentary', async () => {
   const provider = world({
     recs: [
