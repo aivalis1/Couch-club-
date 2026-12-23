@@ -351,8 +351,9 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     const params = new URLSearchParams({
       sort_by: 'popularity.desc',
       include_adult: 'false',
-      // Fewer people have voted on what's just out.
-      'vote_count.gte': String((kind === 'movie' ? 100 : 40) / (recent ? 2 : 1)),
+      // Well-known titles only: ones plenty of people have rated. Fewer have
+      // had time to rate what's just out, and shows get fewer than films.
+      'vote_count.gte': String(kind === 'movie' ? (recent ? 150 : 500) : recent ? 40 : 150),
       'vote_average.gte': '6.3',
       page: String(Math.max(1, Math.floor(filter.page))),
     });

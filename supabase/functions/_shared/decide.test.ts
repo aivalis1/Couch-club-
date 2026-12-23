@@ -85,6 +85,7 @@ test('TMDB is asked for any of the genres, on the services, within the length', 
   assert.equal(q.get('without_keywords'), '5,6');
   assert.equal(q.get('without_genres'), null);
   assert.equal(q.get('with_original_language'), 'en');
+  assert.equal(q.get('vote_count.gte'), '500');
   assert.equal(q.get('watch_region'), 'US');
   assert.equal(q.get('with_runtime.lte'), '100');
   assert.equal(q.get('primary_release_date.lte'), '1999-12-31');
