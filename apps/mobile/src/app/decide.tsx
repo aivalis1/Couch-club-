@@ -28,6 +28,7 @@ import {
   type Relaxed,
   type Round,
 } from '@/lib/decide';
+import { useDecideShown } from '@/lib/decideShown';
 import { bigScreen, pageColumn, realTV, useScreen } from '@/lib/layout';
 import { openTitle } from '@/lib/openTitle';
 import { openFirst } from '@/lib/openWatch';
@@ -144,15 +145,17 @@ function OptionTile({ label, icon, small, preferFocus, onPress }: { label: strin
 function Finder({ answers, everywhere, onBack, onStartOver }: { answers: Answers; everywhere: boolean; onBack: () => void; onStartOver: () => void }) {
   const found = useDecide(answers, everywhere);
   const library = useLibrary();
+  const { shown, note } = useDecideShown();
   // Without their marks it could suggest something they've seen, but that beats no answer at all.
-  if (found.data && !library.isPending) {
+  if (found.data && !library.isPending && shown) {
     const entries = library.data ?? [];
     const skip = new Set(entries.filter((e) => e.watched || e.loved || e.watching || e.notForMe).map((e) => refKey(e.title)));
     const saved = new Set(entries.filter((e) => e.saved).map((e) => refKey(e.title)));
     return (
       <Rounds
         answers={answers}
-        makePool={() => buildPool(found.data.results, skip, saved)}
+        makePool={() => buildPool(found.data.results, skip, saved, shown)}
+        onShown={note}
         relaxed={found.data.relaxed}
         onBack={onBack}
         onStartOver={onStartOver}
@@ -176,7 +179,7 @@ function Finder({ answers, everywhere, onBack, onStartOver }: { answers: Answers
   );
 }
 
-function Rounds({ answers, makePool, relaxed, onBack, onStartOver }: { answers: Answers; makePool: () => DecideTitle[]; relaxed: Relaxed[]; onBack: () => void; onStartOver: () => void }) {
+function Rounds({ answers, makePool, onShown, relaxed, onBack, onStartOver }: { answers: Answers; makePool: () => DecideTitle[]; onShown: (keys: string[]) => void; relaxed: Relaxed[]; onBack: () => void; onStartOver: () => void }) {
   // Drawn once: marking something "Seen it" mustn't reshuffle the titles mid-way.
   const [pool] = useState(makePool);
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -186,16 +189,18 @@ function Rounds({ answers, makePool, relaxed, onBack, onStartOver }: { answers: 
   if (pair) {
     return (
       <Step title="This or that?" subtitle={`Round ${rounds.length + 1} of ${ROUNDS}`} onBack={undo}>
-        <Duel key={rounds.length} pair={pair} onPick={(winner) => setRounds((r) => [...r, { pair, winner }])} />
+        <Duel key={rounds.length} pair={pair} onShown={onShown} onPick={(winner) => setRounds((r) => [...r, { pair, winner }])} />
         {relaxedNote(relaxed) ? <Text style={[styles.note, styles.noteCentre]}>{relaxedNote(relaxed)}</Text> : null}
       </Step>
     );
   }
-  return <Result ranked={rank(pool, rounds)} answers={answers} rounds={rounds} relaxed={relaxed} onBack={undo} onStartOver={onStartOver} />;
+  return <Result ranked={rank(pool, rounds)} onShown={onShown} answers={answers} rounds={rounds} relaxed={relaxed} onBack={undo} onStartOver={onStartOver} />;
 }
 
-function Duel({ pair, onPick }: { pair: Pair; onPick: (winner?: DecideTitle) => void }) {
+function Duel({ pair, onShown, onPick }: { pair: Pair; onShown: (keys: string[]) => void; onPick: (winner?: DecideTitle) => void }) {
   const { width } = useScreen();
+  const [a, b] = pair.map(refKey);
+  useEffect(() => onShown([a, b]), [onShown, a, b]);
   const posterWidth = isTV ? 230 : Math.min(200, (width - spacing.md * 2 - spacing.lg) / 2);
   return (
     <>
@@ -225,10 +230,14 @@ function Duel({ pair, onPick }: { pair: Pair; onPick: (winner?: DecideTitle) => 
   );
 }
 
-function Result({ ranked, answers, rounds, relaxed, onBack, onStartOver }: { ranked: DecideTitle[]; answers: Answers; rounds: Round[]; relaxed: Relaxed[]; onBack: () => void; onStartOver: () => void }) {
+function Result({ ranked, onShown, answers, rounds, relaxed, onBack, onStartOver }: { ranked: DecideTitle[]; onShown: (keys: string[]) => void; answers: Answers; rounds: Round[]; relaxed: Relaxed[]; onBack: () => void; onStartOver: () => void }) {
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const title: DecideTitle | undefined = ranked[index];
+  const key = title && refKey(title);
+  useEffect(() => {
+    if (key) onShown([key]);
+  }, [onShown, key]);
   const profile = useProfile();
   const country = profile.data?.country ?? 'US';
   const info = useTitleInfo(title, country);
@@ -264,7 +273,7 @@ function Result({ ranked, answers, rounds, relaxed, onBack, onStartOver }: { ran
     if (!realTV && watch && (await openFirst(links))) actions.startWatching.mutate({ title }, report);
     else openTitle(title);
   };
-  const others = ranked.slice(index + 1, index + 11);
+  const others = ranked.slice(index + 1, index + 21);
 
   return (
     <Step title="What to watch?" subtitle={index ? 'How about this instead?' : "Tonight's pick"} onBack={back}>

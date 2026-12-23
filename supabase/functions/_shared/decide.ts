@@ -27,7 +27,7 @@ const ANIMATION = 16;
 // Keep in step with the app's list (apps/mobile/src/lib/decide.ts MOODS).
 export const MOOD_RULES: Record<string, MoodRule> = {
   laugh: { movie: [35], show: [35] },
-  guessing: { movie: [9648, 53], show: [9648] },
+  guessing: { movie: [9648, 53], show: [9648, 80] },
   action: { movie: [28, 12], show: [10759] },
   scare: { movie: [27], show: [], showKeyword: 'horror' },
   romance: { movie: [10749], show: [], showKeyword: 'romance', showWithout: [ANIMATION] },
@@ -60,6 +60,8 @@ export interface DecideFilter {
   /** YYYY-MM-DD, first aired or released. */
   from?: string;
   to?: string;
+  /** Only titles first made in this language, like "en". */
+  language?: string;
   page: number;
 }
 
@@ -96,20 +98,32 @@ function minutes(kind: TitleKind, length: DecideAnswers['length']): Pick<DecideF
 }
 
 function dates(era: DecideAnswers['era'], now: number): Pick<DecideFilter, 'from' | 'to'> {
-  if (era === 'new') return { from: day(now - 2 * YEAR_MS), to: day(now) };
+  if (era === 'new') return { from: day(now - 3 * YEAR_MS), to: day(now) };
   if (era === 'classic') return { to: '1999-12-31' };
   // Never something that isn't out yet.
   return { to: day(now) };
 }
 
-const PAGES = [1, 2];
 /** Fewer than this isn't much of a choice, so an answer is let go. */
-export const ENOUGH = 8;
+export const ENOUGH = 20;
+/** The most titles sent back. */
+const MOST = 60;
+// TMDB's popularity is worldwide, so a list sorted by it can be nearly all
+// Korean dramas or Japanese animation. Only titles made in English, or in the
+// country's own language, are picked.
+const COUNTRY_LANGUAGE: Record<string, string> = {
+  AR: 'es', AT: 'de', BR: 'pt', CL: 'es', CO: 'es', CY: 'el', DE: 'de', DK: 'da', ES: 'es', FI: 'fi', FR: 'fr', GR: 'el',
+  IN: 'hi', IT: 'it', JP: 'ja', KR: 'ko', MX: 'es', NL: 'nl', NO: 'no', PL: 'pl', PT: 'pt', SE: 'sv', TR: 'tr',
+};
+export const languagesFor = (region: string): string[] => ['en', ...(COUNTRY_LANGUAGE[region.toUpperCase()] ? [COUNTRY_LANGUAGE[region.toUpperCase()]] : [])];
+
+const keyOf = (t: ProviderTitle) => `${t.kind}:${t.externalId}`;
 
 /**
- * Titles that fit the answers, most popular first. If too few do, it lets go
- * of the length, then the age, then the person's services, never the mood or
- * movie-or-show, and says what it let go of.
+ * Titles that fit the answers, in a new order each time, so the same answers
+ * don't bring the same few titles. Only in the person's own languages. If too
+ * few fit, it lets go of the length, then the age, then the person's services,
+ * never the mood or movie-or-show, and says what it let go of.
  */
 export async function decide(
   provider: DecideProvider,
@@ -118,42 +132,51 @@ export async function decide(
   /** Drops titles that don't really stream on the person's services. */
   check: (kind: TitleKind, titles: ProviderTitle[], ids: number[]) => Promise<ProviderTitle[]> = async (_kind, titles) => titles,
   now = Date.now(),
+  random: () => number = Math.random,
 ): Promise<{ results: ProviderTitle[]; relaxed: Relaxed[] }> {
   const rule = MOOD_RULES[answers.mood];
   const kinds: TitleKind[] = answers.kind === 'any' ? ['movie', 'show'] : [answers.kind];
   const hasServices = kinds.some((k) => where.providerIds[k].length > 0);
+  const languages = languagesFor(where.region);
   const idsOf = async (name: string) => (await provider.searchKeywords(name)).filter((k) => k.name.toLowerCase() === name).map((k) => k.id);
   const [keywordIds, never] = await Promise.all([
     rule.showKeyword && kinds.includes('show') ? idsOf(rule.showKeyword) : [],
     Promise.all(NEVER_KEYWORDS.map(idsOf)).then((ids) => ids.flat()),
   ]);
+  // Whether each title streams on their services, so letting an answer go doesn't check it again.
+  const streams = new Map<string, boolean>();
 
-  const search = async (relaxed: Relaxed[]): Promise<ProviderTitle[]> => {
+  const findKind = async (kind: TitleKind, relaxed: Relaxed[]): Promise<ProviderTitle[]> => {
     const onServices = hasServices && !relaxed.includes('services');
-    const lists = await Promise.all(
-      kinds.map(async (kind) => {
-        // A mood this kind can't be searched by would bring back anything at all.
-        if (kind === 'show' && rule.showKeyword && !keywordIds.length) return [];
-        const providerIds = onServices ? where.providerIds[kind] : [];
-        // None of the person's services carry this kind.
-        if (onServices && !providerIds.length) return [];
-        const filter: Omit<DecideFilter, 'page'> = {
-          genreIds: rule[kind],
-          keywordIds: kind === 'show' ? keywordIds : [],
-          withoutGenreIds: kind === 'show' ? (rule.showWithout ?? []) : [],
-          withoutKeywordIds: never,
-          providerIds,
-          region: where.region,
-          ...minutes(kind, relaxed.includes('length') ? 'any' : answers.length),
-          ...dates(relaxed.includes('era') ? 'any' : answers.era, now),
-        };
-        const found = (await Promise.all(PAGES.map((page) => provider.discoverForDecider(kind, { ...filter, page })))).flat();
-        const unique = [...new Map(found.map((t) => [t.externalId, t])).values()].filter((t) => t.posterPath);
-        const fitting = kind === 'movie' ? await keepLength(provider, unique, filter) : unique;
-        return providerIds.length ? check(kind, fitting, providerIds) : fitting;
-      }),
-    );
-    return interleave(lists);
+    // A mood this kind can't be searched by would bring back anything at all.
+    if (kind === 'show' && rule.showKeyword && !keywordIds.length) return [];
+    const providerIds = onServices ? where.providerIds[kind] : [];
+    // None of the person's services carry this kind.
+    if (onServices && !providerIds.length) return [];
+    const filter: Omit<DecideFilter, 'page'> = {
+      genreIds: rule[kind],
+      keywordIds: kind === 'show' ? keywordIds : [],
+      withoutGenreIds: kind === 'show' ? (rule.showWithout ?? []) : [],
+      withoutKeywordIds: never,
+      providerIds,
+      region: where.region,
+      ...minutes(kind, relaxed.includes('length') ? 'any' : answers.length),
+      ...dates(relaxed.includes('era') ? 'any' : answers.era, now),
+    };
+    // The best known, and one page from further down that changes each time.
+    // With films and shows both, less of each.
+    const [sure, last] = kinds.length > 1 ? [1, 3] : [2, 5];
+    const pages = [...Array.from({ length: sure }, (_, i) => i + 1), sure + 1 + Math.floor(random() * (last - sure))];
+    const found = (await Promise.all(languages.flatMap((language) => pages.map((page) => provider.discoverForDecider(kind, { ...filter, language, page }))))).flat();
+    const unique = [...new Map(found.map((t) => [t.externalId, t])).values()].filter((t) => t.posterPath);
+    let fitting = kind === 'movie' ? await keepLength(provider, unique, filter) : unique;
+    if (providerIds.length) {
+      const unknown = fitting.filter((t) => !streams.has(keyOf(t)));
+      const yes = new Set((await check(kind, unknown, providerIds)).map(keyOf));
+      unknown.forEach((t) => streams.set(keyOf(t), yes.has(keyOf(t))));
+      fitting = fitting.filter((t) => streams.get(keyOf(t)));
+    }
+    return fitting;
   };
 
   const canRelax: Relaxed[] = [
@@ -162,14 +185,27 @@ export async function decide(
     ...(hasServices ? (['services'] as const) : []),
   ];
   const relaxed: Relaxed[] = [];
-  let results = await search(relaxed);
-  while (results.length < ENOUGH && relaxed.length < canRelax.length) {
-    relaxed.push(canRelax[relaxed.length]);
+  const seen = new Set<string>();
+  const results: ProviderTitle[] = [];
+  for (;;) {
+    const found = await Promise.all(kinds.map((kind) => findKind(kind, relaxed)));
+    const fresh = (list: ProviderTitle[]) => shuffle(list.filter((t) => !seen.has(keyOf(t))), random);
     // What fitted better stays in front.
-    const seen = new Set(results.map((t) => `${t.kind}:${t.externalId}`));
-    results = [...results, ...(await search(relaxed)).filter((t) => !seen.has(`${t.kind}:${t.externalId}`))];
+    results.push(...interleave(found.map(fresh)));
+    results.forEach((t) => seen.add(keyOf(t)));
+    if (results.length >= ENOUGH || relaxed.length >= canRelax.length) break;
+    relaxed.push(canRelax[relaxed.length]);
   }
-  return { results, relaxed };
+  return { results: results.slice(0, MOST), relaxed };
+}
+
+function shuffle<T>(list: T[], random: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /**

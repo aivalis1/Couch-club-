@@ -23,6 +23,8 @@ function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[], len
   return { provider, calls };
 }
 const nowhere = { region: 'US', providerIds: { movie: [], show: [] } };
+// Keeps every shuffle in order.
+const still = () => 0.999;
 const ask = (a: Partial<DecideAnswers>): DecideAnswers => ({ kind: 'movie', mood: 'laugh', length: 'any', era: 'any', ...a });
 
 test('parseDecideRequest needs a known mood and falls back to any', () => {
@@ -33,9 +35,9 @@ test('parseDecideRequest needs a known mood and falls back to any', () => {
 });
 
 test('answers become filters', async () => {
-  const { provider, calls } = fake((k) => many(k, 'a', 10));
-  const r = await decide(provider, ask({ length: 'short', era: 'classic' }), nowhere, undefined, NOW);
-  assert.equal(r.results.length, 10);
+  const { provider, calls } = fake((k) => many(k, 'a', 20));
+  const r = await decide(provider, ask({ length: 'short', era: 'classic' }), nowhere, undefined, NOW, still);
+  assert.equal(r.results.length, 20);
   assert.deepEqual(r.relaxed, []);
   const f = calls[0].f;
   assert.deepEqual([f.genreIds, f.minMinutes, f.maxMinutes, f.from, f.to], [[35], 60, 100, undefined, '1999-12-31']);
@@ -43,7 +45,7 @@ test('answers become filters', async () => {
 
 test('either mixes films and shows, and scary shows use the exact keyword', async () => {
   const { provider, calls } = fake((k) => many(k, k, 5));
-  const r = await decide(provider, ask({ kind: 'any', mood: 'scare' }), nowhere, undefined, NOW);
+  const r = await decide(provider, ask({ kind: 'any', mood: 'scare' }), nowhere, undefined, NOW, still);
   assert.deepEqual(r.results.slice(0, 4).map((t) => t.kind), ['movie', 'show', 'movie', 'show']);
   assert.deepEqual(calls.find((c) => c.kind === 'show')!.f.keywordIds, [7]);
   assert.deepEqual(calls.find((c) => c.kind === 'movie')!.f.keywordIds, []);
@@ -52,7 +54,7 @@ test('either mixes films and shows, and scary shows use the exact keyword', asyn
 test('too few results lets go of length, then age, then services, and says so', async () => {
   const where = { region: 'US', providerIds: { movie: [8], show: [8] } };
   const { provider } = fake((k, f) => (f.providerIds.length ? many(k, 'mine', 2) : many(k, 'all', 12)));
-  const r = await decide(provider, ask({ length: 'long', era: 'new' }), where, undefined, NOW);
+  const r = await decide(provider, ask({ length: 'long', era: 'new' }), where, undefined, NOW, still);
   assert.deepEqual(r.relaxed, ['length', 'era', 'services']);
   // What was on their services stays in front, once.
   assert.deepEqual(r.results.slice(0, 3).map((t) => t.externalId), ['mine0', 'mine1', 'all0']);
@@ -60,8 +62,8 @@ test('too few results lets go of length, then age, then services, and says so', 
 });
 
 test('stops letting go as soon as there is enough', async () => {
-  const { provider } = fake((k, f) => many(k, f.minMinutes ? 'long' : 'any', f.minMinutes ? 1 : 9));
-  assert.deepEqual((await decide(provider, ask({ length: 'long', era: 'new' }), nowhere, undefined, NOW)).relaxed, ['length']);
+  const { provider } = fake((k, f) => many(k, f.minMinutes ? 'long' : 'any', f.minMinutes ? 1 : 20));
+  assert.deepEqual((await decide(provider, ask({ length: 'long', era: 'new' }), nowhere, undefined, NOW, still)).relaxed, ['length']);
 });
 
 test('a TMDB failure is an error, not an empty answer', async () => {
@@ -75,13 +77,14 @@ test('TMDB is asked for any of the genres, on the services, within the length', 
     url = u;
     return new Response(JSON.stringify({ results: [{ id: 1, title: 'Clue', genre_ids: [35], poster_path: '/c.jpg' }] }));
   });
-  const [t] = await tmdb.discoverForDecider('movie', { genreIds: [9648, 53], keywordIds: [], withoutGenreIds: [], withoutKeywordIds: [5, 6], providerIds: [8, 9], region: 'us', maxMinutes: 100, to: '1999-12-31', page: 1 });
+  const [t] = await tmdb.discoverForDecider('movie', { genreIds: [9648, 53], keywordIds: [], withoutGenreIds: [], withoutKeywordIds: [5, 6], providerIds: [8, 9], region: 'us', maxMinutes: 100, to: '1999-12-31', language: 'en', page: 1 });
   assert.deepEqual([t.name, t.genreIds], ['Clue', [35]]);
   const q = new URL(url).searchParams;
   assert.equal(q.get('with_genres'), '9648|53');
   assert.equal(q.get('with_watch_providers'), '8|9');
   assert.equal(q.get('without_keywords'), '5,6');
   assert.equal(q.get('without_genres'), null);
+  assert.equal(q.get('with_original_language'), 'en');
   assert.equal(q.get('watch_region'), 'US');
   assert.equal(q.get('with_runtime.lte'), '100');
   assert.equal(q.get('primary_release_date.lte'), '1999-12-31');
@@ -94,16 +97,48 @@ test('the app offers exactly the moods the server knows', () => {
 });
 
 test('films longer than asked for are dropped even when TMDB lists them', async () => {
-  const { provider } = fake((k) => many(k, 'a', 10), { a3: 114, a4: 95 });
-  const { results } = await decide(provider, ask({ length: 'short' }), nowhere, undefined, NOW);
-  assert.deepEqual(results.map((t) => t.externalId), ['a0', 'a1', 'a2', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9']);
+  const { provider } = fake((k) => many(k, 'a', 25), { a3: 114, a4: 95 });
+  const { results } = await decide(provider, ask({ length: 'short' }), nowhere, undefined, NOW, still);
+  assert.deepEqual(results.map((t) => t.externalId), many('movie', 'a', 25).map((t) => t.externalId).filter((id) => id !== 'a3'));
 });
 
 test('sexual titles are always left out, and romantic shows are live action', async () => {
   const { provider, calls } = fake((k) => many(k, k, 9));
-  await decide(provider, ask({ kind: 'show', mood: 'romance' }), nowhere, undefined, NOW);
+  await decide(provider, ask({ kind: 'show', mood: 'romance' }), nowhere, undefined, NOW, still);
   assert.equal(calls[0].f.withoutKeywordIds.length, 4);
   assert.deepEqual(calls[0].f.withoutGenreIds, [16]);
-  await decide(provider, ask({ kind: 'show', mood: 'laugh' }), nowhere, undefined, NOW);
+  await decide(provider, ask({ kind: 'show', mood: 'laugh' }), nowhere, undefined, NOW, still);
   assert.deepEqual(calls.at(-1)!.f.withoutGenreIds, []);
+});
+
+test('only English and the country\'s own language are asked for', async () => {
+  const languages = async (region: string) => {
+    const { provider, calls } = fake((k) => many(k, k, 20));
+    await decide(provider, ask({ kind: 'show', mood: 'guessing' }), { ...nowhere, region }, undefined, NOW);
+    return [...new Set(calls.map((c) => c.f.language))];
+  };
+  assert.deepEqual(await languages('US'), ['en']);
+  assert.deepEqual(await languages('MX'), ['en', 'es']);
+});
+
+test('the same answers bring another order and another page', async () => {
+  const run = async (random: () => number) => {
+    const { provider, calls } = fake((k) => many(k, k, 20));
+    const { results } = await decide(provider, ask({}), nowhere, undefined, NOW, random);
+    return { first: results[0].externalId, pages: calls.map((c) => c.f.page) };
+  };
+  const [a, b] = [await run(() => 0), await run(still)];
+  assert.notEqual(a.first, b.first);
+  assert.deepEqual([a.pages, b.pages], [[1, 2, 3], [1, 2, 5]]);
+});
+
+test('a title is checked against their services once, however much is let go', async () => {
+  const checked: string[] = [];
+  const { provider } = fake((k) => many(k, k, 5));
+  const check = async (_kind: TitleKind, titles: ProviderTitle[]) => {
+    checked.push(...titles.map((t) => t.externalId));
+    return titles;
+  };
+  await decide(provider, ask({ length: 'long', era: 'new' }), { region: 'US', providerIds: { movie: [8], show: [8] } }, check, NOW);
+  assert.equal(checked.length, 5);
 });
