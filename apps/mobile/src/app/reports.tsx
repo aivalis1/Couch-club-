@@ -11,6 +11,7 @@ import { timeAgo } from '@/lib/friendsApi';
 import { useIsOwner } from '@/lib/ownerApi';
 import { useOwnerReports, useResolveReport, type OwnerReport } from '@/lib/safetyApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 const KIND: Record<string, string> = { post: 'Post', comment: 'Comment', profile: 'Profile' };
 const REMOVE: Record<string, string> = { post: 'Take post down', comment: 'Delete comment', profile: 'Clear name and photo' };
@@ -45,11 +46,11 @@ export default function ReportsScreen() {
             <Text style={styles.muted}>
               {r.reason} · reported by {r.reporterName} · {timeAgo(r.createdAt)}
             </Text>
-            <View style={styles.actions}>
+            <FocusRow style={styles.actions}>
               {r.content ? <FocusButton label={REMOVE[r.kind] ?? 'Remove'} size="small" variant="danger" onPress={() => act(r, 'remove')} /> : null}
               <FocusButton label="Dismiss" size="small" onPress={() => act(r, 'dismiss')} />
               {r.authorId ? <FocusButton label="See profile" size="small" variant="ghost" onPress={() => router.push({ pathname: '/person', params: { id: r.authorId! } })} /> : null}
-            </View>
+            </FocusRow>
           </View>
         ))}
       </ScrollView>

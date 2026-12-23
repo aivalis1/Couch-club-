@@ -7,6 +7,7 @@ import { useFollows, useMyGames } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { GameCard, TeamBadge, openGame } from './GameCard';
 import { bigScreen, realTV } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 const pad = isTV ? spacing.xl : spacing.md;
@@ -41,12 +42,12 @@ export function SportsSection({ showUpcoming }: { showUpcoming: boolean }) {
           </ScrollView>
         </>
       ) : null}
-      <View style={styles.headRow}>
+      <FocusRow style={styles.headRow}>
         <Text style={styles.title}>Your teams</Text>
         <Pressable onPress={() => router.push('/teams')} hitSlop={8}>
           <Text style={styles.link}>Add more teams</Text>
         </Pressable>
-      </View>
+      </FocusRow>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
         {teams.map((t) => (
           <Pressable key={t.externalId} accessibilityRole="button" onPress={() => openTeam(t)} style={styles.team}>

@@ -11,6 +11,7 @@ import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { REPORT_REASONS, useSafetyActions, type ReportKind } from '@/lib/safetyApi';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 const WHAT: Record<ReportKind, string> = { post: 'post', comment: 'comment', profile: 'profile', message: 'message' };
 
@@ -57,11 +58,11 @@ export default function ReportScreen() {
           <>
             <Text style={styles.title}>What's wrong with this {WHAT[kind]}?</Text>
             <Text style={styles.muted}>Only the Couch Club team sees your report. {params.name ? `${params.name} isn't told who reported it.` : ''}</Text>
-            <View style={styles.reasons}>
+            <FocusRow style={styles.reasons}>
               {REPORT_REASONS.map((r) => (
                 <FocusButton key={r} label={r} size="small" variant={reason === r ? 'primary' : 'secondary'} onPress={() => setReason(r)} />
               ))}
-            </View>
+            </FocusRow>
             <TextField value={details} onChangeText={setDetails} placeholder="Anything else we should know (optional)" maxLength={400} multiline />
             <FocusButton label="Send report" variant="primary" disabled={!reason} busy={actions.report.isPending} onPress={send} style={styles.left} />
           </>

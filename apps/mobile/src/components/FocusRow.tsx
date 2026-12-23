@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Platform,
   View,
+  type AccessibilityRole,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -15,13 +16,15 @@ import { FocusGuide } from '@/components/FocusGuide';
 export function FocusRow({
   children,
   style,
+  accessibilityRole,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  accessibilityRole?: AccessibilityRole;
 }) {
-  if (!Platform.isTV) return <View style={style}>{children}</View>;
+  if (!Platform.isTV) return <View style={style} accessibilityRole={accessibilityRole}>{children}</View>;
   return (
-    <FocusGuide autoFocus style={style}>
+    <FocusGuide autoFocus style={style} accessibilityRole={accessibilityRole}>
       {children}
     </FocusGuide>
   );

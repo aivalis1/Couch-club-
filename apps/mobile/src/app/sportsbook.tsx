@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { bigScreen } from '@/lib/layout';
 import { NO_BETTING, RESPONSIBLE_GAMING, SPORTSBOOKS, sportsbookById, useSetSportsbook, useSportsbook } from '@/lib/sportsbooks';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -33,11 +34,11 @@ export default function SportsbookScreen() {
           Pick the sportsbook you use. Games that haven’t finished get a Place a bet button that opens it. There’s nothing to log in to here: you bet in the
           sportsbook’s own app, and only you can see which one you picked.
         </Text>
-        <View style={styles.chips}>
+        <FocusRow style={styles.chips}>
           {SPORTSBOOKS.map((b) => (
             <Chip key={b.id} label={b.name} on={current === b.id} onPress={() => set.mutate(current === b.id ? null : b.id)} />
           ))}
-        </View>
+        </FocusRow>
         <Chip label="Don’t show betting" on={current === NO_BETTING} onPress={() => set.mutate(current === NO_BETTING ? null : NO_BETTING)} />
         {!session ? <Notice text="Sign in to link a betting app." tone="error" /> : null}
         {set.isError ? <Notice text={errorText(set.error)} tone="error" /> : null}

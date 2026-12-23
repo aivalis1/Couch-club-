@@ -1,9 +1,10 @@
 import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref } from 'react';
-import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
+import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, type FlatListProps, type ScrollViewInstance } from 'react-native';
 
 import { Pressable } from '@/components/TvPressable';
 import { colors, spacing, themed } from '@/lib/theme';
 import { FocusGuide } from '@/components/FocusGuide';
+import { FocusRow } from '@/components/FocusRow';
 
 /**
  * On a TV the remote scrolls a page only by moving between things it can
@@ -26,11 +27,12 @@ import { FocusGuide } from '@/components/FocusGuide';
  */
 function BackToTop({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.end}>
+    // As wide as the page, so moving down from a button at either side lands here.
+    <FocusRow style={styles.end}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to top" onPress={onPress} style={styles.button}>
         <Text style={styles.text}>↑ Back to top</Text>
       </Pressable>
-    </View>
+    </FocusRow>
   );
 }
 

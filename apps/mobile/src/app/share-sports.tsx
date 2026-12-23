@@ -18,6 +18,7 @@ import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, useMyGames, useTeamSearch, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { bigScreen } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -98,10 +99,10 @@ export default function ShareSportsScreen() {
           ) : null}
 
           <Text style={styles.label}>Who can see it</Text>
-          <View style={styles.audience}>
+          <FocusRow style={styles.audience}>
             <Audience icon="people" label="Friends only" help="Only your friends" on={!isPublic} onPress={() => setIsPublic(false)} />
             <Audience icon="globe-outline" label="Public" help="Everyone on Couch Club" on={isPublic} onPress={() => setIsPublic(true)} />
-          </View>
+          </FocusRow>
 
           <TextField value={headline} onChangeText={setHeadline} placeholder="Title (optional)" maxLength={80} />
           <TextField
