@@ -9,6 +9,14 @@
 // which the TV signs in without. The same switch builds the Android TV app for
 // Fire TV and Google TV, under its own package name (app.couchclub.tv), so it
 // lists in the Amazon Appstore apart from any Android phone app.
+//
+// The TV app has its own version number, TV_VERSION. Raise it, not the one in
+// app.json, for a TV release: over-the-air updates only reach iPhones whose
+// version matches app.json, so raising that without a new iPhone app would cut
+// every iPhone off from updates. TVs get no over-the-air updates at all, so
+// each TV change needs a new build, and after a release Apple takes only a
+// higher number.
+const TV_VERSION = '1.0.3';
 const isTV = process.env.EXPO_TV === '1' || process.env.EXPO_TV === 'true';
 
 const tvImages = {
@@ -37,6 +45,7 @@ module.exports = ({ config }) => ({
   ...config,
   ...(isTV
     ? {
+        version: TV_VERSION,
         ios: { ...config.ios, bundleIdentifier: 'app.couchclub.tv', usesAppleSignIn: false, supportsTablet: false },
         // Fire TV and Google TV. A TV has no photos to pick from, so the photo
         // permission the phone asks for is left out.

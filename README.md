@@ -160,6 +160,8 @@ Message emails work like most chat apps: nothing goes out when a message is sent
 
 `expo-updates` is set up with the runtime following the app version (now 1.0.1), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
 
+This is for iPhones only. The Apple TV and Fire TV apps have over-the-air updates turned off, so every TV change needs a new build (`npm run tv:build`). The TV app's version is `TV_VERSION` in `apps/mobile/app.config.js`; raise it after each App Store release.
+
 ## Owner page
 
 An owner-only back office, like the Owner tab on Unbuilt. On the owner's account, Profile shows an **Owner** card that opens it.
