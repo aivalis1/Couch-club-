@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { decide, type DecideAnswers, type DecideFilter, type DecideProvider, MOOD_RULES, parseDecideRequest } from './decide.ts';
+import { TmdbProvider } from './providers/tmdb.ts';
+import type { ProviderTitle, TitleKind } from './providers/types.ts';
+
+const NOW = Date.parse('2026-12-22T00:00:00Z');
+const many = (kind: TitleKind, prefix: string, n: number): ProviderTitle[] =>
+  Array.from({ length: n }, (_, i) => ({ provider: 'tmdb', externalId: `${prefix}${i}`, kind, name: `${prefix}${i}`, genres: [], popularity: 0, posterPath: '/p.jpg' }));
+
+function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[], lengths: Record<string, number> = {}) {
+  const calls: { kind: TitleKind; f: DecideFilter }[] = [];
+  const provider: DecideProvider = {
+    searchKeywords: async (q) => [{ id: 7, name: q }, { id: 8, name: `${q} comedy` }],
+    discoverForDecider: async (kind, f) => {
+      calls.push({ kind, f });
+      return f.page === 1 ? answer(kind, f) : [];
+    },
+    getTitle: async (kind, id) => ({ ...many(kind, id, 1)[0], externalId: id, runtimeMinutes: lengths[id] }),
+  };
+  return { provider, calls };
+}
+const nowhere = { region: 'US', providerIds: { movie: [], show: [] } };
+const ask = (a: Partial<DecideAnswers>): DecideAnswers => ({ kind: 'movie', mood: 'laugh', length: 'any', era: 'any', ...a });
+
+test('parseDecideRequest needs a known mood and falls back to any', () => {
+  assert.deepEqual(parseDecideRequest({ kind: 'movie', mood: 'scare', length: 'short', era: 'new' }), { kind: 'movie', mood: 'scare', length: 'short', era: 'new' });
+  assert.deepEqual(parseDecideRequest({ kind: 'x', mood: 'laugh', length: 3 }), { kind: 'any', mood: 'laugh', length: 'any', era: 'any' });
+  assert.equal(parseDecideRequest({ mood: 'constructor' }), undefined);
+  assert.equal(parseDecideRequest(null), undefined);
+});
+
+test('answers become filters', async () => {
+  const { provider, calls } = fake((k) => many(k, 'a', 10));
+  const r = await decide(provider, ask({ length: 'short', era: 'classic' }), nowhere, undefined, NOW);
+  assert.equal(r.results.length, 10);
+  assert.deepEqual(r.relaxed, []);
+  const f = calls[0].f;
+  assert.deepEqual([f.genreIds, f.minMinutes, f.maxMinutes, f.from, f.to], [[35], 60, 100, undefined, '1999-12-31']);
+});
+
+test('either mixes films and shows, and scary shows use the exact keyword', async () => {
+  const { provider, calls } = fake((k) => many(k, k, 5));
+  const r = await decide(provider, ask({ kind: 'any', mood: 'scare' }), nowhere, undefined, NOW);
+  assert.deepEqual(r.results.slice(0, 4).map((t) => t.kind), ['movie', 'show', 'movie', 'show']);
+  assert.deepEqual(calls.find((c) => c.kind === 'show')!.f.keywordIds, [7]);
+  assert.deepEqual(calls.find((c) => c.kind === 'movie')!.f.keywordIds, []);
+});
+
+test('too few results lets go of length, then age, then services, and says so', async () => {
+  const where = { region: 'US', providerIds: { movie: [8], show: [8] } };
+  const { provider } = fake((k, f) => (f.providerIds.length ? many(k, 'mine', 2) : many(k, 'all', 12)));
+  const r = await decide(provider, ask({ length: 'long', era: 'new' }), where, undefined, NOW);
+  assert.deepEqual(r.relaxed, ['length', 'era', 'services']);
+  // What was on their services stays in front, once.
+  assert.deepEqual(r.results.slice(0, 3).map((t) => t.externalId), ['mine0', 'mine1', 'all0']);
+  assert.equal(r.results.length, 14);
+});
+
+test('stops letting go as soon as there is enough', async () => {
+  const { provider } = fake((k, f) => many(k, f.minMinutes ? 'long' : 'any', f.minMinutes ? 1 : 9));
+  assert.deepEqual((await decide(provider, ask({ length: 'long', era: 'new' }), nowhere, undefined, NOW)).relaxed, ['length']);
+});
+
+test('a TMDB failure is an error, not an empty answer', async () => {
+  const provider: DecideProvider = { searchKeywords: async () => [], discoverForDecider: async () => Promise.reject(new Error('down')), getTitle: async () => Promise.reject(new Error('down')) };
+  await assert.rejects(decide(provider, ask({}), nowhere));
+});
+
+test('TMDB is asked for any of the genres, on the services, within the length', async () => {
+  let url = '';
+  const tmdb = new TmdbProvider('tok', async (u) => {
+    url = u;
+    return new Response(JSON.stringify({ results: [{ id: 1, title: 'Clue', genre_ids: [35], poster_path: '/c.jpg' }] }));
+  });
+  const [t] = await tmdb.discoverForDecider('movie', { genreIds: [9648, 53], keywordIds: [], withoutGenreIds: [], withoutKeywordIds: [5, 6], providerIds: [8, 9], region: 'us', maxMinutes: 100, to: '1999-12-31', page: 1 });
+  assert.deepEqual([t.name, t.genreIds], ['Clue', [35]]);
+  const q = new URL(url).searchParams;
+  assert.equal(q.get('with_genres'), '9648|53');
+  assert.equal(q.get('with_watch_providers'), '8|9');
+  assert.equal(q.get('without_keywords'), '5,6');
+  assert.equal(q.get('without_genres'), null);
+  assert.equal(q.get('watch_region'), 'US');
+  assert.equal(q.get('with_runtime.lte'), '100');
+  assert.equal(q.get('primary_release_date.lte'), '1999-12-31');
+});
+
+test('the app offers exactly the moods the server knows', () => {
+  const app = readFileSync(new URL('../../../apps/mobile/src/lib/decide.ts', import.meta.url), 'utf8');
+  const list = app.slice(app.indexOf('export const MOODS'), app.indexOf('export type Question'));
+  assert.deepEqual([...list.matchAll(/value: '(\w+)'/g)].map((m) => m[1]), Object.keys(MOOD_RULES));
+});
+
+test('films longer than asked for are dropped even when TMDB lists them', async () => {
+  const { provider } = fake((k) => many(k, 'a', 10), { a3: 114, a4: 95 });
+  const { results } = await decide(provider, ask({ length: 'short' }), nowhere, undefined, NOW);
+  assert.deepEqual(results.map((t) => t.externalId), ['a0', 'a1', 'a2', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9']);
+});
+
+test('sexual titles are always left out, and romantic shows are live action', async () => {
+  const { provider, calls } = fake((k) => many(k, k, 9));
+  await decide(provider, ask({ kind: 'show', mood: 'romance' }), nowhere, undefined, NOW);
+  assert.equal(calls[0].f.withoutKeywordIds.length, 4);
+  assert.deepEqual(calls[0].f.withoutGenreIds, [16]);
+  await decide(provider, ask({ kind: 'show', mood: 'laugh' }), nowhere, undefined, NOW);
+  assert.deepEqual(calls.at(-1)!.f.withoutGenreIds, []);
+});

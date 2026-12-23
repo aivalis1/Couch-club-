@@ -18,6 +18,8 @@ interface Props {
   /** A tick in the corner, for pickers. */
   ticked?: boolean;
   showName?: boolean;
+  /** Takes the remote's focus when it appears (TV). */
+  preferFocus?: boolean;
   /** Just out, or a new pick for its row: a small label in the corner. */
   tag?: PosterTag;
 }
@@ -25,7 +27,7 @@ interface Props {
 const TAG_LABEL: Record<PosterTag, string> = { out: 'Just out', new: 'New pick' };
 
 /** A poster for a TMDB title. Falls back to the name on a plain card. */
-export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showName, tag }: Props) {
+export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showName, tag, preferFocus }: Props) {
   const [focused, setFocused] = useState(false);
   const memory = useTVFocusMemory();
   const uri = pickPoster(title, isTV ? 'w342' : 'w185');
@@ -42,6 +44,8 @@ export function PickPoster({ title, onPress, width = PICK_WIDTH, ticked, showNam
         memory.noteFocus();
       }}
       onBlur={() => setFocused(false)}
+      hasTVPreferredFocus={preferFocus}
+      {...({ dataSet: preferFocus ? { tvPreferred: 'true' } : undefined } as object)}
       {...(realTV ? ({ scrollSnapAlign: 'center' } as object) : {})}
       style={[styles.tile, { width }, focused && styles.focused]}
     >

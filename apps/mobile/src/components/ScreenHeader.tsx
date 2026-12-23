@@ -10,7 +10,7 @@ import { FocusGuide } from '@/components/FocusGuide';
 const isTV = bigScreen;
 
 /** Back button, title and optional actions for screens below the home board. */
-export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function ScreenHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; /** Instead of leaving the screen, for screens with steps. */ onBack?: () => void }) {
   // On a TV the whole header is one focus area, so moving up from anywhere on
   // the page below lands on Back, even when nothing sits straight above.
   const Row = realTV ? FocusGuide : View;
@@ -21,7 +21,7 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
         label="‹ Back"
         variant="ghost"
         size="small"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
       />
       <View style={styles.titles}>
         <Text style={styles.title} numberOfLines={1} accessibilityRole="header">

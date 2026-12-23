@@ -140,6 +140,8 @@ export default function Watch() {
           </View>
         ) : null}
 
+        {configured ? <DecideCard /> : null}
+
         {/* Live sports rows first: what's on now can't wait. Everyone gets one, until they make their own. */}
         {visible.filter((row) => row.live).map((row) => (
           <LiveSportsRow key={row.id} row={row} showCategory={active === 'all'} />
@@ -292,6 +294,22 @@ function Hero({ rows, header, topInset, onFocusTop }: { rows: WatchRow[]; header
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** The way in to "What to watch?": a few quick questions that end in one pick. */
+function DecideCard() {
+  return (
+    <FocusRow style={[styles.pad, styles.decideWrap]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="What to watch? Answer a few quick questions and get one pick" onPress={() => router.push('/decide')} style={[styles.decide, depth.card]}>
+        <Ionicons name="dice-outline" size={isTV ? 40 : 28} color={colors.accent} />
+        <View style={styles.decideText}>
+          <Text style={styles.decideTitle}>Can't decide what to watch?</Text>
+          <Text style={styles.decideWhy}>A few quick questions, then one pick for tonight</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={isTV ? 30 : 20} color={colors.textMuted} />
+      </Pressable>
+    </FocusRow>
+  );
 }
 
 /** A small pill with an icon and a word, so it says what it does. */
@@ -748,6 +766,21 @@ const styles = themed(() => ({
   body: { paddingBottom: spacing.xl * 2 },
   pad: { paddingHorizontal: pad },
   chips: { paddingHorizontal: pad, paddingTop: spacing.sm },
+  decideWrap: { marginTop: spacing.lg },
+  decide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: isTV ? spacing.lg : spacing.md,
+    paddingVertical: isTV ? 20 : 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  decideText: { flex: 1 },
+  decideTitle: { color: colors.text, fontSize: isTV ? 26 : 17, fontWeight: '700' },
+  decideWhy: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: 2 },
   spinner: { marginTop: spacing.xl },
   empty: { padding: pad, paddingTop: spacing.xl, maxWidth: 640 },
   emptyTitle: {
