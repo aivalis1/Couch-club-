@@ -99,7 +99,12 @@ test('requests are validated', () => {
     round: 0,
     day: undefined,
     friendLoved: [],
+    name: undefined,
+    chip: undefined,
   });
+  const named = parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], name: ' Nature ', chip: 7 });
+  assert.equal(named?.name, 'Nature');
+  assert.equal(named?.chip, undefined);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: '2026-12-17' })?.day, '2026-12-17');
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], day: 'tomorrow' })?.day, undefined);
   assert.equal(parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], round: 999 })?.round, 20);

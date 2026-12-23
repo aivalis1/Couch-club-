@@ -134,6 +134,14 @@ export function pickTrailer(videos: TmdbVideo[]): string | undefined {
     .sort((a, b) => rank(a) - rank(b))[0]?.key;
 }
 
+/** A film's keywords come as `keywords`, a show's as `results`. */
+interface TmdbKeywords {
+  keywords?: Keyword[];
+  results?: Keyword[];
+}
+
+const keywordNames = (k?: TmdbKeywords) => (k?.keywords ?? k?.results ?? []).map((w) => w.name.toLowerCase());
+
 type ProvidersByType = Record<string, { provider_name: string }[] | string>;
 
 function offersFor(byType: ProvidersByType | undefined, country: string): ProviderOffer[] {
@@ -386,17 +394,39 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 
+  async titleKeywords(kind: TitleKind, externalId: string): Promise<string[]> {
+    return keywordNames((await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/keywords`)) as TmdbKeywords);
+  }
+
+  /** For filling a row on a topic. A low vote minimum, as most documentaries have few votes. */
+  async discoverTopic(kind: TitleKind, keywordIds: number[], genreIds: number[], page = 1): Promise<ProviderTitle[]> {
+    if (!keywordIds.length) return [];
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      'vote_count.gte': '10',
+      'vote_average.gte': '6',
+      page: String(Math.max(1, Math.floor(page))),
+      with_keywords: keywordIds.join('|'),
+    });
+    if (genreIds.length) params.set('with_genres', genreIds.join(','));
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
   async getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails> {
     const data = (await this.get(
-      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers`,
+      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers,keywords`,
     )) as TmdbResult & {
       videos?: { results?: TmdbVideo[] };
+      keywords?: TmdbKeywords;
       'watch/providers'?: { results?: Record<string, ProvidersByType> };
     };
     const byCountry = data['watch/providers']?.results ?? {};
     const local = byCountry[country.toUpperCase()];
     return {
       ...normalizeTmdbTitle(data, kind),
+      keywords: keywordNames(data.keywords),
       trailerKey: pickTrailer(data.videos?.results ?? []),
       watchLink: typeof local?.link === 'string' ? local.link : undefined,
       offers: [...offersFor(local, country), ...greekOffers(data, byCountry, country)],
