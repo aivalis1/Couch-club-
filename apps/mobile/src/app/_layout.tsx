@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { bigScreen } from '@/lib/layout';
+import { appleTV, bigScreen } from '@/lib/layout';
 import { watchAppFocus } from '@/lib/appFocus';
 import { AuthProvider, authRedirect, useAuth } from '@/lib/auth';
 import { rememberReturnTo, takeReturnTo } from '@/lib/returnTo';
@@ -15,9 +15,12 @@ import { usePushNotifications } from '@/lib/push';
 import { TvStack } from '@/components/TvStack';
 import { TvScale } from '@/components/TvScale';
 
-// The native screen stack closes the app on the Apple TV, so the TV uses a
-// plain one with the same screens.
-const AppStack = (Platform.isTV ? TvStack : Stack) as typeof Stack;
+// The native screen stack closes the app on the Apple TV, so the Apple TV uses
+// a plain one with the same screens. The Fire TV and Google TV keep the native
+// stack: there a screen underneath is taken off the page, so the remote can't
+// wander onto it. In the plain stack it is only see-through, and Android's
+// remote still moves onto its buttons.
+const AppStack = (appleTV ? TvStack : Stack) as typeof Stack;
 
 // Closes the Google sign-in popup when the app runs on the web.
 if (!Platform.isTV) (require('expo-web-browser') as typeof import('expo-web-browser')).maybeCompleteAuthSession();
