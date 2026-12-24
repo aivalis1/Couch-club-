@@ -161,7 +161,7 @@ Message emails work like most chat apps: nothing goes out when a message is sent
 
 ## Over-the-air updates
 
-`expo-updates` is set up with the runtime following the app version (now 1.0.1), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
+`expo-updates` is set up with the runtime following the app version (now 1.0.3), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build. An update only reaches iPhones on the same version, so until people have moved on, publish it for the versions before this one too.
 
 This is for iPhones only. The Apple TV and Fire TV apps have over-the-air updates turned off, so every TV change needs a new build (`npm run tv:build`). The TV app's version is `TV_VERSION` in `apps/mobile/app.config.js`; raise it after each App Store release.
 
