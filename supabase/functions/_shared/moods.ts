@@ -1,5 +1,6 @@
 // Search by what a show is like, not by its name: "murder mystery",
 // "funny sci-fi", "scary movies". Kept free of Deno and HTTP so it can be tested.
+import { languagesFor, namedLanguages } from './languages.ts';
 import type { Keyword, ProviderTitle, TitleKind } from './providers/types.ts';
 
 /** What a mood search filters on, for one kind. Genres must all match; any one keyword is enough. */
@@ -7,6 +8,8 @@ export interface DiscoverFilter {
   genreIds: number[];
   keywordIds: number[];
   page?: number;
+  /** Only titles first made in this language, like "en". */
+  language?: string;
 }
 
 export interface MoodProvider {
@@ -163,6 +166,8 @@ export async function moodSearch(provider: MoodProvider, raw: string, limit = 20
   const kw = await keywordIds(provider, mood.words);
   if (!mood.genres.length && !kw.ids.length) return NONE;
 
+  const named = namedLanguages(raw);
+  const languages: (string | undefined)[] = named === 'any' ? [undefined] : (named ?? languagesFor('US'));
   const extraKeywords = new Map<string, number[]>();
   const forKind = async (kind: TitleKind): Promise<ProviderTitle[]> => {
     if (mood.only && mood.only !== kind) return [];
@@ -176,7 +181,13 @@ export async function moodSearch(provider: MoodProvider, raw: string, limit = 20
       keywords = [...keywords, ...(extraKeywords.get(key) ?? [])];
     }
     if (!genreIds.length && !keywords.length) return [];
-    const run = (filter: DiscoverFilter) => provider.discover(kind, filter).catch(() => [] as ProviderTitle[]);
+    // English unless the search asks for something else, as popularity is worldwide.
+    const run = async (filter: DiscoverFilter) => {
+      const lists = await Promise.all(
+        languages.map((language) => provider.discover(kind, language ? { ...filter, language } : filter).catch(() => [] as ProviderTitle[])),
+      );
+      return lists.length > 1 ? lists.flat().sort((a, b) => b.popularity - a.popularity) : lists[0];
+    };
     let found = await run({ genreIds, keywordIds: keywords });
     if (found.length < 4 && genreIds.length && keywords.length) {
       const wider = await run({ genreIds: [], keywordIds: keywords });

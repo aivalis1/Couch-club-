@@ -1,6 +1,7 @@
 // "What to watch?": turns the answers to a few quick questions (movie or
 // show, mood, how long, how new) into titles to choose from. Kept free of Deno
 // and HTTP so it can be tested.
+import { languagesFor } from './languages.ts';
 import type { Keyword, ProviderTitle, TitleKind } from './providers/types.ts';
 
 const KINDS = ['movie', 'show', 'any'] as const;
@@ -108,14 +109,6 @@ function dates(era: DecideAnswers['era'], now: number): Pick<DecideFilter, 'from
 export const ENOUGH = 20;
 /** The most titles sent back. */
 const MOST = 60;
-// TMDB's popularity is worldwide, so a list sorted by it can be nearly all
-// Korean dramas or Japanese animation. Only titles made in English, or in the
-// country's own language, are picked.
-const COUNTRY_LANGUAGE: Record<string, string> = {
-  AR: 'es', AT: 'de', BR: 'pt', CL: 'es', CO: 'es', CY: 'el', DE: 'de', DK: 'da', ES: 'es', FI: 'fi', FR: 'fr', GR: 'el',
-  IN: 'hi', IT: 'it', JP: 'ja', KR: 'ko', MX: 'es', NL: 'nl', NO: 'no', PL: 'pl', PT: 'pt', SE: 'sv', TR: 'tr',
-};
-export const languagesFor = (region: string): string[] => ['en', ...(COUNTRY_LANGUAGE[region.toUpperCase()] ? [COUNTRY_LANGUAGE[region.toUpperCase()]] : [])];
 
 const keyOf = (t: ProviderTitle) => `${t.kind}:${t.externalId}`;
 

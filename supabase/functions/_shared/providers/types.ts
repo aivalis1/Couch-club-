@@ -20,6 +20,8 @@ export interface ProviderTitle {
   genres: string[];
   /** TMDB genre ids, for keeping a row's picks on its theme. */
   genreIds?: number[];
+  /** The language it was first made in, like "en" or "ko". */
+  language?: string;
   runtimeMinutes?: number;
   popularity: number;
 }
@@ -63,8 +65,8 @@ export interface DiscoveryProvider {
   getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails>;
   /** One title's keywords. */
   titleKeywords?(kind: TitleKind, externalId: string): Promise<string[]>;
-  /** Popular titles with any of the keywords and all of the genres. */
-  discoverTopic?(kind: TitleKind, keywordIds: number[], genreIds: number[], page?: number): Promise<ProviderTitle[]>;
+  /** Popular titles with any of the keywords and all of the genres, first made in the language if there is one. */
+  discoverTopic?(kind: TitleKind, keywordIds: number[], genreIds: number[], page?: number, language?: string): Promise<ProviderTitle[]>;
 }
 
 export interface AvailabilityProvider {

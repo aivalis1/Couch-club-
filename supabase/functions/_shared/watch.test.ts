@@ -101,6 +101,7 @@ test('requests are validated', () => {
     friendLoved: [],
     name: undefined,
     chip: undefined,
+    country: 'US',
   });
   const named = parseSuggestionsRequest({ seeds: [{ kind: 'show', externalId: '1' }], name: ' Nature ', chip: 7 });
   assert.equal(named?.name, 'Nature');
@@ -113,9 +114,9 @@ test('requests are validated', () => {
   assert.deepEqual(parseTrendingPage({ kind: 'movie', page: 3 }), { kind: 'movie', page: 3 });
   assert.deepEqual(parseTrendingPage({ kind: 'show', page: 500 }), { kind: 'show', page: 20 });
   assert.equal(parseStartersRequest({ theme: ' a ' }), undefined);
-  assert.deepEqual(parseStartersRequest({ theme: '  Murder   mysteries ' }), { theme: 'Murder mysteries', page: 1 });
-  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 3 }), { theme: 'Heists', page: 3 });
-  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 99 }), { theme: 'Heists', page: 10 });
+  assert.deepEqual(parseStartersRequest({ theme: '  Murder   mysteries ' }), { theme: 'Murder mysteries', page: 1, country: 'US' });
+  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 3 }), { theme: 'Heists', page: 3, country: 'US' });
+  assert.deepEqual(parseStartersRequest({ theme: 'Heists', page: 99 }), { theme: 'Heists', page: 10, country: 'US' });
   assert.deepEqual(parseDetailsRequest({ kind: 'movie', externalId: '7', country: 'gb' }), { kind: 'movie', externalId: '7', country: 'GB' });
   assert.equal(parseDetailsRequest({ kind: 'movie', externalId: '../x' }), undefined);
 });
