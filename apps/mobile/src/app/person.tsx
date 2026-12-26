@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView as RNScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -229,9 +229,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function PosterRow({ children }: { children: React.ReactNode }) {
   return (
     <FocusRow>
-      <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
         {children}
-      </RNScrollView>
+      </ScrollView>
     </FocusRow>
   );
 }

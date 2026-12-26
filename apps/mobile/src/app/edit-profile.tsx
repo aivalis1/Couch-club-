@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView as RNScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -112,7 +112,7 @@ export default function EditProfileScreen() {
 
           <Text style={styles.label}>Favorite shows · up to {MAX_FAVORITES}</Text>
           <FocusRow>
-            <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
               {favorites.map((t) => (
                 <View key={refKey(t)} style={styles.favorite}>
                   <PickPoster title={t} width={isTV ? 140 : 84} onPress={() => removeFavorite(t)} />
@@ -124,7 +124,7 @@ export default function EditProfileScreen() {
                   <Text style={styles.addPlus}>+</Text>
                 </Pressable>
               ) : null}
-            </RNScrollView>
+            </ScrollView>
           </FocusRow>
 
           {adding ? (
