@@ -97,7 +97,7 @@ export default function PersonScreen() {
             </View>
 
             <View style={styles.body}>
-              <FocusRow style={styles.actions}>
+              <FocusRow style={styles.actions} hasFocusable={!blocked}>
                 {mine ? (
                   <>
                     <FocusButton label="Edit profile" size="small" variant="primary" onPress={() => router.push('/edit-profile')} />

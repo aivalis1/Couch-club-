@@ -11,7 +11,6 @@ import { openFirst } from '@/lib/openWatch';
 import type { Fixture } from '@/lib/sportsApi';
 import { NO_BETTING, RESPONSIBLE_GAMING, canBet, formatOdds, sportsbookById, useBetLink, useSportsbook, type GameOdds } from '@/lib/sportsbooks';
 import { colors, spacing, themed } from '@/lib/theme';
-import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -80,11 +79,12 @@ function Odds({ odds, game }: { odds: GameOdds; game: Fixture }) {
   return (
     <View style={styles.odds} accessibilityLabel={`Odds from ${odds.book}`}>
       <Text style={styles.label}>ODDS TO WIN · {odds.book.toUpperCase()}</Text>
-      <FocusRow style={styles.cells}>
+      {/* Plain text, not a focus row: the remote has nothing to land on here, and a focus row would stop it moving down. */}
+      <View style={styles.cells}>
         {cell(game.homeTeamName, odds.home)}
         {odds.draw !== undefined ? cell('Draw', odds.draw) : null}
         {cell(game.awayTeamName, odds.away)}
-      </FocusRow>
+      </View>
     </View>
   );
 }
