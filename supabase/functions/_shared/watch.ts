@@ -196,7 +196,7 @@ async function topicPool(
 ): Promise<Scored[]> {
   // Only telling genres hold here: the topic says more than Comedy or Drama do.
   // A row named for a genre goes by that genre: two documentaries about comedians don't make Comedy a documentary row.
-  const byGenre = topics.some((t) => t.genre) && topics.every((t) => t.genre);
+  const byGenre = topics.some((t) => t.genre) && topics.every((t) => t.genre && !t.keepsTheme);
   const telling = (kind: TitleKind): number[] => {
     if (byGenre) return [];
     const rule = theme[kind];

@@ -1,6 +1,6 @@
 // Search by what a show is like, not by its name: "murder mystery",
 // "funny sci-fi", "scary movies". Kept free of Deno and HTTP so it can be tested.
-import { languagesFor, namedLanguages } from './languages.ts';
+import { inLanguages, languagesFor, namedLanguages } from './languages.ts';
 import type { Keyword, ProviderTitle, TitleKind } from './providers/types.ts';
 
 /** What a mood search filters on, for one kind. Genres must all match; any one keyword is enough. */
@@ -184,7 +184,12 @@ export async function moodSearch(provider: MoodProvider, raw: string, limit = 20
     // English unless the search asks for something else, as popularity is worldwide.
     const run = async (filter: DiscoverFilter) => {
       const lists = await Promise.all(
-        languages.map((language) => provider.discover(kind, language ? { ...filter, language } : filter).catch(() => [] as ProviderTitle[])),
+        languages.map((language) =>
+          provider
+            .discover(kind, language ? { ...filter, language } : filter)
+            .then((l) => l.filter((t) => inLanguages(t, language ? [language] : undefined)))
+            .catch(() => [] as ProviderTitle[]),
+        ),
       );
       return lists.length > 1 ? lists.flat().sort((a, b) => b.popularity - a.popularity) : lists[0];
     };

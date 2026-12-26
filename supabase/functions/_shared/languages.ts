@@ -43,15 +43,15 @@ export function namedLanguages(name = ''): string[] | 'any' | undefined {
 
 /**
  * The languages a row's picks come in: the ones its name asks for, otherwise
- * the person's own. Any language at least a third of the row's loved titles
- * are in counts too. Undefined means every language.
+ * the person's own. A language most of the row's loved titles are in counts
+ * too; one or two aren't enough to fill the row with it. Undefined means every language.
  */
 export function rowLanguages(name: string | undefined, country: string, seeds: Pick<ProviderTitle, 'language'>[] = []): string[] | undefined {
   const named = namedLanguages(name);
   if (named === 'any') return undefined;
   const counts = new Map<string, number>();
   for (const { language } of seeds) if (language) counts.set(language, (counts.get(language) ?? 0) + 1);
-  const loved = [...counts].filter(([, n]) => n * 3 >= seeds.length).map(([l]) => l);
+  const loved = [...counts].filter(([, n]) => n * 2 > seeds.length).map(([l]) => l);
   return [...new Set([...(named ?? languagesFor(country)), ...loved])];
 }
 

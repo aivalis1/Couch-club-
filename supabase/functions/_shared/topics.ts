@@ -22,6 +22,8 @@ export interface Topic {
    * that's missing has no such genre on TMDB and goes by the words above.
    */
   genre?: Partial<Record<TitleKind, number>>;
+  /** The genres the loved titles share still hold, so a row of cartoons for a toddler stays cartoons. */
+  keepsTheme?: boolean;
 }
 
 // Order matters: World War II comes before war, and covers it.
@@ -178,6 +180,15 @@ export const TOPICS: Topic[] = [
     text: /\b(animated|animations?|anime|cartoons?)\b/i,
     search: [],
     genre: { movie: 16, show: 16 },
+  },
+  {
+    id: 'kids',
+    named: /\b(kids?|kid's|children|children's|toddlers?|preschool)\b/i,
+    keyword: /\b(kids?|children|preschool)\b/i,
+    text: /\b(kids?|children|preschool)\b/i,
+    search: [],
+    genre: { movie: 10751, show: 10762 },
+    keepsTheme: true,
   },
   {
     id: 'documentary',

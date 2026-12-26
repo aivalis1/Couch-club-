@@ -417,6 +417,8 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     if (keywordIds.length) params.set('with_keywords', keywordIds.join('|'));
     if (language) params.set('with_original_language', language);
     if (genreIds.length) params.set('with_genres', genreIds.join(','));
+    // Late-night and news shows are tagged Comedy too.
+    if (kind === 'show' && !keywordIds.length) params.set('without_genres', '10763,10767');
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
