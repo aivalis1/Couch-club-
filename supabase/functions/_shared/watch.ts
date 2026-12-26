@@ -1,6 +1,7 @@
 // The Watch tab's picks, kept free of Deno and HTTP so they can be tested.
 import type { DiscoveryProvider, ProviderTitle, TitleKind } from './providers/types.ts';
-import { inferTopic, namedTopics, onTopic, type Topic, withinTopic } from './topics.ts';
+import { inLanguages, parseCountry, rowLanguages } from './languages.ts';
+import { inferTopic, namedKinds, namedTopics, onTopic, type Topic, topicGenres, withinTopic } from './topics.ts';
 
 export interface TitleRef {
   kind: TitleKind;
@@ -45,6 +46,8 @@ export interface SuggestionsRequest {
   /** The row's name and its chip, which say what it's about ("Nature"). */
   name?: string;
   chip?: string;
+  /** Where the person is, for the languages their picks come in. */
+  country?: string;
 }
 
 /** How many times Refresh can dig deeper before it starts over. */
@@ -57,7 +60,7 @@ export function parseSuggestionsRequest(body: unknown): SuggestionsRequest | und
   if (!seeds.length) return undefined;
   const round = typeof b.round === 'number' && Number.isFinite(b.round) ? Math.min(MAX_ROUND, Math.max(0, Math.floor(b.round))) : 0;
   const day = typeof b.day === 'string' && DAY.test(b.day) && !Number.isNaN(Date.parse(b.day)) ? b.day : undefined;
-  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round, day, friendLoved: parseRefs(b.friendLoved, 100), name: label(b.name), chip: label(b.chip) };
+  return { seeds, exclude: parseRefs(b.exclude, 500), shown: parseRefs(b.shown, 300), round, day, friendLoved: parseRefs(b.friendLoved, 100), name: label(b.name), chip: label(b.chip), country: parseCountry(b.country) };
 }
 
 const label = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined);
@@ -85,11 +88,12 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
   const shown = req.shown ?? [];
   const skip = new Set([...req.seeds, ...req.exclude, ...shown].map(refKey));
   const scored = new Map<string, { title: ProviderTitle; score: number }>();
+  let languages: string[] | undefined;
   const add = (lists: ProviderTitle[][], weight: number, offset = 0, into = scored) => {
     for (const list of lists) {
       list.forEach((title, rank) => {
         const key = refKey(title);
-        if (skip.has(key)) return;
+        if (skip.has(key) || !inLanguages(title, languages)) return;
         const entry = into.get(key) ?? { title, score: 0 };
         entry.score += weight / (offset + rank + 3);
         into.set(key, entry);
@@ -108,12 +112,17 @@ export async function rowSuggestions(provider: DiscoveryProvider, req: Suggestio
   ]);
   const known = seedDetails.flatMap((d) => (d ? [d] : []));
   const theme = rowTheme(known);
+  languages = rowLanguages(`${req.name ?? ''} ${req.chip ?? ''}`, req.country ?? 'US', known);
   const topics = req.name || req.chip ? namedTopics(req.name, req.chip) : inferTopic(known.map((d) => ({ title: d, keywords: d.keywords ?? [] })));
   if (topics.length) {
     add(first, 1);
     if (round > 0 || req.day) add(await fetchAll(req.seeds, 2), 1, 20);
     if (round > 0 && shown.length) add(await fetchAll(hopFrom(shown, round), 1), 0.5);
-    const pool = await topicPool(provider, topics, theme, [...new Set(req.seeds.map((s) => s.kind))], [...scored.values()], skip, round);
+    // A plain genre row ("Comedy") has films and shows, unless its name says which.
+    const said = namedKinds(req.name);
+    const plain = topics.some((t) => t.genre) && !said.length;
+    const kinds = [...new Set<TitleKind>([...said, ...(plain ? (['movie', 'show'] as const) : req.seeds.map((s) => s.kind))])];
+    const pool = await topicPool(provider, topics, theme, kinds, [...scored.values()], skip, round, languages);
     if (pool.length || round > 0) {
       return round === 0 && req.day
         ? dailyMix(pool, req.day, salt, friends, limit)
@@ -183,9 +192,13 @@ async function topicPool(
   recommended: Scored[],
   skip: Set<string>,
   round: number,
+  languages: string[] | undefined,
 ): Promise<Scored[]> {
   // Only telling genres hold here: the topic says more than Comedy or Drama do.
+  // A row named for a genre goes by that genre: two documentaries about comedians don't make Comedy a documentary row.
+  const byGenre = topics.some((t) => t.genre) && topics.every((t) => t.genre && !t.keepsTheme);
   const telling = (kind: TitleKind): number[] => {
+    if (byGenre) return [];
     const rule = theme[kind];
     const ids = rule ? ('all' in rule ? rule.all : rule.any) : [];
     return ids.filter((id) => !BROAD.has(id));
@@ -210,28 +223,21 @@ async function topicPool(
   // Popular titles tagged with the topic, a page further on each refresh.
   const discovered = new Map<string, Scored>();
   if (provider.discoverTopic) {
-    const [topic, ...rest] = topics;
-    const found = await Promise.all(topic.search.map((q) => provider.searchKeywords(q).then((ks) => ks.find((k) => k.name.toLowerCase() === q)).catch(() => undefined)));
-    const ids = found.flatMap((k) => (k ? [k.id] : []));
     // The two pages overlap from one refresh to the next, as a row shows only some of what it finds.
     const start = Math.max(1, round);
-    const pages = [start, start + 1];
-    const lists = ids.length
-      ? await Promise.all(
-          kinds.flatMap((kind) => {
-            const rule = rules[kind];
-            const genres = rule && 'all' in rule ? rule.all : [];
-            return pages.map((page) => provider.discoverTopic!(kind, ids, genres, page).then((l) => l.map((title, i) => ({ title, rank: (page - start) * 20 + i }))).catch(() => []));
-          }),
-        )
-      : [];
-    for (const { title, rank } of lists.flat()) {
+    const found = await Promise.all(
+      kinds.map((kind) => {
+        const rule = rules[kind];
+        return discoverOn(provider, topics, kind, rule && 'all' in rule ? rule.all : [], [start, start + 1], languages);
+      }),
+    );
+    for (const { title, rank, sure } of found.flat()) {
       const key = refKey(title);
       if (skip.has(key) || !allowed(title)) continue;
       const e = { title, score: 0.5 / (rank + 6) };
       const already = pool.get(key);
       if (already) already.score += e.score;
-      else if (rest.every((other) => onTopic(title, other))) discovered.set(key, e);
+      else if (sure) discovered.set(key, e);
       else unsure.push(e);
     }
   }
@@ -254,6 +260,44 @@ async function topicPool(
   }
   for (const [key, e] of discovered) if (!pool.has(key)) pool.set(key, e);
   return [...pool.values()];
+}
+
+/**
+ * Popular titles of one kind on every topic, best first. TMDB looks them up by
+ * the first topic with keywords and by the topics' genres; `sure` says
+ * whether that settles it, or a title's own keywords still need a look.
+ */
+async function discoverOn(
+  provider: DiscoveryProvider,
+  topics: Topic[],
+  kind: TitleKind,
+  genres: number[],
+  pages: number[],
+  languages: string[] | undefined,
+): Promise<{ title: ProviderTitle; rank: number; sure: boolean }[]> {
+  const lead = topics.find((t) => !t.genre?.[kind] && t.search.length);
+  const found = await Promise.all(
+    (lead?.search ?? []).map((q) =>
+      provider.searchKeywords(q).then((ks) => ks.find((k) => k.name.toLowerCase() === q)).catch(() => undefined),
+    ),
+  );
+  const ids = found.flatMap((k) => (k ? [k.id] : []));
+  // The topic's words aren't keywords there: its genres alone would bring back anything.
+  if (lead && !ids.length) return [];
+  const must = [...new Set([...genres, ...topicGenres(topics, kind)])];
+  const lists = await Promise.all(
+    (languages ?? [undefined]).flatMap((language) =>
+      pages.map((page) =>
+        provider.discoverTopic!(kind, ids, must, page, language)
+          .then((l) => l.map((title, i) => ({ title, rank: (page - pages[0]) * 20 + i })))
+          .catch(() => []),
+      ),
+    ),
+  );
+  return lists
+    .flat()
+    .filter(({ title }) => inLanguages(title, languages))
+    .map((e) => ({ ...e, sure: topics.every((t) => t === lead || onTopic(e.title, t)) }));
 }
 
 /** Genres with one TMDB id for films and shows: Documentary, Animation, Family, Western. */
@@ -415,8 +459,7 @@ export function parseTrendingFilter(body: unknown): { services: string[]; countr
   const services = Array.isArray(b.services)
     ? [...new Set(b.services.filter((s): s is string => typeof s === 'string' && /^[a-z0-9+]{1,30}$/.test(s)))].slice(0, 40)
     : [];
-  const country = typeof b.country === 'string' && /^[A-Za-z]{2}$/.test(b.country) ? b.country.toUpperCase() : 'US';
-  return { services, country };
+  return { services, country: parseCountry(b.country) };
 }
 
 /**
@@ -463,14 +506,14 @@ export async function keepStreamingOn(
   return out;
 }
 
-export function parseStartersRequest(body: unknown): { theme: string; page: number } | undefined {
+export function parseStartersRequest(body: unknown): { theme: string; page: number; country: string } | undefined {
   if (!body || typeof body !== 'object') return undefined;
-  const { theme, page } = body as Record<string, unknown>;
+  const { theme, page, country } = body as Record<string, unknown>;
   if (typeof theme !== 'string') return undefined;
   const clean = theme.trim().replace(/\s+/g, ' ').slice(0, 60);
   // "More ideas" asks for the next page; capped so it can't page forever.
   const n = typeof page === 'number' && Number.isFinite(page) ? Math.min(10, Math.max(1, Math.floor(page))) : 1;
-  return clean.length >= 2 ? { theme: clean, page: n } : undefined;
+  return clean.length >= 2 ? { theme: clean, page: n, country: parseCountry(country) } : undefined;
 }
 
 // Words that say nothing about what a row is about.
@@ -487,11 +530,28 @@ export function themeTerms(theme: string): string[] {
 const singular = (w: string) => (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 
 /**
- * Titles that fit a row's theme, for the "which of these fit?" step: finds
- * TMDB keywords that match the row name, then the most popular shows and
- * films tagged with them, alternating so both kinds show up.
+ * Titles that fit a row's theme, for the "which of these fit?" step, films
+ * and shows alternating, in the person's languages unless the name asks for
+ * others ("K-dramas"). A name that says a topic or genre ("Comedy") gets
+ * popular titles on it; any other goes by the TMDB keywords matching it.
  */
-export async function rowStarters(provider: DiscoveryProvider, theme: string, limit = 24, page = 1): Promise<ProviderTitle[]> {
+export async function rowStarters(provider: DiscoveryProvider, theme: string, limit = 24, page = 1, country = 'US'): Promise<ProviderTitle[]> {
+  const languages = rowLanguages(theme, country);
+  const said = namedKinds(theme);
+  const wants = (kind: TitleKind) => !said.length || said.includes(kind);
+  const topics = namedTopics(theme);
+  if (topics.length && provider.discoverTopic) {
+    const on = async (kind: TitleKind) => {
+      if (!wants(kind)) return [];
+      const found = await discoverOn(provider, topics, kind, [], [page], languages);
+      return found
+        .filter((e) => e.sure && topics.every((t) => withinTopic(e.title, t)))
+        .sort((a, b) => a.rank - b.rank)
+        .map((e) => e.title);
+    };
+    const [shows, movies] = await Promise.all([on('show'), on('movie')]);
+    if (shows.length || movies.length) return alternate(shows, movies, limit);
+  }
   const terms = themeTerms(theme);
   const ids: number[] = [];
   for (const term of terms) {
@@ -503,21 +563,27 @@ export async function rowStarters(provider: DiscoveryProvider, theme: string, li
     if (ids.length >= 4) break;
   }
   if (!ids.length) return [];
-  const [shows, movies] = await Promise.all([
-    provider.discoverByKeywords('show', ids, page).catch(() => []),
-    provider.discoverByKeywords('movie', ids, page).catch(() => []),
-  ]);
-  const out: ProviderTitle[] = [];
-  for (let i = 0; out.length < limit && (i < shows.length || i < movies.length); i++) {
-    if (shows[i]) out.push(shows[i]);
-    if (movies[i] && out.length < limit) out.push(movies[i]);
+  const tagged = async (kind: TitleKind) => {
+    if (!wants(kind)) return [];
+    // Two pages, as the languages leave some out.
+    const lists = await Promise.all([page * 2 - 1, page * 2].map((p) => provider.discoverByKeywords(kind, ids, p).catch(() => [])));
+    return lists.flat().filter((t) => inLanguages(t, languages));
+  };
+  const [shows, movies] = await Promise.all([tagged('show'), tagged('movie')]);
+  return alternate(shows, movies, limit);
+}
+
+/** One from each in turn, each title once, up to the limit. */
+function alternate(shows: ProviderTitle[], movies: ProviderTitle[], limit: number): ProviderTitle[] {
+  const out = new Map<string, ProviderTitle>();
+  for (let i = 0; i < shows.length || i < movies.length; i++) {
+    for (const t of [shows[i], movies[i]]) if (t && !out.has(refKey(t))) out.set(refKey(t), t);
   }
-  return out;
+  return [...out.values()].slice(0, limit);
 }
 
 export function parseDetailsRequest(body: unknown): (TitleRef & { country: string }) | undefined {
   const ref = parseRef(body);
   if (!ref) return undefined;
-  const country = (body as Record<string, unknown>).country;
-  return { ...ref, country: typeof country === 'string' && /^[A-Za-z]{2}$/.test(country) ? country.toUpperCase() : 'US' };
+  return { ...ref, country: parseCountry((body as Record<string, unknown>).country) };
 }
