@@ -3,7 +3,7 @@ import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, TVEventControl, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
-import { lastTVFocus } from '@/lib/tvFocus';
+import { lastTVFocus, tvFocusMoves } from '@/lib/tvFocus';
 import { FocusGuide } from '@/components/FocusGuide';
 
 type TvStackOptions = {
@@ -60,6 +60,22 @@ function TvScreen({ top, children }: { top: boolean; children: ReactNode }) {
   const wasTop = useRef(top);
   // What the remote was on here when another screen opened on top.
   const placeHere = useRef<ReturnType<typeof lastTVFocus>>(null);
+
+  // A screen that has just opened takes the remote. Unless one of its own
+  // buttons asked for it (preferFocus), nothing on it would otherwise be
+  // selected: the remote stayed on the now hidden screen underneath, so
+  // nothing was highlighted and no button on the remote did anything.
+  useEffect(() => {
+    if (!top) return;
+    const before = tvFocusMoves();
+    const t = setTimeout(() => {
+      if (tvFocusMoves() === before) guide.current?.requestTVFocus?.();
+    }, 250);
+    return () => clearTimeout(t);
+    // Only when the screen first opens; coming back is handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!top && wasTop.current) placeHere.current = lastTVFocus();
     if (top && !wasTop.current) {
@@ -78,7 +94,9 @@ function TvScreen({ top, children }: { top: boolean; children: ReactNode }) {
   return (
     <Guide
       ref={guide}
-      autoFocus
+      // Only the top screen is a focus area. A hidden screen's focus area still
+      // covered the whole TV and could pull the remote back underneath.
+      autoFocus={top}
       focusable={top}
       // Marks the top screen for the Samsung TV's remote (src/lib/samsungTv.ts).
       dataSet={{ tvScreen: top ? 'top' : 'below' }}
