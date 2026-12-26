@@ -23,7 +23,14 @@ export function RemindMe({ game }: { game: Fixture }) {
   const { session } = useAuth();
   const reminders = useGameReminders();
   const setReminder = useSetGameReminder();
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosingState] = useState(false);
+  // After a press here the buttons swap. On a TV the new ones take the remote,
+  // or it would be dropped and jump to the top of the page.
+  const [acted, setActed] = useState(false);
+  const setChoosing = (on: boolean) => {
+    setActed(true);
+    setChoosingState(on);
+  };
   if (!session || !canRemind(game)) return null;
 
   const current = reminders.data?.[game.externalId];
@@ -45,8 +52,8 @@ export function RemindMe({ game }: { game: Fixture }) {
           <Text style={styles.set}>Reminder set: {leadLabel(current).toLowerCase()}</Text>
         </View>
         <FocusRow style={styles.buttons}>
-          {leads.length > 1 ? <FocusButton label="Change" size="small" onPress={() => setChoosing(true)} /> : null}
-          <FocusButton label="Cancel reminder" size="small" variant="ghost" onPress={() => pick(null)} />
+          {leads.length > 1 ? <FocusButton label="Change" size="small" preferFocus={acted} onPress={() => setChoosing(true)} /> : null}
+          <FocusButton label="Cancel reminder" size="small" variant="ghost" preferFocus={acted && leads.length <= 1} onPress={() => pick(null)} />
         </FocusRow>
       </View>
     );
@@ -58,6 +65,7 @@ export function RemindMe({ game }: { game: Fixture }) {
         <FocusButton
           label="Remind me"
           variant="primary"
+          preferFocus={acted}
           icon={bell('notifications-outline', colors.onAccent)}
           busy={setReminder.isPending}
           onPress={() => (leads.length > 1 ? setChoosing(true) : pick(leads[0]?.minutes ?? 0))}

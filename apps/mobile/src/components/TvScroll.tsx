@@ -36,12 +36,33 @@ function BackToTop({ onPress }: { onPress: () => void }) {
   );
 }
 
+/**
+ * On a TV, a sideways row keeps the remote when you press past either end.
+ * Otherwise the Apple TV looks anywhere further left or right on the screen,
+ * which at the end of a row is the menu at the top, so the remote jumped up
+ * there and you lost your place.
+ */
+function SideTrap({ children }: { children: ReactElement }) {
+  return (
+    <FocusGuide trapFocusLeft trapFocusRight>
+      {children}
+    </FocusGuide>
+  );
+}
+
 type ScrollProps = ComponentProps<typeof RNScrollView>;
 
 export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function ScrollView({ children, ...props }, ref) {
   const inner = useRef<ScrollViewInstance>(null);
   useImperativeHandle(ref, () => inner.current as ScrollViewInstance);
-  if (!Platform.isTV || props.horizontal) return <RNScrollView ref={inner} {...props}>{children}</RNScrollView>;
+  if (!Platform.isTV) return <RNScrollView ref={inner} {...props}>{children}</RNScrollView>;
+  if (props.horizontal) {
+    return (
+      <SideTrap>
+        <RNScrollView ref={inner} {...props}>{children}</RNScrollView>
+      </SideTrap>
+    );
+  }
   return (
     <FocusGuide autoFocus style={styles.guide}>
       <RNScrollView ref={inner} snapToAlignment="item" removeClippedSubviews={false} {...props}>
@@ -55,7 +76,14 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
 function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const inner = useRef<RNFlatList<T>>(null);
   useImperativeHandle(ref, () => inner.current as RNFlatList<T>);
-  if (!Platform.isTV || props.horizontal || props.inverted) return <RNFlatList ref={inner} {...props} />;
+  if (!Platform.isTV || props.inverted) return <RNFlatList ref={inner} {...props} />;
+  if (props.horizontal) {
+    return (
+      <SideTrap>
+        <RNFlatList ref={inner} {...props} />
+      </SideTrap>
+    );
+  }
   const Footer = props.ListFooterComponent;
   const footer = Footer ? (typeof Footer === 'function' ? <Footer /> : Footer) : null;
   return (
