@@ -220,7 +220,7 @@ export default function TitlePage() {
         />
       </FocusRow>
       {realTV ? (
-        <FocusRow style={styles.tvPrompt}>
+        <FocusRow style={styles.tvPrompt} hasFocusable={!tellFriends.isSuccess}>
           <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>
           {!tellFriends.isSuccess ? (
             <FocusButton
