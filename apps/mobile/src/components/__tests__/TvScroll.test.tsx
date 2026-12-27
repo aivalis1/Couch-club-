@@ -25,13 +25,21 @@ async function listStyle(props: object, room: number) {
   const outer = find(all, (n) => typeof n.props?.onLayout === 'function' && StyleSheet.flatten(n.props.style)?.flex === 1);
   await act(async () => outer?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 850, height: room } } }));
   const scroll = find(root.container as unknown as Node, (n) => /ScrollView/.test(n.type));
-  return StyleSheet.flatten(scroll?.props.style);
+  const style = StyleSheet.flatten(scroll?.props.style);
+  await act(async () => root.unmount());
+  return style;
 }
 
 const real = Platform.isTV;
 const setTV = (on: boolean) => Object.defineProperty(Platform, 'isTV', { value: on, configurable: true, writable: true });
 
 describe('FlatList on a TV', () => {
+  // The first list drawn also loads and compiles React Native's list code,
+  // which takes longer than a test's 5 seconds on a machine with no cache.
+  beforeAll(async () => {
+    setTV(true);
+    await listStyle({}, 1);
+  }, 60_000);
   beforeEach(() => setTV(true));
   afterEach(() => setTV(real));
 
