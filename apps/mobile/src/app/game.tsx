@@ -18,7 +18,7 @@ import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = bigScreen;
 
-/** One game, and where to watch it: your services that carry the league first, then the others. Before it starts, Remind me; before it ends, Place a bet. */
+/** One game, and where to watch it: your services that carry the league first, then the others. Before it starts, Remind me; before it ends, Place a bet. Once it's over, Share the result. */
 export default function GameScreen() {
   const { g } = useLocalSearchParams<{ g?: string }>();
   const profile = useProfile();
@@ -38,6 +38,7 @@ export default function GameScreen() {
   }
 
   const live = game.status === 'live';
+  const finished = game.status === 'final';
   const options = gameServiceOptions(game, profile.data?.myServices ?? []);
   const channels = game.broadcasts ?? [];
   const mine = options.filter((o) => o.mine);
@@ -58,41 +59,57 @@ export default function GameScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         <GameCard game={game} live={live} clock={game.clock} />
         <FocusButton
-          label={live ? "I'm watching: tell friends" : 'Share this game'}
-          variant="secondary"
+          label={finished ? 'Share the result' : live ? "I'm watching: tell friends" : 'Share this game'}
+          variant={finished ? 'primary' : 'secondary'}
           onPress={() => router.push({ pathname: '/share-sports', params: { g: JSON.stringify(game) } })}
         />
+        {finished ? (
+          <>
+            <Text style={styles.help}>Post the final score to the sports feed, with what you thought of it. Send it on to friends or a group from the post.</Text>
+            {isTV ? null : (
+              <FocusButton
+                label="Watch the highlights"
+                variant="ghost"
+                onPress={() => open([`https://www.youtube.com/results?search_query=${encodeURIComponent(`${game!.homeTeamName} vs ${game!.awayTeamName} highlights`)}`])}
+              />
+            )}
+          </>
+        ) : null}
         <RemindMe game={game} />
         <PlaceBet game={game} />
-        {channels.length ? <Text style={styles.help}>On TV in the US: {channels.join(', ')}</Text> : null}
-
-        {mine.length ? (
+        {finished ? null : (
           <>
-            <Text style={styles.label}>ON YOUR SERVICES</Text>
-            {mine.map((o) => watchButton(o, true))}
-          </>
-        ) : null}
+            {channels.length ? <Text style={styles.help}>On TV in the US: {channels.join(', ')}</Text> : null}
 
-        {others.length ? (
-          <>
-            <Text style={styles.label}>{mine.length ? (channels.length ? 'ALSO HAS IT' : 'ALSO SHOWS GAMES') : channels.length ? 'WHERE IT’S ON' : `WHERE ${game.leagueName?.toUpperCase() ?? 'IT'} STREAMS`}</Text>
-            {others.map((o) => watchButton(o, !mine.length && o === others[0]))}
-          </>
-        ) : null}
+            {mine.length ? (
+              <>
+                <Text style={styles.label}>ON YOUR SERVICES</Text>
+                {mine.map((o) => watchButton(o, true))}
+              </>
+            ) : null}
 
-        <Text style={styles.help}>
-          {channels.length
-            ? 'Not on your apps, or watching outside the US? Look up who has this game:'
-            : options.length > 1
-            ? `Each ${game.leagueName ?? 'league'} game airs on one of these, and it changes week to week. Not sure which? Look it up:`
-            : options.length
-            ? 'Not showing there? Look up who has this game:'
-            : 'Find out which channel or app has this game:'}
-        </Text>
-        <FocusButton label="Find where this game is on" variant="ghost" onPress={() => open([gameSearchUrl(game!.homeTeamName, game!.awayTeamName)])} />
-        {options.length ? (
-          <FocusButton label="Set which services you have" size="small" variant="ghost" onPress={() => router.push('/services')} />
-        ) : null}
+            {others.length ? (
+              <>
+                <Text style={styles.label}>{mine.length ? (channels.length ? 'ALSO HAS IT' : 'ALSO SHOWS GAMES') : channels.length ? 'WHERE IT’S ON' : `WHERE ${game.leagueName?.toUpperCase() ?? 'IT'} STREAMS`}</Text>
+                {others.map((o) => watchButton(o, !mine.length && o === others[0]))}
+              </>
+            ) : null}
+
+            <Text style={styles.help}>
+              {channels.length
+                ? 'Not on your apps, or watching outside the US? Look up who has this game:'
+                : options.length > 1
+                ? `Each ${game.leagueName ?? 'league'} game airs on one of these, and it changes week to week. Not sure which? Look it up:`
+                : options.length
+                ? 'Not showing there? Look up who has this game:'
+                : 'Find out which channel or app has this game:'}
+            </Text>
+            <FocusButton label="Find where this game is on" variant="ghost" onPress={() => open([gameSearchUrl(game!.homeTeamName, game!.awayTeamName)])} />
+            {options.length ? (
+              <FocusButton label="Set which services you have" size="small" variant="ghost" onPress={() => router.push('/services')} />
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
