@@ -33,7 +33,7 @@ test('a row says what it is about by its name, then by its chip', () => {
   assert.deepEqual(idsOf('Nature'), ['nature']);
   assert.deepEqual(idsOf('World war 2', 'Nerdy Docs'), ['ww2'], 'not any war');
   assert.deepEqual(idsOf('Murder mysteries'), ['murder']);
-  assert.deepEqual(idsOf('My picks', 'Travel docs'), ['travel']);
+  assert.deepEqual(idsOf('My picks', 'Travel docs'), ['travel', 'documentary']);
   assert.deepEqual(idsOf('guilty pleasures', 'guilty pleasures'), []);
   assert.deepEqual(idsOf('friends'), []);
 });

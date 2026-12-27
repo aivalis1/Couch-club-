@@ -8,6 +8,7 @@ import { TextField } from '@/components/TextField';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SharedItem } from '@/components/SharedItem';
@@ -58,6 +59,8 @@ export default function ChatScreen() {
         />
         {chat.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         {chat.error ? <Notice text={errorText(chat.error)} tone="error" /> : null}
+        {/* As wide as the screen, so on a TV the remote can move down into the centred column from Back. */}
+        <FocusRow style={styles.screen}>
         <FlatList
           data={[...messages].reverse()}
           inverted
@@ -96,6 +99,7 @@ export default function ChatScreen() {
         ) : (
           <Text style={styles.empty}>You can only message friends.</Text>
         )}
+        </FocusRow>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

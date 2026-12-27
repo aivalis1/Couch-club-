@@ -49,8 +49,13 @@ export function FocusButton({ label, onPress, variant = 'secondary', size = 'nor
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
-      disabled={inactive}
-      onPress={onPress}
+      // On a TV a button that turns disabled while the remote is on it drops
+      // the remote, which then jumps to the top of the page (as Refresh did
+      // while it loaded). There it stays selectable and a press does nothing.
+      disabled={realTV ? false : inactive}
+      onPress={() => {
+        if (!inactive) onPress();
+      }}
       onFocus={() => {
         setFocused(true);
         memory.noteFocus();

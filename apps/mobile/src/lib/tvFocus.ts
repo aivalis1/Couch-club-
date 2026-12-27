@@ -10,6 +10,10 @@ let last: Focusable | null = null;
 
 export const lastTVFocus = () => last;
 
+/** Goes up by one each time the remote lands on something, so a screen can tell whether anything took focus. */
+let moves = 0;
+export const tvFocusMoves = () => moves;
+
 /**
  * For a pressable: returns a ref to put on it and a function to call from its
  * onFocus. Elsewhere than a TV both do nothing.
@@ -20,7 +24,10 @@ export function useTVFocusMemory() {
     ref.current = node as Focusable | null;
   }, []);
   const noteFocus = useCallback(() => {
-    if (Platform.isTV && ref.current) last = ref.current;
+    if (Platform.isTV && ref.current) {
+      last = ref.current;
+      moves += 1;
+    }
   }, []);
   return { setRef, noteFocus };
 }

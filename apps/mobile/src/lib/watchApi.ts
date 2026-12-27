@@ -115,7 +115,19 @@ export function useTitleActions() {
   const mutation = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: refresh });
 
   return {
-    setSaved: mutation(({ title, saved }: { title: PickTitle; saved: boolean }) => setMark(title, { saved })),
+    /** Save: onto the Watchlist, even if they'd watched it or turned it down before. */
+    setSaved: mutation(async ({ title, saved }: { title: PickTitle; saved: boolean }) => {
+      const titleId = await setMark(title, { saved });
+      if (!saved) return;
+      // Those marks keep a title off the Watchlist. Started (watching) stays: it's on Continue watching.
+      const { error } = await requireSupabase()
+        .from('library_entries')
+        .update({ status: null })
+        .eq('user_id', await myId())
+        .eq('title_id', titleId)
+        .in('status', ['watched', 'gave_up']);
+      if (error) throw error;
+    }),
     /** "Loved it": remembered for good, and, from a row, teaches that row. */
     setLoved: mutation(async ({ title, loved, rowId }: { title: PickTitle; loved: boolean; rowId?: string }) => {
       const titleId = await setMark(title, loved ? { favorite: true, status: 'watched' } : { favorite: false });
@@ -174,6 +186,7 @@ export function useRowPicks(row: WatchRow | undefined) {
   // Saved, watched, loved or started: no need to suggest it again.
   const marked = (library.data ?? []).filter((e) => e.saved || e.watched || e.loved || e.watching).map((e) => e.title);
   const friendLoved = uniqueRefs((friendLoves.data ?? []).map((g) => g.title));
+  const country = useProfile().data?.country ?? 'US';
   const seeds = row?.seeds ?? [];
   const seedKey = seeds.map(refKey).join(',');
   const excludeKey = [...notForMe, ...marked].map(refKey).sort().join(',');
@@ -183,7 +196,7 @@ export function useRowPicks(row: WatchRow | undefined) {
   const more = useRefresh(`row:${row?.id ?? ''}:${seedKey}`);
   const { round, seen } = more;
   const query = useQuery({
-    queryKey: ['row-picks', row?.name, row?.categoryName, seedKey, excludeKey, round, day, friendKey],
+    queryKey: ['row-picks', row?.name, row?.categoryName, country, seedKey, excludeKey, round, day, friendKey],
     // Waits for friends' loves (or for them to fail), so the row doesn't reshuffle when they arrive.
     enabled: seeds.length > 0 && !library.isPending && !(friendLoves.isPending && friendLoves.fetchStatus === 'fetching'),
     staleTime: 6 * HOUR,
@@ -203,6 +216,8 @@ export function useRowPicks(row: WatchRow | undefined) {
         // What the row is about, so a Nature row gets nature and not just any documentary.
         name: row?.name,
         chip: row?.categoryName,
+        // Picks come in English or the country's own language, unless the row says otherwise.
+        country,
       });
       return results.map(fromSearchResult);
     },
@@ -297,11 +312,12 @@ export function useMoreTrending(kind: 'movie' | 'show', onServices: boolean, fet
 /** Shows and films that fit a row's name, to tick when making the row. */
 export function useRowStarters(theme: string, page = 1) {
   const clean = theme.trim().replace(/\s+/g, ' ');
+  const country = useProfile().data?.country ?? 'US';
   return useQuery({
-    queryKey: ['row-starters', clean.toLowerCase(), page],
+    queryKey: ['row-starters', clean.toLowerCase(), page, country],
     enabled: !!supabase && clean.length >= 2,
     staleTime: 24 * HOUR,
-    queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean, page })).results.map(fromSearchResult),
+    queryFn: async () => (await invoke<{ results: SearchResult[] }>('row-starters', { theme: clean, page, country })).results.map(fromSearchResult),
   });
 }
 

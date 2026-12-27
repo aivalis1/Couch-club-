@@ -594,4 +594,26 @@ delete from group_message_reactions where user_id = auth.uid();
 select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'you can take your reaction back');
 reset role;
 
+-- Comments on your post email you, once, a couple of minutes later.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_error($$select * from claim_comment_emails()$$, 'the app cannot send comment emails');
+select pg_temp.expect_error($$update post_comments set notified_at = null$$, 'the app cannot reset comment bookkeeping');
+reset role;
+select id as cpost from posts where author_id = '00000000-0000-0000-0000-000000000031' and topic = 'sports' and game is not null limit 1 \gset
+select pg_temp.expect_eq((select count(*) from claim_comment_emails() where post_id = :'cpost'), 0, 'comments from before this change never email');
+insert into post_comments (post_id, author_id, body) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Great game');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'a new comment waits a couple of minutes');
+update post_comments set created_at = now() - interval '3 minutes' where body = 'Great game';
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Overtime!', now() - interval '150 seconds');
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000031', 'Thanks', now() - interval '140 seconds');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails() where owner_id = '00000000-0000-0000-0000-000000000031' and comments = 2 and last_body = 'Overtime!' and post_label like '% v %'), 1, 'comments on one post share one email, without your own');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'and each comment emails only once');
+insert into notification_settings (user_id, email_comments) values ('00000000-0000-0000-0000-000000000031', false)
+  on conflict (user_id) do update set email_comments = false;
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Muted?', now() - interval '3 minutes');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'no comment email when comment emails are off');
+update notification_settings set email_comments = true where user_id = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'and turning them back on does not email old comments');
+
 \echo ALL ACCESS-RULE TESTS PASSED

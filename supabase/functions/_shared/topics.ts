@@ -1,7 +1,7 @@
 // What a row is about, beyond its genres. A genre like Documentary covers
 // wolves and war rooms alike, so rows also go by their name ("Nature") and by
 // the keywords their loved titles carry. Kept free of Deno and HTTP.
-import type { ProviderTitle } from './providers/types.ts';
+import type { ProviderTitle, TitleKind } from './providers/types.ts';
 
 export interface Topic {
   id: string;
@@ -17,6 +17,13 @@ export interface Topic {
   genres?: number[];
   /** Titles must also have one of these genres. */
   within?: number[];
+  /**
+   * The topic is this genre: every title of that kind must have it. A kind
+   * that's missing has no such genre on TMDB and goes by the words above.
+   */
+  genre?: Partial<Record<TitleKind, number>>;
+  /** The genres the loved titles share still hold, so a row of cartoons for a toddler stays cartoons. */
+  keepsTheme?: boolean;
 }
 
 // Order matters: World War II comes before war, and covers it.
@@ -101,6 +108,120 @@ export const TOPICS: Topic[] = [
     text: /\b(outer space|astronomy|universe|cosmos|nasa|astronauts?|spaceship|spacecraft)\b/i,
     search: ['space', 'astronomy', 'astronaut', 'nasa', 'space travel'],
   },
+  // Plain genres, after everything more telling.
+  {
+    id: 'mob',
+    named: /\b(mob|mobsters?|mafia|gangsters?|organi[sz]ed crime)\b/i,
+    keyword: /\b(mob|mobsters?|mafia|gangsters?|organi[sz]ed crime|cosa nostra|crime famil(y|ies)|mob boss|crime boss|cartel|yakuza)\b/i,
+    text: /\b(mob|mobsters?|mafia|mafioso|gangsters?|organi[sz]ed crime|crime famil(y|ies)|crime boss|crime lord|cartel)\b/i,
+    search: ['mafia', 'gangster', 'mobster', 'organized crime', 'mob boss'],
+    within: [80],
+  },
+  {
+    id: 'comedy',
+    named: /\b(comedy|comedies|funny|sitcoms?|hilarious)\b/i,
+    keyword: /\b(comedy|comedies|funny|sitcoms?|hilarious)\b/i,
+    text: /\b(comedy|comedies|funny|sitcoms?|hilarious)\b/i,
+    search: [],
+    genre: { movie: 35, show: 35 },
+  },
+  {
+    id: 'action',
+    named: /\baction\b/i,
+    keyword: /\baction\b/i,
+    text: /\baction\b/i,
+    search: [],
+    genre: { movie: 28, show: 10759 },
+  },
+  {
+    id: 'adventure',
+    named: /\badventures?\b/i,
+    keyword: /\badventures?\b/i,
+    text: /\badventures?\b/i,
+    search: [],
+    genre: { movie: 12, show: 10759 },
+  },
+  {
+    id: 'scifi',
+    named: /\b(sci-?fi|science fiction)\b/i,
+    keyword: /\b(sci-?fi|science fiction)\b/i,
+    text: /\b(sci-?fi|science fiction)\b/i,
+    search: [],
+    genre: { movie: 878, show: 10765 },
+  },
+  {
+    id: 'fantasy',
+    named: /\bfantasy\b/i,
+    keyword: /\bfantasy\b/i,
+    text: /\bfantasy\b/i,
+    search: [],
+    genre: { movie: 14, show: 10765 },
+  },
+  {
+    id: 'thriller',
+    named: /\b(thrillers?|suspense)\b/i,
+    keyword: /\b(thrillers?|suspense|suspenseful|psychological thriller)\b/i,
+    text: /\b(thrillers?|suspense|suspenseful|psychological thriller)\b/i,
+    search: ['thriller', 'suspense', 'psychological thriller'],
+    genre: { movie: 53 },
+  },
+  {
+    id: 'romance',
+    named: /\b(romance|romantic|romcoms?|rom-coms?|love stor(y|ies))\b/i,
+    keyword: /\b(romance|romantic|romcom|love story|love triangle|falling in love)\b/i,
+    text: /\b(romance|romantic|romcom|love story|love triangle|falling in love)\b/i,
+    search: ['romance', 'romantic comedy', 'love', 'love triangle'],
+    genre: { movie: 10749 },
+  },
+  {
+    id: 'animation',
+    named: /\b(animated|animations?|anime|cartoons?)\b/i,
+    keyword: /\b(animated|animations?|anime|cartoons?)\b/i,
+    text: /\b(animated|animations?|anime|cartoons?)\b/i,
+    search: [],
+    genre: { movie: 16, show: 16 },
+  },
+  {
+    id: 'kids',
+    named: /\b(kids?|kid's|children|children's|toddlers?|preschool)\b/i,
+    keyword: /\b(kids?|children|preschool)\b/i,
+    text: /\b(kids?|children|preschool)\b/i,
+    search: [],
+    genre: { movie: 10751, show: 10762 },
+    keepsTheme: true,
+  },
+  {
+    id: 'documentary',
+    named: /\b(docs?|documentar(y|ies)|docu-?series)\b/i,
+    keyword: /\b(docs?|documentar(y|ies)|docu-?series)\b/i,
+    text: /\b(docs?|documentar(y|ies)|docu-?series)\b/i,
+    search: [],
+    genre: { movie: 99, show: 99 },
+  },
+  {
+    id: 'reality',
+    named: /\breality\b/i,
+    keyword: /\breality\b/i,
+    text: /\breality\b/i,
+    search: [],
+    genre: { show: 10764 },
+  },
+  {
+    id: 'western',
+    named: /\b(westerns?|cowboys?)\b/i,
+    keyword: /\b(westerns?|cowboys?)\b/i,
+    text: /\b(westerns?|cowboys?)\b/i,
+    search: [],
+    genre: { movie: 37, show: 37 },
+  },
+  {
+    id: 'drama',
+    named: /\b([kcj]-?)?dramas?\b/i,
+    keyword: /\b([kcj]-?)?dramas?\b/i,
+    text: /\b([kcj]-?)?dramas?\b/i,
+    search: [],
+    genre: { movie: 18, show: 18 },
+  },
 ];
 
 /** The topics a row's name asks for, or its chip's when the name asks for none. */
@@ -113,10 +234,12 @@ export function namedTopics(name = '', chip = ''): Topic[] {
   return own.length ? own : find(chip);
 }
 
-type Described = Pick<ProviderTitle, 'name' | 'overview' | 'genreIds'>;
+type Described = Pick<ProviderTitle, 'kind' | 'name' | 'overview' | 'genreIds'>;
 
 /** Whether what's known of a title, with or without its keywords, puts it on a topic. */
 export function onTopic(t: Described, topic: Topic, keywords: string[] = []): boolean {
+  const genre = topic.genre?.[t.kind];
+  if (genre) return !!t.genreIds?.includes(genre);
   if (topic.genres?.some((g) => t.genreIds?.includes(g))) return true;
   return topic.keyword.test(t.name) || topic.text.test(t.overview ?? '') || keywords.some((k) => topic.keyword.test(k));
 }
@@ -131,8 +254,21 @@ export function withinTopic(t: Pick<ProviderTitle, 'genreIds'>, topic: Topic): b
  * it): one that at least two, and most, of its loved titles are on.
  */
 export function inferTopic(seeds: { title: Described; keywords: string[] }[]): Topic[] {
-  const scored = TOPICS.map((topic) => ({ topic, n: seeds.filter((s) => onTopic(s.title, topic, s.keywords)).length }))
+  const scored = TOPICS.filter((topic) => !topic.genre)
+    .map((topic) => ({ topic, n: seeds.filter((s) => onTopic(s.title, topic, s.keywords)).length }))
     .filter(({ n }) => n >= 2 && n >= seeds.length * 0.6)
     .sort((a, b) => b.n - a.n);
   return scored.slice(0, 1).map((s) => s.topic);
 }
+
+/** Films, shows or both, when a row's name says which: "Mob shows". */
+export function namedKinds(name = ''): TitleKind[] {
+  const shows = /\b(shows?|series|tv|sitcoms?|docu-?series|[kcj]-?dramas?)\b/i.test(name);
+  const films = /\b(movies?|films?)\b/i.test(name);
+  return [...(films ? (['movie'] as const) : []), ...(shows ? (['show'] as const) : [])];
+}
+
+/** The genres a kind of title must have to be on every one of the topics. */
+export const topicGenres = (topics: Topic[], kind: TitleKind): number[] => [
+  ...new Set(topics.flatMap((t) => (t.genre?.[kind] ? [t.genre[kind]] : []))),
+];

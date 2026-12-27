@@ -60,6 +60,7 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     backdropPath: r.backdrop_path ?? undefined,
     genres: (r.genres ?? []).map((g) => g.name),
     genreIds: r.genre_ids ?? (r.genres ?? []).flatMap((g) => (typeof g.id === 'number' ? [g.id] : [])),
+    language: r.original_language,
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
@@ -337,6 +338,7 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     // A comma means "all of these", a pipe "any of these".
     if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join(','));
     if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    if (filter.language) params.set('with_original_language', filter.language);
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
@@ -399,18 +401,24 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return keywordNames((await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/keywords`)) as TmdbKeywords);
   }
 
-  /** For filling a row on a topic. A low vote minimum, as most documentaries have few votes. */
-  async discoverTopic(kind: TitleKind, keywordIds: number[], genreIds: number[], page = 1): Promise<ProviderTitle[]> {
-    if (!keywordIds.length) return [];
+  /**
+   * For filling a row on a topic. A low vote minimum when it goes by keyword,
+   * as most documentaries have few votes; a genre alone has plenty of well-known titles.
+   */
+  async discoverTopic(kind: TitleKind, keywordIds: number[], genreIds: number[], page = 1, language?: string): Promise<ProviderTitle[]> {
+    if (!keywordIds.length && !genreIds.length) return [];
     const params = new URLSearchParams({
       sort_by: 'popularity.desc',
       include_adult: 'false',
-      'vote_count.gte': '10',
+      'vote_count.gte': keywordIds.length || genreIds.includes(99) ? '10' : kind === 'movie' ? '300' : '100',
       'vote_average.gte': '6',
       page: String(Math.max(1, Math.floor(page))),
-      with_keywords: keywordIds.join('|'),
     });
+    if (keywordIds.length) params.set('with_keywords', keywordIds.join('|'));
+    if (language) params.set('with_original_language', language);
     if (genreIds.length) params.set('with_genres', genreIds.join(','));
+    // Late-night and news shows are tagged Comedy too.
+    if (kind === 'show' && !keywordIds.length) params.set('without_genres', '10763,10767');
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }

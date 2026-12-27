@@ -222,15 +222,15 @@ export default function TitlePage() {
       {realTV ? (
         <FocusRow style={styles.tvPrompt}>
           <Text style={styles.tvPromptText}>{tellFriends.isSuccess ? 'Posted. Your friends can see you are watching.' : 'Tell your friends you are watching?'}</Text>
-          {!tellFriends.isSuccess ? (
-            <FocusButton
-              label="Yes, post it"
-              variant="primary"
-              size="small"
-              busy={tellFriends.isPending}
-              onPress={() => tellFriends.mutate({ title, watching: true, recommend: false, headline: '', body: '', groupIds: [] }, report)}
-            />
-          ) : null}
+          {/* Stays after posting (as Posted), so the remote isn't dropped and sent to the top of the page. */}
+          <FocusButton
+            label={tellFriends.isSuccess ? 'Posted ✓' : 'Yes, post it'}
+            variant={tellFriends.isSuccess ? 'secondary' : 'primary'}
+            size="small"
+            busy={tellFriends.isPending}
+            disabled={tellFriends.isSuccess}
+            onPress={() => tellFriends.mutate({ title, watching: true, recommend: false, headline: '', body: '', groupIds: [] }, report)}
+          />
         </FocusRow>
       ) : null}
       {!realTV && hasTv ? (
