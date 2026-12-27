@@ -20,12 +20,18 @@ say seg feed a3-feed
 say seg groups a4-groups
 say go /group/g1 a5-group
 say back x a6-back
+say go /group/g2 a6b-short
+say back x a6c-back
+say go /chat/00000000-0000-4000-8000-000000000002 a6d-friend
+say back x a6e-back
+say go /search a6f-search
+say go / a6g-friends
 say go /messages a7-messages
 say back x a8-back
 say go /saved a9-saved
 xcrun simctl terminate "$ID" app.couchclub.tv
 : > /tmp/cmd
-echo "== mock a"; cat /tmp/mock.log | head -150
+echo "== mock a"; cat /tmp/mock.log | head -220
 (cd .tvsim/uitest && xcodegen generate >/dev/null && xcodebuild test -project Tour.xcodeproj -scheme Tour -destination "id=$ID" -resultBundlePath /tmp/tour.xcresult > /tmp/test.log 2>&1); echo "test exit $?"
 set +x
 xcrun simctl io "$ID" screenshot /tmp/shots/99-end.png

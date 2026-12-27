@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, type ComponentProps, type ReactElement, type Ref } from 'react';
-import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref } from 'react';
+import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
 
 import { Pressable } from '@/components/TvPressable';
 import { colors, spacing, themed } from '@/lib/theme';
@@ -25,11 +25,11 @@ import { FocusRow } from '@/components/FocusRow';
  * remote can move down into it from the Back button even when the list's
  * buttons are in a narrower centred column (the TV only looks straight down).
  *
- * On a TV an up-and-down FlatList is also given its height in numbers. React
- * Native for TV puts its own unstyled box around every FlatList, so "fill the
- * space" has nothing to fill: a list with flex: 1 came out one point high (the
- * group chat showed no messages), and one without grew as tall as everything
- * in it, pushing what's below it off the screen.
+ * React Native for TV puts its own unstyled box around every FlatList. That box
+ * shrinks to the room it's given, but a list inside it with flex: 1 or a fixed
+ * height comes out with no height at all, and the page looks empty. So on a TV
+ * the size of an up-and-down FlatList is left alone, and a box around it fills
+ * the space instead.
  */
 function BackToTop({ onPress }: { onPress: () => void }) {
   return (
@@ -81,18 +81,15 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
 
 function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const inner = useRef<RNFlatList<T>>(null);
-  const [height, setHeight] = useState(0);
   useImperativeHandle(ref, () => inner.current as RNFlatList<T>);
   if (!Platform.isTV) return <RNFlatList ref={inner} {...props} />;
-  const measure = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
-  const sized = [props.style, height > 0 && { height, flexBasis: height, flexGrow: 0, flexShrink: 0 }];
   if (props.inverted) {
-    // A chat. While a list has more to draw, React Native for TV won't let the
-    // remote move down out of it, which here would be away from the message
-    // box, so a chat draws all its messages (a few hundred at most).
+    // A chat, newest at the bottom. While a list has more to draw, React Native
+    // for TV won't let the remote move down out of it, which here would be away
+    // from the message box, so a chat draws all its messages (a few hundred at most).
     return (
-      <View style={styles.guide} onLayout={measure}>
-        <RNFlatList ref={inner} windowSize={201} {...props} style={sized} />
+      <View style={styles.chat}>
+        <RNFlatList ref={inner} windowSize={201} {...props} style={undefined} />
       </View>
     );
   }
@@ -106,13 +103,12 @@ function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const Footer = props.ListFooterComponent;
   const footer = Footer ? (typeof Footer === 'function' ? <Footer /> : Footer) : null;
   return (
-    <FocusGuide autoFocus style={styles.guide} onLayout={measure}>
+    <FocusGuide autoFocus style={styles.guide}>
     <RNFlatList
       ref={inner}
       snapToAlignment="item"
       removeClippedSubviews={false}
       {...props}
-      style={sized}
       ListFooterComponent={
         <>
           {footer as ReactElement | null}
@@ -128,6 +124,8 @@ export const FlatList = forwardRef(TvFlatList) as unknown as typeof RNFlatList;
 
 const styles = themed(() => ({
   guide: { flex: 1, width: '100%' },
+  // A short chat sits just above the message box, as on a phone.
+  chat: { flex: 1, width: '100%', justifyContent: 'flex-end' },
   // The extra room underneath keeps the last thing on the page clear of the
   // bottom edge of the TV, where some sets crop the picture.
   end: { alignItems: 'center', paddingTop: spacing.lg, paddingBottom: 90, width: '100%' },

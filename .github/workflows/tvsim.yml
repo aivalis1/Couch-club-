@@ -10,7 +10,6 @@ jobs:
   tv:
     runs-on: macos-26
     timeout-minutes: 75
-    strategy: { fail-fast: false, matrix: { variant: [build67, before] } }
     env:
       EXPO_TV: '1'
       EXPO_PUBLIC_SUPABASE_URL: http://localhost:9999
@@ -25,7 +24,7 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
       - run: npm ci
         working-directory: apps/mobile
-      - run: cp .tvsim/variants/${{ matrix.variant }}.tsx apps/mobile/src/components/TvScroll.tsx && node .tvsim/patch.js
+      - run: node .tvsim/patch.js
       - uses: actions/cache/restore@v4
         id: app
         with:
