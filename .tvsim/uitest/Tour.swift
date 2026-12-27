@@ -12,7 +12,7 @@ final class Tour: XCTestCase {
       return e.exists ? "\(e.label) \(e.frame)" : "nothing"
     }
     func press(_ b: XCUIRemote.Button) { remote.press(b); usleep(700_000) }
-    let steps = try String(contentsOfFile: "/tmp/tour.txt", encoding: .utf8).split(separator: "\n").map(String.init)
+    let steps = tourSteps.split(separator: "\n").map(String.init)
     for s in steps {
       switch s {
       case "up": press(.up)
@@ -25,8 +25,8 @@ final class Tour: XCTestCase {
       case "tree": print("TOUR-TREE\n\(app.debugDescription)\nTOUR-END")
       default:
         if s.hasPrefix("shot:") {
-          let png = XCUIScreen.main.screenshot().pngRepresentation
-          try png.write(to: URL(fileURLWithPath: "/tmp/shots/\(s.dropFirst(5)).png"))
+          let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+          a.name = String(s.dropFirst(5)); a.lifetime = .keepAlways; add(a)
         }
       }
       print("TOUR \(s) -> \(focused())")

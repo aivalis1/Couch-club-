@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
         working-directory: apps/mobile
       - run: node .tvsim/patch.js
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: app
         with:
           path: .tvsim/app
@@ -41,5 +41,10 @@ jobs:
           W=$(ls -d ios/*.xcworkspace); S=$(basename "$W" .xcworkspace)
           xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk appletvsimulator -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || { grep -E "error:|FAILED" /tmp/build.log | head -40; tail -40 /tmp/build.log; exit 1; }
           mkdir -p ../../.tvsim/app && cp -R /tmp/dd/Build/Products/Release-appletvsimulator/*.app ../../.tvsim/app/
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: .tvsim/app
+          key: ${{ steps.app.outputs.cache-primary-key }}
       - name: Run
         run: bash .tvsim/run.sh
