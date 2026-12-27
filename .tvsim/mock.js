@@ -11,6 +11,8 @@ const t = { groups: names.map((name, i) => ({ id: 'g' + (i + 1), name, owner_id:
   direct_messages: Array.from({ length: 20 }, (_, i) => ({ id: 'd' + i, sender_id: i % 2 ? U : F, recipient_id: i % 2 ? F : U, body: 'Hello number ' + (20 - i), post_id: null, read_at: ago(0), created_at: ago(i), titles: null, posts: null })) };
 http.createServer((q, r) => {
   const p = new URL(q.url, 'http://x').pathname, n = p.split('/').pop();
+  if (n === 'cmd') { let c = ''; try { c = require('fs').readFileSync('/tmp/cmd', 'utf8'); } catch {} return r.end(c); }
+  if (n === 'log') { console.log('APP', decodeURIComponent(q.url.split('?')[1])); return r.end('ok'); }
   let d = t[n] ?? [];
   if (n === 'my_unread_groups') d = [{ group_id: 'g1', unread: 2 }];
   if (p.startsWith('/auth/')) d = { id: U, aud: 'authenticated', email: 'a@example.com' };
