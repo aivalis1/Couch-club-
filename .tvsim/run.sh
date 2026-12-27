@@ -20,7 +20,14 @@ say go /group/g1 a5-group
 xcrun simctl terminate "$ID" app.couchclub.tv
 : > /tmp/cmd
 echo "== mock a"; cat /tmp/mock.log | head -220
-(cd .tvsim/uitest && xcodegen generate >/dev/null && xcodebuild test -project Tour.xcodeproj -scheme Tour -destination "id=$ID" -resultBundlePath /tmp/tour.xcresult > /tmp/test.log 2>&1); echo "test exit $?"
+for try in 1 2 3; do
+  rm -rf /tmp/tour.xcresult
+  (cd .tvsim/uitest && xcodegen generate >/dev/null && xcodebuild test -project Tour.xcodeproj -scheme Tour -destination "id=$ID" -resultBundlePath /tmp/tour.xcresult > /tmp/test.log 2>&1); E=$?; echo "test exit $E try $try"
+  [ $E = 0 ] && break
+  C=$(ls -t ~/Library/Logs/DiagnosticReports/Tour-Runner*.ips 2>/dev/null | head -1)
+  [ -n "$C" ] && python3 -c 'import json,sys
+t=open(sys.argv[1]).read().split("\n",1)[1]; d=json.loads(t); print("CRASHINFO",d.get("exception"),d.get("termination"),d.get("asi"),str(d.get("lastExceptionBacktrace"))[:600]); th=d["threads"][d.get("faultingThread",0)]["frames"][:14]; print([f.get("symbol") for f in th])' "$C"
+done
 set +x
 xcrun simctl io "$ID" screenshot /tmp/shots/99-end.png
 xcrun xcresulttool export attachments --path /tmp/tour.xcresult --output-path /tmp/att

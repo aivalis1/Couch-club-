@@ -91,6 +91,11 @@ function TvChat<T>({ listRef, ...props }: FlatListProps<T> & { listRef: RefObjec
   const data = Array.from(props.data ?? []).reverse();
   // Stay on the newest message as messages arrive, unless you've moved up to older ones.
   const atEnd = useRef(true);
+  const last = useRef({ y: 0, height: 0 });
+  const toEnd = () => {
+    // The scroll view's own scrollToEnd: the list's works from sizes it may not have measured yet.
+    if (atEnd.current) listRef.current?.getScrollResponder()?.scrollToEnd({ animated: false });
+  };
   return (
     <View style={styles.chat}>
       <RNFlatList
@@ -107,11 +112,14 @@ function TvChat<T>({ listRef, ...props }: FlatListProps<T> & { listRef: RefObjec
         style={undefined}
         ListHeaderComponent={props.ListFooterComponent}
         ListFooterComponent={props.ListHeaderComponent}
-        onContentSizeChange={() => {
-          if (atEnd.current) listRef.current?.scrollToEnd({ animated: false });
-        }}
+        onContentSizeChange={toEnd}
+        onLayout={toEnd}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-          atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80;
+          const { y } = contentOffset;
+          if (y + layoutMeasurement.height >= contentSize.height - 80) atEnd.current = true;
+          // Only moving up counts as leaving: more messages arriving also leaves the end further away.
+          else if (y < last.current.y && contentSize.height === last.current.height) atEnd.current = false;
+          last.current = { y, height: contentSize.height };
         }}
       />
     </View>

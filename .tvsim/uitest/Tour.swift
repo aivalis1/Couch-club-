@@ -4,6 +4,7 @@ import XCTest
 final class Tour: XCTestCase {
   func testTour() throws {
     let app = XCUIApplication(bundleIdentifier: "app.couchclub.tv")
+    setvbuf(stdout, nil, _IOLBF, 0)
     app.launch()
     sleep(12)
     let remote = XCUIRemote.shared
