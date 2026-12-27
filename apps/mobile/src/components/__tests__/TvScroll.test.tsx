@@ -15,17 +15,15 @@ const find = (node: Node, match: (n: Node) => boolean): Node | undefined => {
   return undefined;
 };
 
-/** Draws a list, tells it how much room it has, and returns the scrolling view's final style. */
-async function listStyle(props: object, room: number) {
+/** Draws a list and returns the scrolling view's final style. */
+async function listStyle(props: object) {
   const root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
   await act(async () => {
     root.render(<FlatList data={['a', 'b']} keyExtractor={(m) => m} renderItem={({ item }) => <Text>{item}</Text>} {...props} />);
   });
-  const all = root.container as unknown as Node;
-  const outer = find(all, (n) => typeof n.props?.onLayout === 'function' && StyleSheet.flatten(n.props.style)?.flex === 1);
-  await act(async () => outer?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 850, height: room } } }));
   const scroll = find(root.container as unknown as Node, (n) => /ScrollView/.test(n.type));
-  const style = StyleSheet.flatten(scroll?.props.style);
+  if (!scroll) throw new Error('no list drawn');
+  const style = StyleSheet.flatten(scroll.props.style) ?? {};
   await act(async () => root.unmount());
   return style;
 }
@@ -38,18 +36,32 @@ describe('FlatList on a TV', () => {
   // which takes longer than a test's 5 seconds on a machine with no cache.
   beforeAll(async () => {
     setTV(true);
-    await listStyle({}, 1);
+    await listStyle({});
   }, 60_000);
   beforeEach(() => setTV(true));
   afterEach(() => setTV(real));
 
   // React Native for TV wraps every FlatList in an unstyled box, where flex: 1
-  // means no height at all, so the group chat's messages didn't show.
-  it('gives a chat the height it has room for', async () => {
-    expect(await listStyle({ inverted: true, style: { flex: 1 } }, 590)).toMatchObject({ height: 590, flexBasis: 590, flexGrow: 0, flexShrink: 0 });
+  // or a fixed height means no height at all: first the group chat's messages
+  // didn't show, then every list. Seen in the Apple TV simulator.
+  it.each([
+    ['a chat', { inverted: true, style: { flex: 1 } }],
+    ['an ordinary list', {}],
+  ])('leaves the size of %s alone', async (_name, props) => {
+    const style = await listStyle(props);
+    for (const size of ['flex', 'flexBasis', 'height']) expect(style).not.toHaveProperty(size);
   });
 
-  it('gives an ordinary list the height it has room for', async () => {
-    expect(await listStyle({}, 590)).toMatchObject({ height: 590, flexBasis: 590, flexGrow: 0, flexShrink: 0 });
+  // Upside down, the Apple TV wouldn't let the remote out of a long chat.
+  it('draws a chat the right way up, newest last', async () => {
+    const root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
+    await act(async () => {
+      root.render(<FlatList inverted data={['new', 'old']} keyExtractor={(m) => m} renderItem={({ item }) => <Text>{item}</Text>} />);
+    });
+    const container = root.container as unknown as Node;
+    const words = (n: Node): string[] => n.children.flatMap((c) => (typeof c === 'string' ? [c] : words(c)));
+    expect(words(container)).toEqual(['old', 'new']);
+    expect(find(container, (n) => !!StyleSheet.flatten(n.props?.style)?.transform)).toBeUndefined();
+    await act(async () => root.unmount());
   });
 });

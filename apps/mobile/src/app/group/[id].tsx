@@ -51,6 +51,8 @@ export default function GroupPage() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScreenHeader title={group?.name ?? 'Group'} subtitle={group ? `${group.members.length} members · private` : undefined} />
+        {/* As wide as the screen, so on a TV the remote can move down into the centred column from Back. */}
+        <FocusRow style={styles.grow}>
         <View style={[styles.grow, feedColumn]}>
         <FocusRow style={styles.tabs}>
           {(['chat', 'shows', 'people'] as Tab[]).map((t) => (
@@ -63,6 +65,7 @@ export default function GroupPage() {
         {chat.error ? <Notice text={errorText(chat.error)} tone="error" /> : null}
         {tab === 'chat' ? <Chat groupId={id} messages={chat.data ?? []} /> : tab === 'shows' ? <Shows groupId={id} shows={shows} /> : <People groupId={id} />}
         </View>
+        </FocusRow>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
