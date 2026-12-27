@@ -1,0 +1,45 @@
+# Temporary: runs the Apple TV app in a simulator with made-up data. Not for main.
+name: TV simulator
+on:
+  push:
+    branches: [claude/project-thread-4m7cko]
+permissions:
+  contents: read
+concurrency: { group: tvsim, cancel-in-progress: true }
+jobs:
+  tv:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      EXPO_TV: '1'
+      EXPO_PUBLIC_SUPABASE_URL: http://localhost:9999
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sim
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/mobile/package-lock.json }
+      - name: Tools
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes | grep -i tvos; xcrun simctl list devicetypes | grep -i 'apple tv'
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - run: npm ci
+        working-directory: apps/mobile
+      - run: node .tvsim/patch.js
+      - uses: actions/cache@v4
+        id: app
+        with:
+          path: .tvsim/app
+          key: tvapp-1-${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/app.json', 'apps/mobile/app.config.js') }}
+      - name: Native build
+        if: steps.app.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: |
+          set -o pipefail
+          node scripts/tv-skip-updates.js
+          npx expo prebuild -p ios --clean --no-install
+          (cd ios && pod install)
+          W=$(ls -d ios/*.xcworkspace); S=$(basename "$W" .xcworkspace)
+          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk appletvsimulator -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || { grep -E "error:|FAILED" /tmp/build.log | head -40; tail -40 /tmp/build.log; exit 1; }
+          mkdir -p ../../.tvsim/app && cp -R /tmp/dd/Build/Products/Release-appletvsimulator/*.app ../../.tvsim/app/
+      - name: Run
+        run: bash .tvsim/run.sh
