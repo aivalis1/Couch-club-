@@ -14,6 +14,7 @@ http.createServer((q, r) => {
   for (const [k, v] of [['access-control-allow-origin', '*'], ['access-control-allow-headers', '*'], ['access-control-allow-methods', '*']]) r.setHeader(k, v);
   if (q.method === 'OPTIONS') return r.end();
   if (p.startsWith('/functions/')) { r.statusCode = 500; return r.end('{}'); }
+  if (n === 'setcmd') { require('fs').writeFileSync('/tmp/cmd', Date.now() + '|go|' + decodeURIComponent(q.url.split('?')[1])); return r.end('ok'); }
   if (n === 'cmd') { let c = ''; try { c = require('fs').readFileSync('/tmp/cmd', 'utf8'); } catch {} return r.end(c); }
   if (n === 'log') { console.log('APP', decodeURIComponent(q.url.split('?')[1])); return r.end('ok'); }
   let d = t[n] ?? [];

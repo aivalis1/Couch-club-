@@ -24,6 +24,11 @@ final class Tour: XCTestCase {
       case "wait": sleep(3)
       case "tree": print("TOUR-TREE\n\(app.debugDescription)\nTOUR-END")
       default:
+        if s.hasPrefix("go:") {
+          let done = expectation(description: s)
+          URLSession.shared.dataTask(with: URL(string: "http://localhost:9999/setcmd?" + s.dropFirst(3))!) { _, _, e in if let e { print("TOUR-ERR \(e)") }; done.fulfill() }.resume()
+          wait(for: [done], timeout: 10); sleep(4)
+        }
         if s.hasPrefix("shot:") {
           let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
           a.name = String(s.dropFirst(5)); a.lifetime = .keepAlways; add(a)
