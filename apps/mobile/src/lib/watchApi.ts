@@ -115,7 +115,19 @@ export function useTitleActions() {
   const mutation = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: refresh });
 
   return {
-    setSaved: mutation(({ title, saved }: { title: PickTitle; saved: boolean }) => setMark(title, { saved })),
+    /** Save: onto the Watchlist, even if they'd watched it or turned it down before. */
+    setSaved: mutation(async ({ title, saved }: { title: PickTitle; saved: boolean }) => {
+      const titleId = await setMark(title, { saved });
+      if (!saved) return;
+      // Those marks keep a title off the Watchlist. Started (watching) stays: it's on Continue watching.
+      const { error } = await requireSupabase()
+        .from('library_entries')
+        .update({ status: null })
+        .eq('user_id', await myId())
+        .eq('title_id', titleId)
+        .in('status', ['watched', 'gave_up']);
+      if (error) throw error;
+    }),
     /** "Loved it": remembered for good, and, from a row, teaches that row. */
     setLoved: mutation(async ({ title, loved, rowId }: { title: PickTitle; loved: boolean; rowId?: string }) => {
       const titleId = await setMark(title, loved ? { favorite: true, status: 'watched' } : { favorite: false });
