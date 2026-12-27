@@ -40,8 +40,8 @@ let currentPath = '';
 const urlOf = (data: unknown): string | null => {
   const url = (data as { url?: unknown } | null)?.url;
   if (typeof url !== 'string') return null;
-  // A chat, a group, a friend request, or a game someone asked to be reminded about.
-  return url === '/find' || /^\/(chat|group)\/[0-9a-f-]{36}$/i.test(url) || /^\/game\?g=[^#]{1,6000}$/.test(url) ? url : null;
+  // A chat, a group, a friend request, a comment on your post, or a game someone asked to be reminded about.
+  return url === '/find' || /^\/post\?id=[0-9a-f-]{36}$/i.test(url) || /^\/(chat|group)\/[0-9a-f-]{36}$/i.test(url) || /^\/game\?g=[^#]{1,6000}$/.test(url) ? url : null;
 };
 
 let handlerSet = false;

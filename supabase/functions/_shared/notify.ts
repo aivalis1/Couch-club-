@@ -80,7 +80,21 @@ export function groupMessageEmail(groupName: string, groupId: string, fromName: 
   };
 }
 
-export type EmailKind = 'messages' | 'friend_requests' | 'groups';
+/** Someone commented on your post. Comments that arrive together go in one email. */
+export function commentEmail(fromName: string, postId: string, postLabel: string | null, text: string | null, comments = 1) {
+  const from = escape(fromName);
+  const about = postLabel ? ` about <b>${escape(postLabel)}</b>` : '';
+  const what = comments > 1 ? `${comments} new comments on your post${about}, the latest from ${from}.` : `${from} commented on your post${about}.`;
+  const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  const on = postLabel ? ` on your ${postLabel} post` : ' on your post';
+  const subject = comments > 1 ? `${comments} new comments${on}` : `${fromName} commented${on}`;
+  return {
+    subject,
+    html: layout(comments > 1 ? 'New comments on your post' : `${from} commented on your post`, what + quote, 'See the comments', `${SITE}/post?id=${postId}`),
+  };
+}
+
+export type EmailKind = 'messages' | 'friend_requests' | 'groups' | 'comments';
 
 /** Whether someone's settings allow this email. No settings saved means every email is on. */
 export function wantsEmail(settings: Partial<Record<`email_${EmailKind}`, boolean>> | null | undefined, kind: EmailKind): boolean {
