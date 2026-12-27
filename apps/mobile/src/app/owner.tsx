@@ -72,6 +72,13 @@ export default function OwnerScreen() {
           <Glance stats={stats.data} income={inSum} expenses={outSum} />
         </Section>
 
+        <Section title={`Sign-ups${stats.data?.signups ? ` · ${stats.data.signups.length}` : ''}`}>
+          <Card title="Everyone who signed up · newest first">
+            <SignUps stats={stats.data} />
+            <Text style={styles.footnote}>Couch Club is free, so this is every account. Your own isn’t listed.</Text>
+          </Card>
+        </Section>
+
         <Section title="Usage">
           {stats.data?.usage.length ? (
             <View style={styles.cards}>
@@ -379,6 +386,42 @@ function ByPerson({ stats }: { stats?: OwnerStats }) {
   );
 }
 
+const VIA: Record<string, string> = { email: 'Email', apple: 'Apple', google: 'Google' };
+
+function SignUps({ stats }: { stats?: OwnerStats }) {
+  if (!stats) return <Text style={styles.muted}>Loading…</Text>;
+  if (!stats.signups) return <Text style={styles.muted}>Sign-ups will show here once the database update is applied.</Text>;
+  if (!stats.signups.length) return <Text style={styles.muted}>No one else yet.</Text>;
+  return (
+    <ScrollView horizontal contentContainerStyle={styles.grow}>
+      <View style={styles.wideTable}>
+        <View style={[styles.tr, styles.thead]}>
+          <Text style={[styles.th, styles.emailCol]}>Person · email</Text>
+          <Text style={[styles.th, styles.viaCol]}>Signed up with</Text>
+          <Text style={[styles.th, styles.dateCol]}>Joined</Text>
+          <Text style={[styles.th, styles.seenCol]}>Last sign-in</Text>
+        </View>
+        {stats.signups.map((u, i) => (
+          <View key={`${u.email ?? u.name}-${i}`} style={styles.tr}>
+            <View style={styles.emailCol}>
+              <Text style={styles.td} numberOfLines={1}>
+                {u.name}
+              </Text>
+              <Text style={styles.small} selectable numberOfLines={1}>
+                {u.email ?? 'No email'}
+                {u.confirmed ? '' : ' · not confirmed yet'}
+              </Text>
+            </View>
+            <Text style={[styles.td, styles.viaCol]}>{VIA[u.via] ?? u.via}</Text>
+            <Text style={[styles.td, styles.dateCol]}>{shortDate(u.joined)}</Text>
+            <Text style={[styles.td, styles.seenCol]}>{u.last_sign_in ? shortDate(u.last_sign_in) : 'Never'}</Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
 function Latest({ stats }: { stats?: OwnerStats }) {
   if (!stats) return <Text style={styles.muted}>Loading…</Text>;
   if (!stats.latest.length) return <Text style={styles.muted}>Nothing yet.</Text>;
@@ -521,6 +564,9 @@ const styles = themed(() => ({
   danger: { color: colors.danger, fontWeight: '700' },
   wideTable: { minWidth: 460, flex: 1 },
   personCol: { flex: 1, minWidth: 160 },
+  emailCol: { flex: 1, minWidth: 220 },
+  viaCol: { width: 110, textAlign: 'right' },
+  seenCol: { width: 90, textAlign: 'right' },
   smallNum: { width: 52, textAlign: 'right' },
   dateCol: { width: 60, textAlign: 'right' },
   whenCol: { width: 150, color: colors.textMuted },

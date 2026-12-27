@@ -27,6 +27,7 @@ import { colors, depth, spacing, themed } from '@/lib/theme';
 import { pickPoster } from '@/lib/watch';
 import { bigScreen, feedColumn, landing, realTV } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 type Segment = 'feed' | 'groups';
@@ -251,11 +252,11 @@ function Feed() {
       ListHeaderComponent={
         <View>
           {!realTV ? <FriendsRow topic={topic} /> : null}
-          <View style={styles.topics} accessibilityRole="tablist">
+          <FocusRow style={styles.topics} accessibilityRole="tablist">
             {TOPICS.map((t) => (
               <Chip key={t.id} label={t.label} on={topic === t.id} onPress={() => setTopic(t.id)} />
             ))}
-          </View>
+          </FocusRow>
           {topic === 'all' ? (
             <View style={[styles.compose, depth.card]}>
               <Pressable accessibilityRole="button" onPress={() => router.push('/share')} style={styles.composeTap}>
@@ -284,10 +285,10 @@ function Feed() {
           )}
           {!realTV && topic !== 'sports' ? <ReelStrip /> : null}
           {scope === 'friends' ? <SuggestionStrip /> : null}
-          <View style={styles.scopes}>
+          <FocusRow style={styles.scopes}>
             <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
             <FocusButton label="Everyone" size="small" variant={scope === 'everyone' ? 'primary' : 'ghost'} onPress={() => setScope('everyone')} />
-          </View>
+          </FocusRow>
           {feed.error ? <Notice text={errorText(feed.error)} tone="error" /> : null}
           {feed.isLoading ? <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} /> : null}
         </View>

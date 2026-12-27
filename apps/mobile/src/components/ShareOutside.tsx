@@ -7,6 +7,7 @@ import { QrCode } from '@/components/QrCode';
 import { realTV } from '@/lib/layout';
 import { emailLink, recommendText, shareOut, smsLink, titleLink } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 type Shareable = { kind: string; externalId: string; name: string; year?: number };
 
@@ -33,7 +34,7 @@ export function ShareOutside({ title, note }: { title: Shareable; note?: string 
   const onWeb = Platform.OS === 'web';
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
+      <FocusRow style={styles.row}>
         <FocusButton label="Text" size="small" icon={<Ionicons name="chatbubble-outline" size={16} color={colors.text} />} onPress={() => open(smsLink(title, note))} style={styles.button} />
         <FocusButton label="Email" size="small" icon={<Ionicons name="mail-outline" size={16} color={colors.text} />} onPress={() => open(emailLink(title, note))} style={styles.button} />
         <FocusButton
@@ -43,7 +44,7 @@ export function ShareOutside({ title, note }: { title: Shareable; note?: string 
           onPress={async () => setCopied((await shareOut(recommendText(title, note))) === 'copied')}
           style={styles.button}
         />
-      </View>
+      </FocusRow>
       <Text style={styles.help}>
         {copied ? 'Paste it anywhere.' : 'They get a link to it on Couch Club that works with or without the app.'}
       </Text>

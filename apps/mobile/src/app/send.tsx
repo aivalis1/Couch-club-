@@ -17,6 +17,7 @@ import { useMessageActions } from '@/lib/messagesApi';
 import { shareOut, titleShareText } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import type { PickTitle } from '@/lib/watch';
+import { FocusRow } from '@/components/FocusRow';
 
 /**
  * Send a post or a show to friends and groups: tick one or more, add a note,
@@ -98,7 +99,7 @@ export default function SendScreen() {
                       ? "It's in the group chat."
                       : "It's in each group's chat."}
               </Text>
-              <View style={styles.row}>
+              <FocusRow style={styles.row}>
                 <FocusButton label="Done" variant="primary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
                 {picked.length === 1 && !pickedGroups.length ? (
                   <FocusButton label="Open the chat" onPress={() => router.replace({ pathname: '/chat/[id]', params: { id: picked[0] } })} />
@@ -106,7 +107,7 @@ export default function SendScreen() {
                 {pickedGroups.length === 1 && !picked.length ? (
                   <FocusButton label="Open the group" onPress={() => router.replace({ pathname: '/group/[id]', params: { id: pickedGroups[0] } })} />
                 ) : null}
-              </View>
+              </FocusRow>
             </View>
           ) : (
             <>

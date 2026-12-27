@@ -63,7 +63,38 @@ export function messageEmail(fromName: string, fromId: string, showName: string 
   };
 }
 
-export type EmailKind = 'messages' | 'friend_requests' | 'groups';
+/**
+ * A group chat has messages that sat unread for a while. Sent at most once per
+ * group until it's opened, so `unread` can be more than one.
+ */
+export function groupMessageEmail(groupName: string, groupId: string, fromName: string, showName: string | null, text: string | null, unread = 1) {
+  const group = escape(groupName);
+  const from = escape(fromName);
+  const more = unread > 1 ? ` (${unread} new messages)` : '';
+  const what = showName ? `${from} shared <b>${escape(showName)}</b> in "${group}"${more}.` : `${from} wrote in "${group}"${more}.`;
+  const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  const subject = unread > 1 ? `${unread} new messages in "${groupName}"` : `${fromName} wrote in "${groupName}"`;
+  return {
+    subject,
+    html: layout(`New in "${group}"`, what + quote, 'Open the group', `${SITE}/group/${groupId}`),
+  };
+}
+
+/** Someone commented on your post. Comments that arrive together go in one email. */
+export function commentEmail(fromName: string, postId: string, postLabel: string | null, text: string | null, comments = 1) {
+  const from = escape(fromName);
+  const about = postLabel ? ` about <b>${escape(postLabel)}</b>` : '';
+  const what = comments > 1 ? `${comments} new comments on your post${about}, the latest from ${from}.` : `${from} commented on your post${about}.`;
+  const quote = text ? `</p><p style="border-left:3px solid #E0483E;padding-left:12px;color:#444444;">${escape(text.slice(0, 280))}` : '';
+  const on = postLabel ? ` on your ${postLabel} post` : ' on your post';
+  const subject = comments > 1 ? `${comments} new comments${on}` : `${fromName} commented${on}`;
+  return {
+    subject,
+    html: layout(comments > 1 ? 'New comments on your post' : `${from} commented on your post`, what + quote, 'See the comments', `${SITE}/post?id=${postId}`),
+  };
+}
+
+export type EmailKind = 'messages' | 'friend_requests' | 'groups' | 'comments';
 
 /** Whether someone's settings allow this email. No settings saved means every email is on. */
 export function wantsEmail(settings: Partial<Record<`email_${EmailKind}`, boolean>> | null | undefined, kind: EmailKind): boolean {

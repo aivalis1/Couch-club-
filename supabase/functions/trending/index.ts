@@ -4,6 +4,7 @@
 // person ticked under My services, only titles streaming on those (in their
 // country), each checked, even if that leaves the row short; the app has an
 // Everywhere switch for the rest. Without services, every service.
+// Only titles in English or the country's own language (_shared/languages.ts).
 // POST {services?, country?, day?} -> {movies, shows, results, onServices: {movie, show}}
 // (with day, YYYY-MM-DD, each row keeps most of its top 20 and rotates a few new titles in daily)
 // (results is both together, kept for app builds made before the split)
@@ -12,6 +13,7 @@
 // Deploy: supabase functions deploy trending
 import { corsHeaders, json } from '../_shared/http.ts';
 import { TmdbProvider } from '../_shared/providers/tmdb.ts';
+import { inLanguages, languagesFor } from '../_shared/languages.ts';
 import type { ProviderTitle } from '../_shared/providers/types.ts';
 import { providerIdsFor } from '../_shared/services.ts';
 import { dailyTrending, keepStreamingOn, parseDay, parseTrendingFilter, parseTrendingPage, trendingOnServices } from '../_shared/watch.ts';
@@ -40,6 +42,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => null);
     const { services, country } = parseTrendingFilter(body);
 
+    // Trending is worldwide: only what's in the person's own languages.
+    const mine = languagesFor(country);
+    const own = (list: ProviderTitle[]) => list.filter((t) => inLanguages(t, mine));
+
     const providerIds = async (kind: Kind): Promise<number[]> => {
       if (!services.length) return [];
       const key = `${kind}:${country}`;
@@ -63,7 +69,7 @@ Deno.serve(async (req) => {
         pages((p) => tmdb.popularOn(kind, ids, country, p)),
         pages((p) => tmdb.popularOn(kind, ids, country, p, since)),
       ])
-        .then(([trending, available, recent]) => trendingOnServices(trending, available, recent))
+        .then(([trending, available, recent]) => own(trendingOnServices(trending, available, recent)))
         // Check each title really streams on one of them.
         .then((all) => keepStreamingOn(all, ids, (t) => tmdb.streamingProviderIds(kind, t.externalId, country)));
       list.catch(() => listCache.delete(key));
@@ -84,8 +90,8 @@ Deno.serve(async (req) => {
     // One page of trending titles on every service.
     const everywhere = (kind: Kind, page: number): Promise<ProviderTitle[]> =>
       kind === 'show'
-        ? showsEverywhere().then((all) => all.slice((page - 1) * 20, page * 20))
-        : tmdb.trendingOf(kind, page);
+        ? showsEverywhere().then((all) => own(all).slice((page - 1) * 20, page * 20))
+        : tmdb.trendingOf(kind, page).then(own);
 
     const one = parseTrendingPage(body);
     if (one) {

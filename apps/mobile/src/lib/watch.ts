@@ -9,6 +9,8 @@ export type TitleRef = Pick<SearchResult, 'kind' | 'externalId'>;
 export interface PickTitle extends TitleRef {
   name: string;
   year?: number;
+  /** When it came out, as YYYY-MM-DD, on picks from the server. */
+  releaseDate?: string;
   posterPath?: string;
   backdropPath?: string;
   overview?: string;
@@ -22,6 +24,7 @@ export function fromSearchResult(r: SearchResult): PickTitle {
     externalId: r.externalId,
     name: r.name,
     year: r.year,
+    ...(r.releaseDate ? { releaseDate: r.releaseDate } : {}),
     posterPath: r.posterPath,
     backdropPath: r.backdropPath,
     overview: r.overview,
@@ -72,8 +75,8 @@ export function rowWhy(seeds: Pick<PickTitle, 'name'>[]): string {
   return `Because you loved ${names.join(' and ')}`;
 }
 
-export const backdropUrl = (path?: string) =>
-  path ? `https://image.tmdb.org/t/p/w780${path.startsWith('/') ? '' : '/'}${path}` : undefined;
+export const backdropUrl = (path?: string, size: 'w780' | 'w1280' = 'w780') =>
+  path ? `https://image.tmdb.org/t/p/${size}${path.startsWith('/') ? '' : '/'}${path}` : undefined;
 
 export const pickPoster = (t: Pick<PickTitle, 'posterPath'>, size: 'w185' | 'w342' | 'w500' = 'w342') => posterUrl(t.posterPath, size);
 

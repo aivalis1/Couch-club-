@@ -12,6 +12,7 @@ import { useProfile, useProfileActions } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { SERVICES } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -43,11 +44,11 @@ export default function Services() {
         <Text style={styles.help}>
           Tick what you pay for. There's nothing to log in to: when you tap Watch, the show opens in that service's own app.
         </Text>
-        <View style={styles.chips}>
+        <FocusRow style={styles.chips}>
           {SERVICES.map((s) => (
             <Chip key={s.id} label={s.name} on={mine.includes(s.id)} onPress={() => toggle(s.id)} />
           ))}
-        </View>
+        </FocusRow>
         {error ? <Notice text={error} tone="error" /> : null}
         {saved ? <Notice text="Saved." tone="success" /> : null}
         <FocusButton

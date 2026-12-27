@@ -19,6 +19,7 @@ import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -122,10 +123,10 @@ export default function ShareScreen() {
           {posting ? (
             <>
               <Text style={styles.label}>Who can see it</Text>
-              <View style={styles.audience}>
+              <FocusRow style={styles.audience}>
                 <Audience icon="people" label="Friends only" help="Only your friends" on={!isPublic} onPress={() => setIsPublic(false)} />
                 <Audience icon="globe-outline" label="Public" help="Everyone on Couch Club" on={isPublic} onPress={() => setIsPublic(true)} />
-              </View>
+              </FocusRow>
             </>
           ) : null}
 

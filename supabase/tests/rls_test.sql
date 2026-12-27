@@ -529,4 +529,91 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
 select pg_temp.expect_eq((select count(*) from posts where topic = 'sports'), 0, 'strangers see no friends-only sports posts');
 reset role;
 
+-- Group chats email like direct messages: once, after 30 minutes unread.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_error($$select * from claim_group_emails()$$, 'the app cannot send group chat emails');
+select pg_temp.expect_error($$select * from group_email_log$$, 'the group email log is server only');
+reset role;
+insert into groups (id, name, owner_id) values ('20000000-0000-0000-0000-000000000031', 'Sunday games', '00000000-0000-0000-0000-000000000031');
+insert into group_members (group_id, user_id, last_read_at) values
+  ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', now() - interval '1 day'),
+  ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032', now() - interval '1 day')
+  on conflict do nothing;
+insert into group_messages (group_id, sender_id, body) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'kick-off at 4');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'a new group message does not email right away');
+update group_messages set created_at = now() - interval '40 minutes' where group_id = '20000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from claim_group_emails() where user_id = '00000000-0000-0000-0000-000000000032' and group_name = 'Sunday games' and last_body = 'kick-off at 4'), 1, 'a group message unread for 30 minutes emails the others');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'and only once, never to the sender');
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'anyone?', now() - interval '35 minutes');
+update group_email_log set emailed_at = now() - interval '38 minutes';
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'no second group email until they open it');
+update group_members set last_read_at = now() where user_id = '00000000-0000-0000-0000-000000000032' and group_id = '20000000-0000-0000-0000-000000000031';
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'later one', now() + interval '1 second');
+update group_messages set created_at = now() - interval '35 minutes' where body = 'later one';
+update group_members set last_read_at = now() - interval '36 minutes' where user_id = '00000000-0000-0000-0000-000000000032' and group_id = '20000000-0000-0000-0000-000000000031';
+update group_email_log set emailed_at = now() - interval '37 minutes';
+insert into group_messages (group_id, sender_id, body, created_at) values ('20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032', 'on my way', now() - interval '10 minutes');
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'writing in the group counts as seeing it');
+delete from group_messages where body = 'on my way';
+insert into notification_settings (user_id, email_messages) values ('00000000-0000-0000-0000-000000000032', false)
+  on conflict (user_id) do update set email_messages = false;
+select pg_temp.expect_eq((select count(*) from claim_group_emails()), 0, 'no group email when message emails are off');
+update notification_settings set email_messages = true where user_id = '00000000-0000-0000-0000-000000000032';
+select pg_temp.expect_eq((select count(*) from claim_group_emails() where last_body = 'later one'), 1, 'and it emails once they turn them back on');
+
+-- A friend request still goes through with the push trigger in place.
+insert into friendships (requester_id, addressee_id) values ('00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000031');
+select pg_temp.expect_eq((select count(*) from friendships where requester_id = '00000000-0000-0000-0000-000000000033' and status = 'pending'), 1, 'friend requests save with the push trigger');
+select pg_temp.expect_eq((select count(*) from notification_settings where push_friend_requests), (select count(*) from notification_settings), 'friend request pushes are on by default');
+
+-- Reactions on group chat messages. 31 and 32 are in Sunday games; 33 is not.
+insert into group_messages (id, group_id, sender_id, body) values ('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'What a goal');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'like');
+insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'dislike')
+  on conflict (message_id, user_id) do update set reaction = excluded.reaction;
+select pg_temp.expect_eq((select count(*) from group_message_reactions where reaction = 'dislike'), 1, 'a new reaction replaces the old one');
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 1, 'one reaction per person per message');
+select pg_temp.expect_error($$insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000031', 'like')$$, 'you cannot react as someone else');
+select pg_temp.expect_error($$update group_message_reactions set reaction = 'rude'$$, 'only the listed reactions');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'outsiders cannot see reactions');
+select pg_temp.expect_error($$insert into group_message_reactions (message_id, user_id, reaction) values ('30000000-0000-0000-0000-000000000031', auth.uid(), 'like')$$, 'outsiders cannot react');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 1, 'the other members see the reaction');
+update group_message_reactions set reaction = 'love';
+delete from group_message_reactions;
+select pg_temp.expect_eq((select count(*) from group_message_reactions where reaction = 'dislike'), 1, 'nobody can change or remove your reaction');
+insert into blocks (blocker_id, blocked_id) values (auth.uid(), '00000000-0000-0000-0000-000000000032');
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'reactions from someone you blocked are hidden');
+delete from blocks where blocked_id = '00000000-0000-0000-0000-000000000032';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+delete from group_message_reactions where user_id = auth.uid();
+select pg_temp.expect_eq((select count(*) from group_message_reactions), 0, 'you can take your reaction back');
+reset role;
+
+-- Comments on your post email you, once, a couple of minutes later.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_error($$select * from claim_comment_emails()$$, 'the app cannot send comment emails');
+select pg_temp.expect_error($$update post_comments set notified_at = null$$, 'the app cannot reset comment bookkeeping');
+reset role;
+select id as cpost from posts where author_id = '00000000-0000-0000-0000-000000000031' and topic = 'sports' and game is not null limit 1 \gset
+select pg_temp.expect_eq((select count(*) from claim_comment_emails() where post_id = :'cpost'), 0, 'comments from before this change never email');
+insert into post_comments (post_id, author_id, body) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Great game');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'a new comment waits a couple of minutes');
+update post_comments set created_at = now() - interval '3 minutes' where body = 'Great game';
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Overtime!', now() - interval '150 seconds');
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000031', 'Thanks', now() - interval '140 seconds');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails() where owner_id = '00000000-0000-0000-0000-000000000031' and comments = 2 and last_body = 'Overtime!' and post_label like '% v %'), 1, 'comments on one post share one email, without your own');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'and each comment emails only once');
+insert into notification_settings (user_id, email_comments) values ('00000000-0000-0000-0000-000000000031', false)
+  on conflict (user_id) do update set email_comments = false;
+insert into post_comments (post_id, author_id, body, created_at) values (:'cpost', '00000000-0000-0000-0000-000000000032', 'Muted?', now() - interval '3 minutes');
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'no comment email when comment emails are off');
+update notification_settings set email_comments = true where user_id = '00000000-0000-0000-0000-000000000031';
+select pg_temp.expect_eq((select count(*) from claim_comment_emails()), 0, 'and turning them back on does not email old comments');
+
 \echo ALL ACCESS-RULE TESTS PASSED

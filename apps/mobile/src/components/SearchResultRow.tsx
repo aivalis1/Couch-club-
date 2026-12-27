@@ -30,8 +30,11 @@ export function SearchResultRow({ result, action, actionTone = 'accent', disable
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${result.name}, ${meta}. ${action}`}
-      disabled={disabled}
-      onPress={onPress}
+      // On a TV it stays selectable when done, so the remote isn't dropped (and thrown to the top of the page).
+      disabled={realTV ? false : disabled}
+      onPress={() => {
+        if (!disabled) onPress();
+      }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [styles.row, (focused || pressed) && styles.focused, realTV && focused && styles.focusedTV]}

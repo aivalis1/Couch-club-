@@ -10,6 +10,7 @@ import { useFriendActions, useFriendSuggestions, useFriends, useHiddenSuggestion
 import { bigScreen } from '@/lib/layout';
 import { useBlockedIds } from '@/lib/safetyApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
+import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
 
@@ -38,12 +39,12 @@ export function SuggestionStrip() {
 
   return (
     <View style={styles.strip}>
-      <View style={styles.head}>
+      <FocusRow style={styles.head}>
         <Text style={styles.title}>People you may know</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push('/find')} hitSlop={8}>
           <Text style={styles.link}>See all</Text>
         </Pressable>
-      </View>
+      </FocusRow>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list}>
         {cards.map(({ person, reason }) => (
           <View key={person.id} style={[styles.card, depth.card]}>
@@ -70,7 +71,7 @@ export function SuggestionStrip() {
                 {reason}
               </Text>
             </Pressable>
-            <FocusButton label="Add friend" size="small" variant="primary" onPress={() => actions.request.mutate(person.id)} style={styles.add} />
+            <FocusButton label="Add friend" size="small" variant="primary" busy={actions.isSaving(person.id)} onPress={() => actions.request.mutate(person.id)} style={styles.add} />
           </View>
         ))}
       </ScrollView>

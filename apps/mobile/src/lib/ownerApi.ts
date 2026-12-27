@@ -27,6 +27,17 @@ export interface OwnerStats {
     last: string | null;
   }[];
   latest: { at: string; name: string; kind: string }[];
+  /** Every account but the owner's, newest first. Missing until the sign-ups migration is applied. */
+  signups?: {
+    name: string;
+    email: string | null;
+    joined: string;
+    /** How they signed up: email, apple or google. */
+    via: string;
+    /** False while an email sign-up hasn't clicked the confirm link. */
+    confirmed: boolean;
+    last_sign_in: string | null;
+  }[];
   signups_by_month: { month: string; count: number }[];
 }
 

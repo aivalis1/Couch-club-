@@ -12,12 +12,16 @@ export interface ProviderTitle {
   kind: TitleKind;
   name: string;
   year?: number;
+  /** A film's release date or a show's first episode, as YYYY-MM-DD. */
+  releaseDate?: string;
   overview?: string;
   posterPath?: string;
   backdropPath?: string;
   genres: string[];
   /** TMDB genre ids, for keeping a row's picks on its theme. */
   genreIds?: number[];
+  /** The language it was first made in, like "en" or "ko". */
+  language?: string;
   runtimeMinutes?: number;
   popularity: number;
 }
@@ -29,6 +33,8 @@ export interface TitleDetails extends ProviderTitle {
   /** The provider's where-to-watch page for the person's country. */
   watchLink?: string;
   offers: ProviderOffer[];
+  /** What it's about, as the provider tags it: "wildlife", "christmas". */
+  keywords?: string[];
 }
 
 export interface Keyword {
@@ -57,6 +63,10 @@ export interface DiscoveryProvider {
   searchKeywords(query: string): Promise<Keyword[]>;
   discoverByKeywords(kind: TitleKind, keywordIds: number[], page?: number): Promise<ProviderTitle[]>;
   getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails>;
+  /** One title's keywords. */
+  titleKeywords?(kind: TitleKind, externalId: string): Promise<string[]>;
+  /** Popular titles with any of the keywords and all of the genres, first made in the language if there is one. */
+  discoverTopic?(kind: TitleKind, keywordIds: number[], genreIds: number[], page?: number, language?: string): Promise<ProviderTitle[]>;
 }
 
 export interface AvailabilityProvider {

@@ -79,6 +79,7 @@ function Odds({ odds, game }: { odds: GameOdds; game: Fixture }) {
   return (
     <View style={styles.odds} accessibilityLabel={`Odds from ${odds.book}`}>
       <Text style={styles.label}>ODDS TO WIN · {odds.book.toUpperCase()}</Text>
+      {/* Plain text, not a focus row: the remote has nothing to land on here, and a focus row would stop it moving down. */}
       <View style={styles.cells}>
         {cell(game.homeTeamName, odds.home)}
         {odds.draw !== undefined ? cell('Draw', odds.draw) : null}

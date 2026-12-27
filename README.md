@@ -36,12 +36,16 @@ Couch Club is **completely free**: every feature is unlocked for everyone, with 
 The app now follows the design preview. The phone has four tabs, **Friends**, **Watch**, **Search** and **Saved**, and opens on Friends.
 
 - **Watch rows**: name a row ("Murder mysteries"), put it under a chip ("Nerdy docs"), and tick a few shows and films you loved that fit it. The row then fills with watch-next picks based on those, from TMDB's recommendations. Edit a row any time: add more shows and films (they show first in the row and teach its picks), take some off, rename it or delete it. Any title page also has **Add to row**, to put it on any of your rows. Under the hood a chip is a category, a row is a shelf, and the loved titles are its shelf items.
-- **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**.
+- **Title page**: where to watch (your services first), the trailer, and **Save**, **Loved it** (which also teaches the row you came from), **Not for me** (never suggested again) and **Share**. The picture shows whole, with the description right under it; on a TV and the website they sit on the left and the buttons on the right, and on a TV only the buttons scroll.
 - **Saved**: what you saved, and what you loved.
 - **Profile**: a profile photo and name for the feed, **My services** (ticks only, no logins), and sign out.
 - New Edge Functions: `row-suggestions`, `row-starters` (titles that fit a row's name, from TMDB keywords) and `title-info` (details, where to watch and trailer in one call).
 
 **Fresh picks every day**: each of your own Watch rows keeps most of its picks, and every day five of them rest while five new picks take their places, the same on your phone, the website and the TV. Picks stay on the row's theme (a Horror row only gets horror, from the genres its loved titles share). New picks favour titles friends loved lately, then new releases from this year or last. Anything you've saved, watched, loved or started, or put on another row, is left out, and the row's own titles move to the end. (`row-suggestions` takes `day` and `friendLoved`.)
+
+**Picks match what the row is about**: genres alone are too broad (a Nature row of documentaries used to get any documentary), so `row-suggestions` also takes the row's `name` and `chip`. A name it knows (Nature, World War 2, Political, Travel, Christmas, Horror, Murder mysteries and more, in `_shared/topics.ts`) means every pick must be about that, by its title, description or TMDB keywords, and popular titles tagged with it fill the row. App builds that don't send the name get the topic most of the row's loved titles share. Other names go by genre, as before.
+
+**English by default**: TMDB's popularity is worldwide, so lists sorted by it fill with Korean, Japanese and Chinese titles. Row picks, the ideas when making a row, trending and mood search only bring titles first made in English or the country's own language (`_shared/languages.ts`). A row can still ask for others by its name (K-dramas, Anime, Bollywood, Foreign films), and a language most of its loved titles are in counts too. A row named for a plain genre (Comedy, Action, Romance) gets that genre, films and shows, whatever its loved titles are. `languages.test.ts` fails if a function that suggests titles skips the language rule, so anything new that suggests titles has to use it.
 
 **Trending changes daily too**: Trending movies and Trending shows keep most of the week's top 20 in order, and each day five of them rest while five titles from further down the week's list take their places. Anything you've saved, watched, loved, started or turned down is left out. (`trending` takes `day`.)
 
@@ -55,6 +59,7 @@ The app now follows the design preview. The phone has four tabs, **Friends**, **
 - **Text or email**: the Share screen has **Text**, **Email** and **More** (Copy link on the website) to recommend a show to anyone, with your note and a Couch Club link. Someone who opens the link on the website without signing in sees who shared what, with **Open in the app** and **Get the iPhone app** on iPhones. The Apple TV shows a QR code of the link instead.
 - **Reels**: full-screen trailers you swipe through. **For you** comes from your Watch rows; **Friends** is what friends posted. They play a 30-second slice of the official trailer through YouTube's embedded player, with Love, Save, Share and Watch.
 - **Groups**: private groups with chat (with quick replies), the shows dropped in so far, and members. Members can add their friends.
+- **React to a group message**: tap the smiley next to it (or hold the message on a phone) and pick 👍 👎 ❤️ 😂 😮 or 😢. One reaction each; pick another to swap it, or the same one to take it off. Opening the picker shows who reacted. Migration `20261222000001_group_message_reactions.sql` adds `group_message_reactions`; only people who can read a message can see or add its reactions.
 - **Find friends**: search by name, accept or decline requests, and invite people who aren't on Couch Club.
 - **Profile pages**: tap anyone's name to open their page: photo, name, a short About you (160 characters), up to six favorite shows and films, friend count, and, for friends only, the teams they follow and what they recently loved, plus their posts. **Edit profile** (from Profile or your own page) sets all of it, with switches for showing your teams and your loves. Migration `20261216000003_profile_page.sql` adds `bio`, `favorites` and `show_teams` to profiles and `profile_page()`, which only hands back teams and loves to friends who are allowed to see them, with no block either way.
 - **People you may know**: a row of suggested people on the feed, and a full list on Find friends, each with why they're suggested ("Friends with Alex and 2 others", "In Movie night with you", "Also follows Olympiacos", "Loved 4 shows you loved") and **Add friend**. The ✕ hides someone for good. Migration `20261216000001_people_you_may_know.sql` adds `people_you_may_know()`, which ranks people by mutual friends, shared groups, shared teams and shared loves (only from people who share their loves), and never suggests friends, pending requests, hidden people or anyone with a block either way.
@@ -112,12 +117,31 @@ The TV app also runs on **Fire TV** (and Google TV): the same code as the Apple 
 - **Watch** tries the streaming app's own link first (Netflix, Prime Video, Disney+ and the rest), then its website, since a Fire TV would open a web link in its browser. **Trailer** opens in the YouTube app.
 - Build a test copy to sideload: `npm run firetv:build` (an APK from Expo). Build for the Amazon Appstore: `npm run firetv:release`.
 
+## What's new in a row
+
+Posters on the trending rows, Popular with friends and your own rows can carry a tag (`src/lib/rowNews.ts`):
+
+- **Just out**: released in the last 30 days (a show counts from its first episode). It needs `releaseDate` from the `trending` and `row-suggestions` functions, so redeploy both; without it the tag just doesn't show.
+- **New pick**: the row hasn't shown it before on this device. It stays for that day. Nothing is a new pick the first time a row is seen, or after Refresh, when everything is.
+
+A title that is both says Just out. The count by the row's name ("3 new") is how many titles joined the row that day, whichever tag they carry. What each row has shown is kept on the device, per person.
+
 ## Search by mood
 
 Type what you're in the mood for into **Search**, like *murder mystery*, *funny sci-fi*, *true crime* or *time travel*, and above the title matches you get **Recommended for "murder mystery"**: a row of shows and a row of movies. Say *shows* or *movies* to get just one. A title's name, like *Breaking Bad*, still puts that title first.
 
 - The `mood-search` Edge Function (`_shared/moods.ts`) turns genre words (mystery, comedy, scary, sci-fi, documentary and more) into TMDB genres that must all match, and the other words into TMDB keywords (murder, heist, time travel), then asks TMDB for well-rated, popular titles. If that is too narrow it widens to just the keywords, then just the genres. Shows have no horror, thriller or romance genre on TMDB, so those become keywords for shows.
 - Deploy: `supabase functions deploy mood-search` (uses the same `TMDB_READ_TOKEN`).
+
+## What to watch?
+
+**Can't decide what to watch?** on Watch asks four quick questions (movie or show, mood, how long, new or classic), then three rounds of "this or that" between real titles, and ends on one pick with **Watch**, **Another one**, **Save** and **Seen it**. **Just pick for me** skips the questions. The same on the phone, the website and the TV.
+
+- With services ticked it only picks from those, with an **Everywhere** switch on the first question. It never picks anything you've watched, loved, started or turned down, and leans towards your Watchlist.
+- It only picks well-known titles (ones plenty of people have rated on TMDB) made in English, or in the country's own language (TMDB's popularity is worldwide and otherwise fills the list with other languages). The same answers bring a different mix each time, and titles it showed lately on this device stay away while enough others fit (`apps/mobile/src/lib/decideShown.ts`).
+- When too little fits (under 20 titles), it lets go of the length, then the age, then your services (never the mood), and says so.
+- Each choice between two titles counts for the genres that set them apart, which decides the next pair and the final pick (`apps/mobile/src/lib/decide.ts`).
+- The titles come from the `decide` Edge Function (`_shared/decide.ts`). Deploy: `supabase functions deploy decide` (uses the same `TMDB_READ_TOKEN`). No migration.
 
 ## Safety and your account
 
@@ -141,6 +165,8 @@ Message emails work like most chat apps: nothing goes out when a message is sent
 ## Over-the-air updates
 
 `expo-updates` is set up with the runtime following the app version (now 1.0.1), and builds use the `production` channel (`preview` for internal builds). A JavaScript-only change reaches installed apps with `npx eas-cli@latest update --channel production --message "..."`; anything that changes native code, or a new version number, needs a new build.
+
+This is for iPhones only. The Apple TV and Fire TV apps have over-the-air updates turned off, so every TV change needs a new build (`npm run tv:build`). The TV app's version is `TV_VERSION` in `apps/mobile/app.config.js`; raise it after each App Store release.
 
 ## Owner page
 
@@ -184,7 +210,7 @@ npx expo run:android  # Android TV emulator
    - **Email**: on by default. Under Emails > Templates, put `{{ .Token }}` in the Magic Link template so the email carries the 6-digit code the app asks for.
    - **Google** (phones): turn on the Google provider with your Google OAuth client, and add `couchclub://auth-callback` to URL Configuration > Redirect URLs. While testing in Expo Go, also add the `exp://…/--/auth-callback` URL that Expo prints.
    - **Apple** (iPhone): turn on the Apple provider and add `app.couchclub` as an authorized client ID.
-4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
+4. Add the TMDB token and deploy the functions: `supabase secrets set TMDB_READ_TOKEN=<token>`, then deploy each function: `supabase functions deploy title-search`, and the same for `catalog-import`, `row-suggestions`, `row-starters`, `title-info`, `mood-search`, `decide` and `sports`; then `supabase functions deploy tv-link --no-verify-jwt` and `supabase functions deploy delete-account`.
 5. Put the project URL and anon key in `apps/mobile/.env.local`.
 
 ## Tests

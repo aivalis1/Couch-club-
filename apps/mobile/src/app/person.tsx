@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView as RNScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { Pressable } from '@/components/TvPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ export default function PersonScreen() {
   const safety = useSafetyActions();
   const blocked = useBlockedIds().has(id ?? '');
   const [error, setError] = useState<string | null>(null);
-  const report = { onError: (err: unknown) => setError(errorText(err)) };
+  const report = { onError: (err: unknown) => setError(errorText(err)), onSuccess: () => setError(null) };
 
   const data = page.data;
   const p = data?.person;
@@ -97,7 +97,7 @@ export default function PersonScreen() {
             </View>
 
             <View style={styles.body}>
-              <FocusRow style={styles.actions}>
+              <FocusRow style={styles.actions} hasFocusable={!blocked}>
                 {mine ? (
                   <>
                     <FocusButton label="Edit profile" size="small" variant="primary" onPress={() => router.push('/edit-profile')} />
@@ -111,9 +111,9 @@ export default function PersonScreen() {
                 ) : status === 'sent' ? (
                   <FocusButton label="Requested" size="small" onPress={() => friendActions.remove.mutate(p.id, report)} />
                 ) : status === 'incoming' ? (
-                  <FocusButton label="Accept friend request" size="small" variant="primary" onPress={() => friendActions.accept.mutate(p.id, report)} />
+                  <FocusButton label="Accept friend request" size="small" variant="primary" busy={friendActions.isSaving(p.id)} onPress={() => friendActions.accept.mutate(p.id, report)} />
                 ) : (
-                  <FocusButton label="Add friend" size="small" variant="primary" onPress={() => friendActions.request.mutate(p.id, report)} />
+                  <FocusButton label="Add friend" size="small" variant="primary" busy={friendActions.isSaving(p.id)} onPress={() => friendActions.request.mutate(p.id, report)} />
                 )}
               </FocusRow>
               {error ? <Notice text={error} tone="error" /> : null}
@@ -229,9 +229,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function PosterRow({ children }: { children: React.ReactNode }) {
   return (
     <FocusRow>
-      <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
         {children}
-      </RNScrollView>
+      </ScrollView>
     </FocusRow>
   );
 }

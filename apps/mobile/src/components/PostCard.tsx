@@ -13,7 +13,8 @@ import { openTitle } from '@/lib/openTitle';
 import { kickoffLabel, scoreLine } from '@/lib/sportsApi';
 import type { Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
-import { backdropUrl, pickPoster } from '@/lib/watch';
+import { backdropUrl, pickPoster, type PickTitle } from '@/lib/watch';
+import { useMarks, useTitleActions } from '@/lib/watchApi';
 import { bigScreen, realTV, siteLayout } from '@/lib/layout';
 
 const isTV = bigScreen;
@@ -130,15 +131,38 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
           </Pressable>
         </View>
         {title ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Save" onPress={() => openTitle(title)} style={styles.save} hitSlop={6}>
-            <Ionicons name="bookmark-outline" size={20} color={colors.text} />
-          </Pressable>
+          <SaveButton title={title} />
         ) : post.game ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Where to watch this game" onPress={() => openGame(post.game!)} style={styles.save} hitSlop={6}>
             <Ionicons name="tv-outline" size={20} color={colors.text} />
           </Pressable>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** The bookmark on a post: puts the show on your Watchlist, or takes it off. Filled when it's saved. */
+function SaveButton({ title }: { title: PickTitle }) {
+  const marks = useMarks(title);
+  const { setSaved } = useTitleActions();
+  // Fills in as soon as it's tapped, and goes back if saving fails.
+  const saved = setSaved.isPending ? setSaved.variables.saved : marks.saved;
+  return (
+    <View style={styles.saveArea}>
+      {setSaved.isError ? <Text style={styles.saveError}>{"Couldn't save. Try again."}</Text> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={saved ? `Take ${title.name} off your saved shows` : `Save ${title.name}`}
+        // Ignored while saving, not disabled: a disabled button drops the TV remote's place.
+        onPress={() => {
+          if (!setSaved.isPending) setSaved.mutate({ title, saved: !marks.saved });
+        }}
+        style={styles.save}
+        hitSlop={6}
+      >
+        <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={20} color={saved ? colors.accent : colors.text} />
+      </Pressable>
     </View>
   );
 }
@@ -349,6 +373,8 @@ const styles = themed(() => ({
     height: 42,
   },
   countText: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  saveArea: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  saveError: { color: colors.textMuted, fontSize: isTV ? 20 : 13, flexShrink: 1 },
   save: {
     width: 42,
     height: 42,

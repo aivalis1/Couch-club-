@@ -31,7 +31,7 @@ export default function FindFriends() {
   const open = (p: Person) => () => router.push({ pathname: '/person', params: { id: p.id } });
   const [error, setError] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
-  const report = { onError: (err: unknown) => setError(errorText(err)) };
+  const report = { onError: (err: unknown) => setError(errorText(err)), onSuccess: () => setError(null) };
 
   const f = friends.data;
   const status = (p: Person) =>
@@ -42,8 +42,8 @@ export default function FindFriends() {
     if (s === 'friend') return <Text style={styles.muted}>Friends</Text>;
     if (s === 'sent') return <FocusButton label="Requested" size="small" onPress={() => actions.remove.mutate(p.id, report)} />;
     if (s === 'incoming')
-      return <FocusButton label="Accept" size="small" variant="primary" onPress={() => actions.accept.mutate(p.id, report)} />;
-    return <FocusButton label="Add" size="small" variant="primary" onPress={() => actions.request.mutate(p.id, report)} />;
+      return <FocusButton label="Accept" size="small" variant="primary" busy={actions.isSaving(p.id)} onPress={() => actions.accept.mutate(p.id, report)} />;
+    return <FocusButton label="Add" size="small" variant="primary" busy={actions.isSaving(p.id)} onPress={() => actions.request.mutate(p.id, report)} />;
   };
 
   const isOpen = (p: Person) => status(p) === 'none' && !blockedIds.has(p.id);
@@ -79,7 +79,7 @@ export default function FindFriends() {
                 onPress={open(p)}
                 right={
                   <View style={styles.pair}>
-                    <FocusButton label="Accept" size="small" variant="primary" onPress={() => actions.accept.mutate(p.id, report)} />
+                    <FocusButton label="Accept" size="small" variant="primary" busy={actions.isSaving(p.id)} onPress={() => actions.accept.mutate(p.id, report)} />
                     <FocusButton label="No" size="small" variant="ghost" onPress={() => actions.remove.mutate(p.id, report)} />
                   </View>
                 }

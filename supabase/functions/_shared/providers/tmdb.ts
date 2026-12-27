@@ -11,6 +11,7 @@ import {
   type TitleDetails,
   type TitleKind,
 } from './types.ts';
+import type { DecideFilter } from '../decide.ts';
 import type { DiscoverFilter } from '../moods.ts';
 
 // TMDB API v3. Free for non-commercial use with attribution; a commercial
@@ -46,17 +47,20 @@ function yearOf(date?: string): number | undefined {
 }
 
 export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitle {
+  const released = kind === 'movie' ? r.release_date : r.first_air_date;
   return {
     provider: 'tmdb',
     externalId: String(r.id),
     kind,
     name: (kind === 'movie' ? r.title : r.name) ?? r.name ?? r.title ?? '',
-    year: yearOf(kind === 'movie' ? r.release_date : r.first_air_date),
+    year: yearOf(released),
+    releaseDate: released && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : undefined,
     overview: r.overview || undefined,
     posterPath: r.poster_path ?? undefined,
     backdropPath: r.backdrop_path ?? undefined,
     genres: (r.genres ?? []).map((g) => g.name),
     genreIds: r.genre_ids ?? (r.genres ?? []).flatMap((g) => (typeof g.id === 'number' ? [g.id] : [])),
+    language: r.original_language,
     runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
@@ -130,6 +134,14 @@ export function pickTrailer(videos: TmdbVideo[]): string | undefined {
     .filter((v) => v.site === 'YouTube' && v.key && ['Trailer', 'Teaser', 'Clip'].includes(v.type))
     .sort((a, b) => rank(a) - rank(b))[0]?.key;
 }
+
+/** A film's keywords come as `keywords`, a show's as `results`. */
+interface TmdbKeywords {
+  keywords?: Keyword[];
+  results?: Keyword[];
+}
+
+const keywordNames = (k?: TmdbKeywords) => (k?.keywords ?? k?.results ?? []).map((w) => w.name.toLowerCase());
 
 type ProvidersByType = Record<string, { provider_name: string }[] | string>;
 
@@ -326,6 +338,44 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     // A comma means "all of these", a pipe "any of these".
     if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join(','));
     if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    if (filter.language) params.set('with_original_language', filter.language);
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
+  /**
+   * Well-liked, popular titles for "What to watch?": any one of the genres,
+   * keywords and services, within the length and dates.
+   */
+  async discoverForDecider(kind: TitleKind, filter: DecideFilter): Promise<ProviderTitle[]> {
+    const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const recent = !!filter.from;
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      // Well-known titles only: ones plenty of people have rated. Fewer have
+      // had time to rate what's just out, and shows get fewer than films.
+      'vote_count.gte': String(kind === 'movie' ? (recent ? 150 : 500) : recent ? 40 : 150),
+      'vote_average.gte': '6.3',
+      page: String(Math.max(1, Math.floor(filter.page))),
+    });
+    // A pipe means "any of these".
+    if (filter.genreIds.length) params.set('with_genres', filter.genreIds.join('|'));
+    if (filter.keywordIds.length) params.set('with_keywords', filter.keywordIds.join('|'));
+    // News, talk, reality and soaps aren't what anyone means by "a show to watch".
+    const without = [...(kind === 'show' ? [10763, 10767, 10764, 10766] : []), ...filter.withoutGenreIds];
+    if (without.length) params.set('without_genres', without.join(','));
+    if (filter.withoutKeywordIds.length) params.set('without_keywords', filter.withoutKeywordIds.join(','));
+    if (filter.providerIds.length) {
+      params.set('watch_region', filter.region.toUpperCase());
+      params.set('with_watch_providers', filter.providerIds.join('|'));
+      params.set('with_watch_monetization_types', 'flatrate|free|ads');
+    }
+    if (filter.language) params.set('with_original_language', filter.language);
+    if (filter.minMinutes) params.set('with_runtime.gte', String(filter.minMinutes));
+    if (filter.maxMinutes) params.set('with_runtime.lte', String(filter.maxMinutes));
+    if (filter.from) params.set(`${date}.gte`, filter.from);
+    if (filter.to) params.set(`${date}.lte`, filter.to);
     const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
@@ -347,17 +397,45 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 
+  async titleKeywords(kind: TitleKind, externalId: string): Promise<string[]> {
+    return keywordNames((await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}/keywords`)) as TmdbKeywords);
+  }
+
+  /**
+   * For filling a row on a topic. A low vote minimum when it goes by keyword,
+   * as most documentaries have few votes; a genre alone has plenty of well-known titles.
+   */
+  async discoverTopic(kind: TitleKind, keywordIds: number[], genreIds: number[], page = 1, language?: string): Promise<ProviderTitle[]> {
+    if (!keywordIds.length && !genreIds.length) return [];
+    const params = new URLSearchParams({
+      sort_by: 'popularity.desc',
+      include_adult: 'false',
+      'vote_count.gte': keywordIds.length || genreIds.includes(99) ? '10' : kind === 'movie' ? '300' : '100',
+      'vote_average.gte': '6',
+      page: String(Math.max(1, Math.floor(page))),
+    });
+    if (keywordIds.length) params.set('with_keywords', keywordIds.join('|'));
+    if (language) params.set('with_original_language', language);
+    if (genreIds.length) params.set('with_genres', genreIds.join(','));
+    // Late-night and news shows are tagged Comedy too.
+    if (kind === 'show' && !keywordIds.length) params.set('without_genres', '10763,10767');
+    const data = (await this.get(`/discover/${path(kind)}?${params}`)) as { results?: TmdbResult[] };
+    return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
+  }
+
   async getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails> {
     const data = (await this.get(
-      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers`,
+      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers,keywords`,
     )) as TmdbResult & {
       videos?: { results?: TmdbVideo[] };
+      keywords?: TmdbKeywords;
       'watch/providers'?: { results?: Record<string, ProvidersByType> };
     };
     const byCountry = data['watch/providers']?.results ?? {};
     const local = byCountry[country.toUpperCase()];
     return {
       ...normalizeTmdbTitle(data, kind),
+      keywords: keywordNames(data.keywords),
       trailerKey: pickTrailer(data.videos?.results ?? []),
       watchLink: typeof local?.link === 'string' ? local.link : undefined,
       offers: [...offersFor(local, country), ...greekOffers(data, byCountry, country)],
