@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref } from 'react';
+import { forwardRef, useImperativeHandle, useRef, type ComponentProps, type ReactElement, type Ref, type RefObject } from 'react';
 import { FlatList as RNFlatList, Platform, ScrollView as RNScrollView, Text, View, type FlatListProps, type ScrollViewInstance } from 'react-native';
 
 import { Pressable } from '@/components/TvPressable';
@@ -12,7 +12,7 @@ import { FocusRow } from '@/components/FocusRow';
  * These drop-in ScrollView and FlatList add a "Back to top" button at the very
  * end of every up-and-down list on a TV: moving down onto it brings the bottom
  * of the page into view, and pressing it jumps back up. Elsewhere, and for
- * sideways or chat (inverted) lists, they are exactly React Native's own.
+ * sideways lists, they are exactly React Native's own.
  *
  * On a TV these lists also follow the remote: whatever it moves onto (every
  * button and tile marks itself with scrollSnapAlign "center") is scrolled to
@@ -79,20 +79,50 @@ export const ScrollView = forwardRef<ScrollViewInstance, ScrollProps>(function S
   );
 }) as unknown as typeof RNScrollView;
 
+/**
+ * A chat (an inverted list) on a TV: newest at the bottom, opening there. The
+ * list itself isn't turned upside down as on a phone, because the Apple TV
+ * works out from the scroll position whether the remote may leave a list, and
+ * in an upside-down one that is backwards: it could never get down to the
+ * message box or up to the buttons above. All the messages are drawn (a few
+ * hundred at most), because a list also holds the remote while it has more to draw.
+ */
+function TvChat<T>({ listRef, ...props }: FlatListProps<T> & { listRef: RefObject<RNFlatList<T> | null> }) {
+  const data = Array.from(props.data ?? []).reverse();
+  // Stay on the newest message as messages arrive, unless you've moved up to older ones.
+  const atEnd = useRef(true);
+  return (
+    <View style={styles.chat}>
+      <RNFlatList
+        // Starts over once the messages have loaded, so they're all drawn at once.
+        key={data.length ? 'messages' : 'empty'}
+        removeClippedSubviews={false}
+        snapToAlignment="item"
+        {...props}
+        ref={listRef}
+        inverted={false}
+        data={data}
+        initialNumToRender={Math.max(data.length, 1)}
+        windowSize={201}
+        style={undefined}
+        ListHeaderComponent={props.ListFooterComponent}
+        ListFooterComponent={props.ListHeaderComponent}
+        onContentSizeChange={() => {
+          if (atEnd.current) listRef.current?.scrollToEnd({ animated: false });
+        }}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80;
+        }}
+      />
+    </View>
+  );
+}
+
 function TvFlatList<T>(props: FlatListProps<T>, ref: Ref<RNFlatList<T>>) {
   const inner = useRef<RNFlatList<T>>(null);
   useImperativeHandle(ref, () => inner.current as RNFlatList<T>);
   if (!Platform.isTV) return <RNFlatList ref={inner} {...props} />;
-  if (props.inverted) {
-    // A chat, newest at the bottom. While a list has more to draw, React Native
-    // for TV won't let the remote move down out of it, which here would be away
-    // from the message box, so a chat draws all its messages (a few hundred at most).
-    return (
-      <View style={styles.chat}>
-        <RNFlatList ref={inner} windowSize={201} {...props} style={undefined} />
-      </View>
-    );
-  }
+  if (props.inverted) return <TvChat {...props} listRef={inner} />;
   if (props.horizontal) {
     return (
       <SideTrap>

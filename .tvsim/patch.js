@@ -34,8 +34,3 @@ setInterval(async () => {
 }, 700);
 // Reload data when the app comes back to the front.`);
 edit('apps/mobile/src/app/(tabs)/index.tsx', "useState<Segment>('feed');", "useState<Segment>('feed');\n  (globalThis as any).simSeg = setSegment;");
-const T = 'apps/mobile/src/components/TvScroll.tsx';
-if (fs.readFileSync(T, 'utf8').includes('setHeight(e.nativeEvent.layout.height)'))
-  edit(T, 'setHeight(e.nativeEvent.layout.height)', "{ (globalThis as any).simLog?.('room ' + JSON.stringify(e.nativeEvent.layout)); setHeight(e.nativeEvent.layout.height); }");
-fs.writeFileSync(T, fs.readFileSync(T, 'utf8').replaceAll('<RNFlatList ref={inner}', "<RNFlatList ref={inner} onLayout={(e) => (globalThis as any).simLog?.('list ' + JSON.stringify(e.nativeEvent.layout))} onContentSizeChange={(w, h) => (globalThis as any).simLog?.('content ' + w + 'x' + h)}")
-  .replace('<RNFlatList\n      ref={inner}', "<RNFlatList\n      ref={inner}\n      onLayout={(e) => (globalThis as any).simLog?.('list ' + JSON.stringify(e.nativeEvent.layout))}\n      onContentSizeChange={(w, h) => (globalThis as any).simLog?.('content ' + w + 'x' + h)}\n      onScroll={(e) => (globalThis as any).simLog?.('scroll ' + e.nativeEvent.contentOffset.y)}"));

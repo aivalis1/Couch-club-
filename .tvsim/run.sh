@@ -28,7 +28,7 @@ node -e '
 const fs=require("fs");const m=JSON.parse(fs.readFileSync("/tmp/att/manifest.json"));
 for(const t of m)for(const a of t.attachments){const n=(a.suggestedHumanReadableName||"x").split("_")[0];if(a.exportedFileName.endsWith(".png"))fs.copyFileSync("/tmp/att/"+a.exportedFileName,"/tmp/shots/"+n+".png")}'
 grep -vE "^    (cd|export|/)" /tmp/test.log | grep -vE 'builtin|^Copy|^$' | tail -45 | cut -c1-300
-grep -E "^TOUR [a-z]|error:|failed|Failing" /tmp/test.log | head -120
+grep -E "^TOUR [a-z]|error:|failed|Failing" /tmp/test.log | head -220
 for c in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -4); do echo "CRASH $c"; done
 echo "== mock"; tail -60 /tmp/mock.log
 echo "== tree"; sed -n '/TOUR-TREE/,/TOUR-END/p' /tmp/test.log | cut -c1-190 | head -260

@@ -51,4 +51,17 @@ describe('FlatList on a TV', () => {
     const style = await listStyle(props);
     for (const size of ['flex', 'flexBasis', 'height']) expect(style).not.toHaveProperty(size);
   });
+
+  // Upside down, the Apple TV wouldn't let the remote out of a long chat.
+  it('draws a chat the right way up, newest last', async () => {
+    const root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
+    await act(async () => {
+      root.render(<FlatList inverted data={['new', 'old']} keyExtractor={(m) => m} renderItem={({ item }) => <Text>{item}</Text>} />);
+    });
+    const container = root.container as unknown as Node;
+    const words = (n: Node): string[] => n.children.flatMap((c) => (typeof c === 'string' ? [c] : words(c)));
+    expect(words(container)).toEqual(['old', 'new']);
+    expect(find(container, (n) => !!StyleSheet.flatten(n.props?.style)?.transform)).toBeUndefined();
+    await act(async () => root.unmount());
+  });
 });
