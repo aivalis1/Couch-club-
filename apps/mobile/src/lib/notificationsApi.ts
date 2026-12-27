@@ -7,21 +7,25 @@ import { requireSupabase, supabase } from './supabase';
 export interface NotificationSettings {
   pushMessages: boolean;
   pushFriendRequests: boolean;
+  pushComments: boolean;
   emailMessages: boolean;
   emailFriendRequests: boolean;
   emailGroups: boolean;
+  emailComments: boolean;
 }
 
 export type NotificationSetting = keyof NotificationSettings;
 
-export const DEFAULT_NOTIFICATIONS: NotificationSettings = { pushMessages: true, pushFriendRequests: true, emailMessages: true, emailFriendRequests: true, emailGroups: true };
+export const DEFAULT_NOTIFICATIONS: NotificationSettings = { pushMessages: true, pushFriendRequests: true, pushComments: true, emailMessages: true, emailFriendRequests: true, emailGroups: true, emailComments: true };
 
 const COLUMNS: Record<NotificationSetting, string> = {
   pushMessages: 'push_messages',
   pushFriendRequests: 'push_friend_requests',
+  pushComments: 'push_comments',
   emailMessages: 'email_messages',
   emailFriendRequests: 'email_friend_requests',
   emailGroups: 'email_groups',
+  emailComments: 'email_comments',
 };
 
 const key = ['notification-settings'] as const;
@@ -45,9 +49,11 @@ export function useNotificationSettings() {
         pushMessages: row.push_messages ?? true,
         // Read with select('*') so the screen still works before this column exists.
         pushFriendRequests: row.push_friend_requests ?? true,
+        pushComments: row.push_comments ?? true,
         emailMessages: row.email_messages ?? true,
         emailFriendRequests: row.email_friend_requests ?? true,
         emailGroups: row.email_groups ?? true,
+        emailComments: row.email_comments ?? true,
       };
     },
   });
