@@ -18,7 +18,7 @@ function fake(answer: (kind: TitleKind, f: DecideFilter) => ProviderTitle[], len
       calls.push({ kind, f });
       return f.page === 1 ? answer(kind, f) : [];
     },
-    getTitle: async (kind, id) => ({ ...many(kind, id, 1)[0], externalId: id, runtimeMinutes: lengths[id] }),
+    lengthOf: async (_kind, id) => lengths[id],
   };
   return { provider, calls };
 }
@@ -91,7 +91,7 @@ test('a documentary is only offered to someone who wants to learn', async () => 
 });
 
 test('a TMDB failure is an error, not an empty answer', async () => {
-  const provider: DecideProvider = { searchKeywords: async () => [], discoverForDecider: async () => Promise.reject(new Error('down')), getTitle: async () => Promise.reject(new Error('down')) };
+  const provider: DecideProvider = { searchKeywords: async () => [], discoverForDecider: async () => Promise.reject(new Error('down')), lengthOf: async () => Promise.reject(new Error('down')) };
   await assert.rejects(decide(provider, ask({}), nowhere));
 });
 
@@ -181,4 +181,13 @@ test('TMDB is asked again when it says there were too many requests, but not for
   };
   assert.deepEqual(await ask429(2), { result: 'Clue', calls: 3 });
   assert.deepEqual(await ask429(9), { result: 'failed', calls: 4 });
+});
+
+test("a show's length is its typical episode, not its pilot or finale", async () => {
+  const lengthOf = async (body: object) => new TmdbProvider('tok', async () => new Response(JSON.stringify({ id: 1, name: 'Friends', ...body }))).lengthOf('show', '1');
+  const season = (...runtimes: (number | null)[]) => ({ 'season/1': { episodes: runtimes.map((runtime) => ({ runtime })) } });
+  assert.equal(await lengthOf({ ...season(45, 22, 22, null, 23), last_episode_to_air: { runtime: 50 } }), 22);
+  assert.equal(await lengthOf({ ...season(null, null), episode_run_time: [30], last_episode_to_air: { runtime: 50 } }), 30);
+  assert.equal(await lengthOf({ last_episode_to_air: { runtime: 44 } }), 44);
+  assert.equal(await lengthOf({ episode_run_time: [0] }), undefined);
 });

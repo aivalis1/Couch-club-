@@ -87,7 +87,8 @@ export interface DecideFilter {
 export interface DecideProvider {
   searchKeywords(query: string): Promise<Keyword[]>;
   discoverForDecider(kind: TitleKind, filter: DecideFilter): Promise<ProviderTitle[]>;
-  getTitle(kind: TitleKind, externalId: string): Promise<ProviderTitle>;
+  /** Minutes: a film's, or a typical episode's. */
+  lengthOf(kind: TitleKind, externalId: string): Promise<number | undefined>;
 }
 
 /** What had to give to find enough titles, in the order it is let go. */
@@ -249,7 +250,7 @@ async function keepLength(provider: DecideProvider, kind: TitleKind, titles: Pro
   const minutes: (number | undefined)[] = [];
   // A few at a time: TMDB refuses requests that come too fast.
   for (let i = 0; i < titles.length; i += LOOKUPS) {
-    minutes.push(...(await Promise.all(titles.slice(i, i + LOOKUPS).map((t) => provider.getTitle(kind, t.externalId).then((d) => d.runtimeMinutes, () => undefined)))));
+    minutes.push(...(await Promise.all(titles.slice(i, i + LOOKUPS).map((t) => provider.lengthOf(kind, t.externalId).catch(() => undefined)))));
   }
   return titles.filter((_, i) => {
     const m = minutes[i];
