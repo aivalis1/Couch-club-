@@ -11,13 +11,15 @@ import { GameCard, TeamBadge } from '@/components/GameCard';
 import { Notice, errorText } from '@/components/Notice';
 import { SportsMedia } from '@/components/PostCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ShareOutside } from '@/components/ShareOutside';
 import { TextField } from '@/components/TextField';
 import { useShareSports, type PostGame } from '@/lib/friendsApi';
 import { emptyRules, leaguesToFetch, rankGames } from '@/lib/liveSports';
 import { useProfile } from '@/lib/profileApi';
 import { scoreLine, useFollows, useLiveGames, useMyGames, useTeamSearch, type Team } from '@/lib/sportsApi';
 import { colors, spacing, themed } from '@/lib/theme';
-import { bigScreen } from '@/lib/layout';
+import { outsideGame, outsideTeam } from '@/lib/shareOut';
+import { bigScreen, realTV } from '@/lib/layout';
 import { FocusRow } from '@/components/FocusRow';
 
 const isTV = bigScreen;
@@ -118,6 +120,14 @@ export default function ShareSportsScreen() {
             multiline
             style={styles.multiline}
           />
+
+          {/* A game has no page of its own on the web for a TV's QR code to open. */}
+          {realTV ? null : (
+            <>
+              <Text style={styles.label}>Share it on social media, or text it</Text>
+              {game ? <ShareOutside item={outsideGame(game)} note={body} /> : team ? <ShareOutside item={outsideTeam(team)} note={body} /> : null}
+            </>
+          )}
 
           {error ? <Notice text={error} tone="error" /> : null}
           <FocusButton

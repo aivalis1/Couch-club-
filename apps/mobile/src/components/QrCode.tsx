@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { themed } from '@/lib/theme';
 
 /** A QR code drawn with plain views, on a white card with a quiet zone. */
-export function QrCode({ value, size = 280 }: { value: string; size?: number }) {
+export function QrCode({ value, size = 280, label = 'QR code to sign in with your phone' }: { value: string; size?: number; label?: string }) {
   const cells = useMemo(() => {
     const qr = qrcode(0, 'M');
     qr.addData(value);
@@ -15,7 +15,7 @@ export function QrCode({ value, size = 280 }: { value: string; size?: number }) 
   const quiet = 4;
   const cell = Math.floor(size / (cells.length + quiet * 2));
   return (
-    <View style={[styles.card, { padding: cell * quiet }]} accessibilityLabel="QR code to sign in with your phone">
+    <View style={[styles.card, { padding: cell * quiet }]} accessibilityLabel={label}>
       {cells.map((row, r) => (
         <View key={r} style={styles.row}>
           {row.map((dark, c) => (
