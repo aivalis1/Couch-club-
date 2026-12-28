@@ -1,5 +1,5 @@
 // Edge Function: everything the title page needs in one call: details,
-// where to watch it in the person's country, and its trailer.
+// where to watch it in the person's country, its trailer and a few pictures.
 // POST {kind: "movie" | "show", externalId, country?: "US"} -> TitleDetails
 // Deploy: supabase functions deploy title-info
 import { corsHeaders, json } from '../_shared/http.ts';
@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   if (!request) return json({ error: 'Send {kind: "movie" | "show", externalId}' }, 400);
   try {
     const tmdb = new TmdbProvider(Deno.env.get('TMDB_READ_TOKEN') ?? '');
-    return json(await tmdb.getDetails(request.kind, request.externalId, request.country));
+    return json(await tmdb.getDetails(request.kind, request.externalId, request.country, true));
   } catch (err) {
     const notFound = err instanceof ProviderError && err.status === 404;
     console.error('title-info failed', err instanceof Error ? err.message : err);
