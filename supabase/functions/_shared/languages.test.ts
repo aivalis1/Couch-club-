@@ -92,7 +92,7 @@ test('nothing that suggests titles brings other languages unasked', async () => 
 
 test('every function that suggests titles follows the language rule', () => {
   // These look up titles someone named or picked, so any language is right.
-  const lookups = ['catalog-import', 'title-info', 'title-search'];
+  const lookups = ['catalog-import', 'share-card', 'title-info', 'title-search'];
   const root = new URL('../', import.meta.url);
   const seen = new Set<string>();
   // Follows a file's own imports, as the rule can sit in the shared code it uses.
