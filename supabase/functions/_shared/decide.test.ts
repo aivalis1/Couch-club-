@@ -127,8 +127,11 @@ test('titles of another length, or an unknown one, are dropped even when TMDB li
   assert.equal(film.results.length, 23);
   assert.ok(!film.results.some((t) => ['a3', 'a4'].includes(t.externalId)));
   // Episodes vary, so a show gets ten minutes either way.
-  const show = await decide(fake((k) => many(k, 'a', 25), { ...all(22), a3: 58, a4: 42 }).provider, ask({ kind: 'show', length: 'short' }), nowhere, undefined, NOW, still);
+  const shows = fake((k) => many(k, 'a', 25), { ...all(22), a3: 58, a4: 42 });
+  const show = await decide(shows.provider, ask({ kind: 'show', length: 'short' }), nowhere, undefined, NOW, still);
   assert.deepEqual([show.results.length, show.results.some((t) => t.externalId === 'a3')], [24, false]);
+  // TMDB isn't asked for shows by length: it would leave out most of them.
+  assert.ok(shows.calls.every((c) => c.f.maxMinutes === undefined && c.f.minMinutes === undefined));
 });
 
 test('sexual titles are always left out, and romantic shows are live action', async () => {
@@ -168,4 +171,14 @@ test('a title is checked against their services once, however much is let go', a
   };
   await decide(provider, ask({ length: 'long', era: 'new' }), { region: 'US', providerIds: { movie: [8], show: [8] } }, check, NOW);
   assert.equal(checked.length, 5);
+});
+
+test('TMDB is asked again when it says there were too many requests, but not for ever', async () => {
+  const ask429 = async (refusals: number) => {
+    let calls = 0;
+    const tmdb = new TmdbProvider('tok', async () => new Response(JSON.stringify({ id: 1, title: 'Clue' }), { status: ++calls <= refusals ? 429 : 200 }), async () => {});
+    return { result: await tmdb.getTitle('movie', '1').then((t) => t.name, () => 'failed'), calls };
+  };
+  assert.deepEqual(await ask429(2), { result: 'Clue', calls: 3 });
+  assert.deepEqual(await ask429(9), { result: 'failed', calls: 4 });
 });
