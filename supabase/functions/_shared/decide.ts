@@ -51,7 +51,8 @@ export const MOOD_RULES: Record<string, MoodRule> = {
   romance: { movie: [ROMANCE], show: [], showKeyword: 'romance', movieWithout: [ANIMATION, HORROR], showWithout: [ANIMATION, CRIME, SHOW_KIDS] },
   world: { movie: [SCIFI, FANTASY], show: [SHOW_SCIFI], movieWithout: [ANIMATION], showWithout: [ANIMATION, SHOW_KIDS] },
   drama: { movie: [DRAMA], show: [DRAMA], movieWithout: [COMEDY, ANIMATION, FAMILY, HORROR, SCIFI, FANTASY], showWithout: [COMEDY, ANIMATION, FAMILY, SHOW_KIDS, SHOW_SCIFI] },
-  learn: { movie: [DOCUMENTARY], show: [DOCUMENTARY] },
+  // Joke documentaries (Jackass, Cunk) teach nobody anything.
+  learn: { movie: [DOCUMENTARY], show: [DOCUMENTARY], movieWithout: [COMEDY], showWithout: [COMEDY] },
   family: { movie: [FAMILY], show: [FAMILY], movieWithout: [HORROR] },
   surprise: { movie: [], show: [], showWithout: [SHOW_KIDS] },
 };
@@ -131,6 +132,8 @@ export const ENOUGH = 12;
 const ENOUGH_ON_SERVICES = 4;
 /** The most titles sent back. */
 const MOST = 60;
+/** Titles looked up at once. */
+const LOOKUPS = 20;
 
 const keyOf = (t: ProviderTitle) => `${t.kind}:${t.externalId}`;
 
@@ -182,9 +185,18 @@ export async function decide(
     };
     // The best known, and one page from further down that changes each time.
     // With films and shows both, less of each.
-    const [sure, last] = kinds.length > 1 ? [1, 3] : [2, 5];
+    let [sure, last] = kinds.length > 1 ? [1, 3] : [2, 5];
+    // TMDB leaves out every show whose episode length it hasn't filled in, which
+    // is most of them. So shows are found by everything else, more of them, and
+    // the length is read from each one below.
+    const search: Omit<DecideFilter, 'page'> = { ...filter };
+    if (kind === 'show' && (filter.minMinutes || filter.maxMinutes)) {
+      delete search.minMinutes;
+      delete search.maxMinutes;
+      [sure, last] = [sure + 2, last + 2];
+    }
     const pages = [...Array.from({ length: sure }, (_, i) => i + 1), sure + 1 + Math.floor(random() * (last - sure))];
-    const found = (await Promise.all(languages.flatMap((language) => pages.map((page) => provider.discoverForDecider(kind, { ...filter, language, page }))))).flat();
+    const found = (await Promise.all(languages.flatMap((language) => pages.map((page) => provider.discoverForDecider(kind, { ...search, language, page }))))).flat();
     const unique = [...new Map(found.map((t) => [t.externalId, t])).values()].filter((t) => t.posterPath);
     let fitting = await keepLength(provider, kind, unique, filter);
     if (providerIds.length) {
@@ -228,17 +240,20 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 
 /**
  * TMDB's search by length lets some longer titles through, so each one's own
- * length is checked. One without a known length can't be said to fit. An
- * episode's length varies, and may be a long finale's, so shows get some room.
+ * length is checked. One without a known length can't be said to fit. There's no
+ * leeway: an hour of television is 42 minutes without the ads, which isn't quick.
  */
 async function keepLength(provider: DecideProvider, kind: TitleKind, titles: ProviderTitle[], limit: Pick<DecideFilter, 'minMinutes' | 'maxMinutes'>): Promise<ProviderTitle[]> {
   const { minMinutes, maxMinutes } = limit;
   if (!minMinutes && !maxMinutes) return titles;
-  const room = kind === 'show' ? 10 : 0;
-  const minutes = await Promise.all(titles.map((t) => provider.getTitle(kind, t.externalId).then((d) => d.runtimeMinutes, () => undefined)));
+  const minutes: (number | undefined)[] = [];
+  // A few at a time: TMDB refuses requests that come too fast.
+  for (let i = 0; i < titles.length; i += LOOKUPS) {
+    minutes.push(...(await Promise.all(titles.slice(i, i + LOOKUPS).map((t) => provider.getTitle(kind, t.externalId).then((d) => d.runtimeMinutes, () => undefined)))));
+  }
   return titles.filter((_, i) => {
     const m = minutes[i];
-    return !!m && m >= (minMinutes ?? 0) - room && m <= (maxMinutes ?? Infinity) + room;
+    return !!m && m >= (minMinutes ?? 0) && m <= (maxMinutes ?? Infinity);
   });
 }
 
