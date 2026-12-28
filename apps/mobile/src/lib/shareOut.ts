@@ -1,6 +1,8 @@
 import { Platform, Share } from 'react-native';
 
+import type { Picture } from './sharePicture';
 import type { Fixture } from './sportsApi';
+import { pickPoster } from './watch';
 
 /**
  * Shares text outside the app. Phones use the share sheet; browsers use theirs
@@ -49,12 +51,32 @@ export function inviteText(): string {
   return `Join me on Couch Club so we can share what we are watching. Get the iPhone app: ${APP_STORE_URL} or use it on the web: ${appLink()}`;
 }
 
-/** The website page for a title. It opens the title after sign-in, and iPhones see the App Store banner. */
-export function titleLink(title: { kind: string; externalId: string; name?: string; year?: number }): string {
-  const q = new URLSearchParams({ kind: title.kind === 'movie' ? 'movie' : 'show', id: String(title.externalId) });
-  if (title.name) q.set('name', title.name);
-  if (title.year) q.set('year', String(title.year));
-  return `${SITE_URL}/title?${q.toString()}`;
+/**
+ * Shared links live here: a page per show, game or team, so the post shows its own
+ * picture with Couch Club's name, and tapping it opens Couch Club. The other half,
+ * which reads these links, is supabase/functions/_shared/shareLinks.ts.
+ */
+export const SHARE_URL = 'https://share.couchclubtv.com';
+
+/** The link to a title. It opens the title after sign-in, and iPhones see the App Store banner. */
+export function titleLink(title: { kind: string; externalId: string; name?: string }): string {
+  // Only the number matters; the words let people see what they're about to open.
+  const words = (title.name ?? '').normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '');
+  return `${SHARE_URL}/${title.kind === 'movie' ? 'movie' : 'show'}/${encodeURIComponent(title.externalId)}${words ? `/${words}` : ''}`;
+}
+
+/** A badge's address, shortened for a link: the two sites badges come from, or left out. */
+function badgeToken(url?: string): string | undefined {
+  const espn = /^https:\/\/a\.espncdn\.com\/i\/teamlogos\/((?:[a-z0-9-]+\/)+[a-z0-9-]+)\.png$/i.exec(url ?? '');
+  if (espn) return `e/${espn[1]}`;
+  const sdb = /^https:\/\/(?:r2|www)\.thesportsdb\.com\/images\/media\/team\/badge\/([a-z0-9]+)\.png/i.exec(url ?? '');
+  return sdb ? `s/${sdb[1]}` : undefined;
+}
+
+function linkWith(path: string, params: Record<string, string | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) q.set(k, v);
+  return `${SHARE_URL}/${path}?${q.toString()}`;
 }
 
 /** Something to share outside Couch Club: what it says, and the page it links to. */
@@ -67,36 +89,69 @@ export interface Outside {
   url: string;
   /** An email's subject. */
   subject: string;
+  /** What to draw for Instagram and TikTok. */
+  picture: Picture;
 }
 
-type Shareable = { kind: string; externalId: string; name: string; year?: number };
+type Shareable = { kind: string; externalId: string; name: string; year?: number; posterPath?: string };
 
 /** A show or film. The link opens its page on the website. */
 export function outsideTitle(title: Shareable): Outside {
   const named = `${title.name}${title.year ? ` (${title.year})` : ''}`;
-  return { name: title.name, text: `${named} is worth a watch.`, lead: 'See it on Couch Club:', url: titleLink(title), subject: `Watch ${named}` };
+  return {
+    name: title.name,
+    text: `${named} is worth a watch.`,
+    lead: 'See it on Couch Club:',
+    url: titleLink(title),
+    subject: `Watch ${named}`,
+    picture: { kind: 'title', name: title.name, meta: [title.year, title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · '), poster: pickPoster(title, 'w500') },
+  };
 }
 
 /** A game counts as on now for this long after it starts; a saved post can be older. */
 const LIVE_MS = 5 * 60 * 60 * 1000;
 
-/** A game: the final score, that it's on now, or just who plays. Games have no public page, so it links to Couch Club. */
-export function outsideGame(game: Pick<Fixture, 'homeTeamName' | 'awayTeamName' | 'homeScore' | 'awayScore' | 'status' | 'startsAt' | 'leagueName'>, now = Date.now()): Outside {
+/** A game: the final score, that it's on now, or just who plays. Games have no public page, so the link opens Couch Club. */
+export function outsideGame(game: Pick<Fixture, 'homeTeamName' | 'awayTeamName' | 'homeScore' | 'awayScore' | 'status' | 'startsAt' | 'leagueName' | 'homeBadge' | 'awayBadge'>, now = Date.now()): Outside {
   const versus = `${game.homeTeamName} v ${game.awayTeamName}`;
   const league = game.leagueName ? ` (${game.leagueName})` : '';
   const scored = game.homeScore != null && game.awayScore != null;
+  const over = game.status === 'final' && scored;
+  const live = game.status === 'live' && now - Date.parse(game.startsAt) < LIVE_MS;
   const text =
-    game.status === 'final' && scored
+    over
       ? `Full time: ${game.homeTeamName} ${game.homeScore} - ${game.awayScore} ${game.awayTeamName}${league}.`
-      : game.status === 'live' && now - Date.parse(game.startsAt) < LIVE_MS
+      : live
         ? `${versus}${league} is on now.`
         : `${versus}${league}.`;
-  return { name: versus, text, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: versus };
+  return {
+    name: versus,
+    text,
+    lead: 'Follow your teams on Couch Club:',
+    url: linkWith('game', {
+      home: game.homeTeamName,
+      away: game.awayTeamName,
+      score: over ? `${game.homeScore}-${game.awayScore}` : undefined,
+      league: game.leagueName,
+      hb: badgeToken(game.homeBadge),
+      ab: badgeToken(game.awayBadge),
+    }),
+    subject: versus,
+    // No score while it's on: a picture stays up long after the score moves.
+    picture: {
+      kind: 'game',
+      home: { name: game.homeTeamName, badge: game.homeBadge },
+      away: { name: game.awayTeamName, badge: game.awayBadge },
+      middle: over ? `${game.homeScore} - ${game.awayScore}` : 'v',
+      when: over ? 'Full time' : live ? 'On now' : undefined,
+      league: game.leagueName,
+    },
+  };
 }
 
-/** A team, linked to Couch Club like a game. */
-export function outsideTeam(team: { name: string; leagueName?: string }): Outside {
-  return { name: team.name, text: `I follow ${team.name}${team.leagueName ? ` (${team.leagueName})` : ''}.`, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: team.name };
+/** A team, linked like a game. */
+export function outsideTeam(team: { name: string; leagueName?: string; badgeUrl?: string }): Outside {
+  return { name: team.name, text: `I follow ${team.name}${team.leagueName ? ` (${team.leagueName})` : ''}.`, lead: 'Follow your teams on Couch Club:', url: linkWith('team', { name: team.name, league: team.leagueName, b: badgeToken(team.badgeUrl) }), subject: team.name, picture: { kind: 'team', name: team.name, badge: team.badgeUrl, league: team.leagueName } };
 }
 
 /** Your note, if any, then the sentence about it. */
@@ -141,8 +196,8 @@ export function socialShareLink(to: SocialShare, item: Outside, note?: string): 
 }
 
 /**
- * The share sheet, for Instagram, Messenger and everything else on the phone.
- * The link goes separately on an iPhone, since Instagram is only offered for links.
+ * The share sheet, for Messenger and everything else on the phone.
+ * The link goes separately on an iPhone, since some apps are only offered for links.
  */
 export async function shareItem(item: Outside, note?: string): Promise<'shared' | 'copied' | 'failed'> {
   if (Platform.OS === 'ios') {

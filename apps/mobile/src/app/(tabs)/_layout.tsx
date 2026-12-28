@@ -14,7 +14,9 @@ import { useProfile } from '@/lib/profileApi';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { colors } from '@/lib/theme';
-import { bigScreen, siteLayout } from '@/lib/layout';
+import { useAuth } from '@/lib/auth';
+import { firstAskSocials, shouldAskSocials } from '@/lib/askSocials';
+import { bigScreen, realTV, siteLayout } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -50,6 +52,17 @@ export default function TabsLayout() {
       router.push('/welcome');
     }
   }, [profile.data]);
+  // Then, once, whether they want to link their social media. Not on a TV,
+  // where typing usernames with a remote is slow.
+  const { session } = useAuth();
+  const user = session?.user;
+  useEffect(() => {
+    if (realTV || !user || !profile.data || profile.data.id !== user.id) return;
+    if (!shouldAskSocials({ hasName: profile.data.hasName, socials: profile.data.socials, lastSignInAt: user.last_sign_in_at })) return;
+    void firstAskSocials(user.id).then((first) => {
+      if (first) router.push('/link-social');
+    });
+  }, [profile.data, user]);
   return (
     <GradientBackground>
       <Tabs

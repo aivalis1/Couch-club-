@@ -65,6 +65,11 @@ export function readSocials(typed: Partial<Record<SocialId, string>>): { socials
   return { socials, wrong };
 }
 
+/** What to tell someone whose boxes couldn't be read. */
+export function wrongSocials(wrong: Network[]): string {
+  return `Check your ${wrong.map((n) => n.name).join(' and ')} username. Type just the username, or paste the link to your profile.`;
+}
+
 /** Usernames as saved on a profile; anything malformed is skipped. */
 export function toSocials(raw: unknown): Socials {
   if (!raw || typeof raw !== 'object') return {};

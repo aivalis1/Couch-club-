@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
@@ -13,6 +12,7 @@ import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SearchResultRow } from '@/components/SearchResultRow';
+import { SocialFields, type TypedSocials } from '@/components/SocialFields';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import { searchResultKey } from '@/lib/catalog';
@@ -20,7 +20,7 @@ import { bigScreen, realTV } from '@/lib/layout';
 import { BIO_MAX, MAX_FAVORITES, useProfile, useProfileActions } from '@/lib/profileApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
-import { NETWORKS, readSocials, type SocialId } from '@/lib/socials';
+import { readSocials, wrongSocials } from '@/lib/socials';
 import { fromSearchResult, refKey, type PickTitle } from '@/lib/watch';
 
 const isTV = bigScreen;
@@ -37,7 +37,7 @@ export default function EditProfileScreen() {
   const [showTeams, setShowTeams] = useState(true);
   const [shareLoves, setShareLoves] = useState(true);
   // As typed: a username, an @username or a pasted link. Read into usernames on Save.
-  const [socials, setSocials] = useState<Partial<Record<SocialId, string>>>({});
+  const [socials, setSocials] = useState<TypedSocials>({});
   const [loaded, setLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
@@ -67,7 +67,7 @@ export default function EditProfileScreen() {
   const save = () => {
     const read = readSocials(socials);
     if (read.wrong.length) {
-      setError(`Check your ${read.wrong.map((n) => n.name).join(' and ')} username. Type just the username, or paste the link to your profile.`);
+      setError(wrongSocials(read.wrong));
       return;
     }
     setError(null);
@@ -154,21 +154,7 @@ export default function EditProfileScreen() {
           {realTV ? (
             <Text style={styles.muted}>Add your Instagram, TikTok, X and more from Edit profile on your phone or couchclubtv.com. They show on your page here too.</Text>
           ) : (
-            NETWORKS.map((n) => (
-              <View key={n.id} style={styles.social}>
-                <Ionicons name={n.icon} size={isTV ? 30 : 22} color={colors.text} />
-                <TextField
-                  value={socials[n.id] ?? ''}
-                  onChangeText={(v) => setSocials((all) => ({ ...all, [n.id]: v }))}
-                  placeholder={`${n.name} username or link`}
-                  accessibilityLabel={`${n.name} username or link`}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={200}
-                  style={styles.grow}
-                />
-              </View>
-            ))
+            <SocialFields value={socials} onChange={setSocials} />
           )}
 
           <Text style={styles.label}>Friends see on my profile</Text>
@@ -207,7 +193,6 @@ const styles = themed(() => ({
   label: { color: colors.textMuted, fontSize: isTV ? 20 : 13, fontWeight: '700', marginTop: spacing.md, textTransform: 'uppercase', letterSpacing: 0.5 },
   bioField: { minHeight: isTV ? undefined : 88, textAlignVertical: 'top' },
   count: { color: colors.textMuted, fontSize: isTV ? 18 : 12, textAlign: 'right' },
-  social: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   posterRow: { gap: 10, paddingVertical: isTV ? spacing.sm : 0, paddingHorizontal: isTV ? spacing.sm : 0, alignItems: 'flex-start' },
   favorite: { alignItems: 'center', gap: 4 },
   remove: { color: colors.textMuted, fontSize: isTV ? 16 : 11 },
