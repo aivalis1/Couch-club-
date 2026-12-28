@@ -7,9 +7,10 @@ import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, use
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { TvReels } from '@/components/TvReels';
 import { pageZoom, useScreen, wideWeb } from '@/lib/layout';
 import { useProfile } from '@/lib/profileApi';
-import { useReels, type Reel, type ReelMode } from '@/lib/reels';
+import { trailerSrc, useReels, type Reel, type ReelMode } from '@/lib/reels';
 import { colors, spacing, themed } from '@/lib/theme';
 import { openTitle } from '@/lib/openTitle';
 import { pickPoster, refKey } from '@/lib/watch';
@@ -23,7 +24,7 @@ const { WebView } = (Platform.isTV ? {} : require('react-native-webview')) as ty
  * Watch rows; Friends is what friends posted. Each one plays a short slice
  * of the official trailer through YouTube's own player.
  */
-export default function Reels() {
+function TouchReels() {
   const params = useLocalSearchParams<{ mode?: string; start?: string }>();
   const [mode, setMode] = useState<ReelMode>(params.mode === 'friends' ? 'friends' : 'you');
   const { reels, loading } = useReels(mode);
@@ -139,6 +140,9 @@ export default function Reels() {
   );
 }
 
+/** TVs get their own reels, made for the remote. */
+export default Platform.isTV ? TvReels : TouchReels;
+
 /** A 9:16 stage on a wide window; the whole screen on a phone. */
 function stageWidth(width: number, height: number) {
   if (!wideWeb) return width;
@@ -161,23 +165,6 @@ function ModeButton({ label, on, onPress }: { label: string; on: boolean; onPres
   );
 }
 
-/** YouTube's embedded player, muted or not, playing a slice of the trailer on a loop. */
-function trailerSrc(key: string, muted: boolean) {
-  const q = new URLSearchParams({
-    autoplay: '1',
-    mute: muted ? '1' : '0',
-    playsinline: '1',
-    controls: '0',
-    rel: '0',
-    modestbranding: '1',
-    loop: '1',
-    playlist: key,
-    start: '8',
-    end: '38',
-  });
-  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?${q}`;
-}
-
 function trailerHtml(key: string, muted: boolean) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}.f{position:absolute;inset:0;display:flex;align-items:center}iframe{width:100%;aspect-ratio:16/9;border:0}</style></head>
@@ -194,7 +181,7 @@ function ReelPage({ reel, active, height, width, stage, bottom }: { reel: Reel; 
   const [muted, setMuted] = useState(Platform.OS === 'web');
   const poster = pickPoster(reel.title, 'w500');
   const key = info.data?.trailerKey;
-  const playing = active && !paused && !!key && !Platform.isTV;
+  const playing = active && !paused && !!key;
 
   useEffect(() => {
     if (!active) setPaused(false);

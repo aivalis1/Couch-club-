@@ -15,6 +15,7 @@ import { TeamBadge } from '@/components/GameCard';
 import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
 import { PostCard } from '@/components/PostCard';
+import { SocialLinks } from '@/components/SocialLinks';
 import { useAuth } from '@/lib/auth';
 import { useFriendActions, useFriends, usePersonPosts } from '@/lib/friendsApi';
 import { bigScreen } from '@/lib/layout';
@@ -90,6 +91,7 @@ export default function PersonScreen() {
               </Text>
               {p.username ? <Text style={styles.muted}>@{p.username}</Text> : null}
               {data.bio ? <Text style={styles.bio}>{data.bio}</Text> : mine ? <Text style={[styles.muted, styles.bioHint]}>Add a line about you so friends know what you're into.</Text> : null}
+              {blocked ? null : <SocialLinks socials={data.socials} name={mine ? 'your' : `${first}'s`} />}
               <View style={styles.stats}>
                 <Stat n={data.friends} label={data.friends === 1 ? 'friend' : 'friends'} />
                 {data.lovesCount != null ? <Stat n={data.lovesCount} label="loved" /> : null}
@@ -117,6 +119,9 @@ export default function PersonScreen() {
                   <FocusButton label="Add friend" size="small" variant="primary" busy={friendActions.isSaving(p.id)} onPress={() => friendActions.request.mutate(p.id, report)} />
                 )}
               </FocusRow>
+              {mine && !Object.keys(data.socials).length ? (
+                <Text style={[styles.muted, styles.bioHint]}>Add your Instagram, TikTok, X and more in Edit profile, so friends can find you there.</Text>
+              ) : null}
               {error ? <Notice text={error} tone="error" /> : null}
 
               {blocked ? (

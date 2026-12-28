@@ -16,6 +16,7 @@ import { TextField } from '@/components/TextField';
 import { searchResultKey } from '@/lib/catalog';
 import { useFriends, useGroups, useShare } from '@/lib/friendsApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
+import { outsideTitle } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import { fromSearchResult, type PickTitle } from '@/lib/watch';
 import { bigScreen, realTV } from '@/lib/layout';
@@ -99,8 +100,8 @@ export default function ShareScreen() {
             </View>
           </View>
 
-          <Text style={styles.label}>Text or email it to anyone</Text>
-          <ShareOutside title={title} note={body} />
+          <Text style={styles.label}>Share it on social media, or text it</Text>
+          <ShareOutside item={outsideTitle(title)} note={body} />
 
           <Text style={styles.label}>On your feed</Text>
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: postIt }} onPress={() => setPostIt(!postIt)} style={[styles.choice, postIt && styles.tickOn]}>

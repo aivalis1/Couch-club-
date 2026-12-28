@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 
 import { samsungTV, openSamsungApp } from '@/lib/samsungTv';
+import { androidTV, realTV } from '@/lib/layout';
 import { SERVICES } from '@/lib/watch';
 
 /** The streaming service a link belongs to, by its web address or app link. */
@@ -39,4 +40,11 @@ export async function openFirst(urls: string[]): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** Plays a trailer on YouTube: in its app on a TV, which has no browser. */
+export function openTrailer(key: string): Promise<boolean> {
+  const web = `https://www.youtube.com/watch?v=${key}`;
+  if (androidTV) return openFirst([`vnd.youtube:${key}`, web]);
+  return openFirst([realTV ? `youtube://www.youtube.com/watch?v=${key}` : web]);
 }

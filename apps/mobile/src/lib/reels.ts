@@ -51,3 +51,20 @@ export function useReels(mode: ReelMode) {
   for (let i = 0; i < 8; i++) for (const list of lists) if (list[i] && once(list[i])) reels.push(list[i]);
   return { reels, loading: watch.isLoading || a.isLoading || b.isLoading || c.isLoading };
 }
+
+/** YouTube's embedded player, muted or not, playing a slice of the trailer on a loop. */
+export function trailerSrc(key: string, muted: boolean) {
+  const q = new URLSearchParams({
+    autoplay: '1',
+    mute: muted ? '1' : '0',
+    playsinline: '1',
+    controls: '0',
+    rel: '0',
+    modestbranding: '1',
+    loop: '1',
+    playlist: key,
+    start: '8',
+    end: '38',
+  });
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?${q}`;
+}
