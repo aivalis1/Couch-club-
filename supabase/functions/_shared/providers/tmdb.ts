@@ -4,6 +4,7 @@ import {
   type Keyword,
   type FetchFn,
   getJson,
+  ProviderError,
   type MetadataProvider,
   type OfferType,
   type ProviderOffer,
@@ -219,16 +220,28 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
   private readonly token: string;
   private readonly fetchFn: FetchFn;
 
-  constructor(readAccessToken: string, fetchFn: FetchFn = fetch) {
+  private readonly wait: (ms: number) => Promise<void>;
+
+  constructor(readAccessToken: string, fetchFn: FetchFn = fetch, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))) {
     if (!readAccessToken) throw new Error('TMDB read access token is missing');
     this.token = readAccessToken;
     this.fetchFn = fetchFn;
+    this.wait = wait;
   }
 
-  private get(pathAndQuery: string): Promise<unknown> {
-    return getJson(this.fetchFn, this.name, `${BASE}${pathAndQuery}`, {
-      headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' },
-    });
+  private async get(pathAndQuery: string): Promise<unknown> {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await getJson(this.fetchFn, this.name, `${BASE}${pathAndQuery}`, {
+          headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' },
+        });
+      } catch (err) {
+        // Too many requests at once: TMDB takes them again a moment later. The
+        // waits differ, so the ones refused together don't all come back together.
+        if (!(err instanceof ProviderError) || err.status !== 429 || tries >= 3) throw err;
+        await this.wait(400 * 2 ** tries * (0.75 + Math.random() / 2));
+      }
+    }
   }
 
   async searchTitles(query: string): Promise<ProviderTitle[]> {
