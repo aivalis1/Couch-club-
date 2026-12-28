@@ -37,7 +37,8 @@ function drawPicture(p, note, images) {
       var img = new Image(), over = false;
       function end(x) { if (!over) { over = true; done(x); } }
       var src = (images && images[url]) || url;
-      if (src.indexOf('data:') !== 0) img.crossOrigin = 'anonymous';
+      // Its own address, as the browser may have kept a copy from the page that a canvas can't read back.
+      if (src.indexOf('data:') !== 0) { img.crossOrigin = 'anonymous'; src += (src.indexOf('?') < 0 ? '?' : '&') + 'canvas=1'; }
       img.onload = function () { end(img.width ? img : null); };
       img.onerror = function () { end(null); };
       setTimeout(function () { end(null); }, 6000);
