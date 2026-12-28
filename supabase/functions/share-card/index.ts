@@ -1,6 +1,7 @@
 // Edge Function: the page and picture behind a shared link (see _shared/shareLinks.ts).
 // GET ?page=/show/81723/the-gilded-age -> the page's HTML
 // GET ?card=/show/81723/the-gilded-age -> its preview picture (JPEG)
+//     &shape=tall                       -> the tall one, for stories. The app asks for this one here directly.
 // Supabase won't serve HTML from its own address, so share-links/worker.js on
 // Cloudflare puts this on share.couchclubtv.com.
 // Deploy: supabase functions deploy share-card --no-verify-jwt   (Facebook and the rest aren't signed in)
@@ -24,7 +25,7 @@ Deno.serve(async (req) => {
       title = await new TmdbProvider(Deno.env.get('TMDB_READ_TOKEN') ?? '').getTitle(shared.kind, shared.id);
     }
     if (card === null) return new Response(sharedPage(link, shared, title), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
-    return new Response(await drawCard(shared, title), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
+    return new Response(await drawCard(shared, title, q.get('shape') === 'tall' ? 'tall' : 'wide'), { headers: { 'Content-Type': 'image/jpeg', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=86400' } });
   } catch (err) {
     const notFound = err instanceof ProviderError && err.status === 404;
     console.error('share-card failed', err instanceof Error ? err.message : err);

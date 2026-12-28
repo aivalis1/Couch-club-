@@ -1,4 +1,5 @@
-// Draws the 1200x630 picture that a shared link shows on Facebook, X, WhatsApp and the like.
+// Draws the 1200x630 picture that a shared link shows on Facebook, X, WhatsApp and the
+// like, and the tall 720x1280 one that the app posts to Instagram, Facebook and TikTok.
 import { Buffer } from 'node:buffer';
 
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
@@ -16,8 +17,9 @@ const fonts = [
   { name: 'Noto Sans', data: Buffer.from(NOTO_TTF, 'base64'), weight: 700 as const, style: 'normal' as const },
 ];
 
-const WIDTH = 1200;
-const HEIGHT = 630;
+const WIDE = { width: 1200, height: 630 };
+// The smallest size Instagram takes for a story. Bigger ones take too long to draw here.
+const TALL = { width: 720, height: 1280 };
 const color = { background: '#121212', raised: '#2A2725', text: '#F4F1EC', muted: '#A9A39C', accent: '#FF6B5E', ink: '#14161C' };
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -67,11 +69,11 @@ function titleCard(shared: { kind: 'show' | 'movie' }, title: SharedTitle | unde
   );
 }
 
-function side(name: string, badge?: string): Node {
+function side(name: string, badge?: string, width = 380): Node {
   return box(
-    { width: 380, flexDirection: 'column', alignItems: 'center' },
+    { width, flexDirection: 'column', alignItems: 'center' },
     badge ? img(badge, 190, 190, { objectFit: 'contain' }) : box({ width: 190, height: 190, borderRadius: 95, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center', fontSize: 90 }, Array.from(name)[0].toUpperCase()),
-    box({ ...clamp(2), width: 380, textAlign: 'center', fontSize: name.length > 20 ? 34 : 42, lineHeight: 1.15, marginTop: 24 }, name),
+    box({ ...clamp(2), width, textAlign: 'center', fontSize: name.length > 20 ? 34 : 42, lineHeight: 1.15, marginTop: 24 }, name),
   );
 }
 
@@ -110,18 +112,63 @@ function teamCard(team: Extract<Shared, { kind: 'team' }>, badge?: string): Node
   );
 }
 
-export async function drawCard(shared: Shared, title?: SharedTitle, fetchFn: typeof fetch = fetch): Promise<Uint8Array> {
+/**
+ * The tall one. Nothing sits in the top 165 or bottom 225 pixels, which Instagram
+ * and TikTok cover with their own buttons.
+ */
+function tall(...inside: (Node | undefined)[]): Node {
+  return box(
+    { width: '100%', height: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '165px 48px 225px' },
+    box({ flex: 1, width: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }, ...inside),
+    wordmark(300),
+    box({ fontSize: 22, color: color.muted, marginTop: 14 }, 'couchclubtv.com'),
+  );
+}
+
+const centered = (text: string, fontSize: number, style: Record<string, unknown> = {}, lines = 2) =>
+  box({ ...clamp(lines), width: '100%', textAlign: 'center', fontSize, lineHeight: 1.12, ...style }, text);
+
+function tallTitle(shared: { kind: 'show' | 'movie' }, title: SharedTitle | undefined, poster?: string): Node {
+  const name = title?.name ?? 'See it on Couch Club';
+  const meta = title ? [title.year, shared.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' • ') : '';
+  return tall(
+    poster ? img(poster, 400, 600, { objectFit: 'cover', borderRadius: 28 }) : undefined,
+    centered(name, name.length > 30 ? 38 : name.length > 18 ? 46 : 56, { marginTop: 32 }),
+    meta ? centered(meta, 26, { color: color.muted, marginTop: 10 }, 1) : undefined,
+  );
+}
+
+function tallGame(game: Extract<Shared, { kind: 'game' }>, home?: string, away?: string): Node {
+  return tall(
+    game.league ? centered(game.league, 28, { color: color.muted, marginBottom: 40 }, 1) : undefined,
+    box({ width: '100%', justifyContent: 'space-between' }, side(game.home, home, 300), side(game.away, away, 300)),
+    game.score ? centered('FULL TIME', 26, { color: color.accent, marginTop: 48 }, 1) : undefined,
+    centered(game.score ?? 'v', 96, { marginTop: game.score ? 4 : 40 }, 1),
+  );
+}
+
+function tallTeam(team: Extract<Shared, { kind: 'team' }>, badge?: string): Node {
+  return tall(
+    badge ? img(badge, 380, 380, { objectFit: 'contain' }) : undefined,
+    centered(team.name, team.name.length > 18 ? 48 : 60, { marginTop: 40 }),
+    team.league ? centered(team.league, 28, { color: color.muted, marginTop: 12 }, 1) : undefined,
+  );
+}
+
+export async function drawCard(shared: Shared, title?: SharedTitle, shape: 'wide' | 'tall' = 'wide', fetchFn: typeof fetch = fetch): Promise<Uint8Array> {
+  const isTall = shape === 'tall';
+  const { width, height } = isTall ? TALL : WIDE;
   let inside: Node;
   if (shared.kind === 'game') {
     const [home, away] = await Promise.all([picture(shared.homeBadge, fetchFn), picture(shared.awayBadge, fetchFn)]);
-    inside = gameCard(shared, home, away);
+    inside = (isTall ? tallGame : gameCard)(shared, home, away);
   } else if (shared.kind === 'team') {
-    inside = teamCard(shared, await picture(shared.badge, fetchFn));
+    inside = (isTall ? tallTeam : teamCard)(shared, await picture(shared.badge, fetchFn));
   } else {
-    inside = titleCard(shared, title, await picture(title?.posterPath && `https://image.tmdb.org/t/p/w500${title.posterPath}`, fetchFn));
+    inside = (isTall ? tallTitle : titleCard)(shared, title, await picture(title?.posterPath && `https://image.tmdb.org/t/p/w500${title.posterPath}`, fetchFn));
   }
-  const card = box({ width: WIDTH, height: HEIGHT, backgroundImage: `linear-gradient(135deg, #3A2E28, #1A1716 55%, ${color.background})`, color: color.text, fontFamily: 'Archivo, Noto Sans' }, inside);
-  const svg = await satori(card as Parameters<typeof satori>[0], { width: WIDTH, height: HEIGHT, fonts });
+  const card = box({ width, height, backgroundImage: `linear-gradient(135deg, #3A2E28, #1A1716 55%, ${color.background})`, color: color.text, fontFamily: 'Archivo, Noto Sans' }, inside);
+  const svg = await satori(card as Parameters<typeof satori>[0], { width, height, fonts });
   const image = new Resvg(svg).render();
   // JPEG, because WhatsApp skips large pictures and a poster as PNG is one.
   return jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, 86).data;

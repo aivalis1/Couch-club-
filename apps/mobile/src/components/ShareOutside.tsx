@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ComponentProps } from 'react';
-import { Image, Linking, Platform, Share, Text, View } from 'react-native';
+import { Image, Linking, Platform, Text, View } from 'react-native';
 
 import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { QrCode } from '@/components/QrCode';
+import { ShareSheet, type SheetApp } from '@/components/ShareSheet';
 import { realTV } from '@/lib/layout';
-import { cardFile, pictureFile, useMakePicture } from '@/lib/makePicture';
+import { makePicture } from '@/lib/makePicture';
 import { emailLink, outsideText, shareItem, shareOut, smsLink, socialShareLink, type Outside, type SocialShare } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 
@@ -46,8 +47,8 @@ function sharesFiles(file: File): boolean {
 /**
  * Share a show, a game or a team with anyone, on Couch Club or not. Most social
  * buttons open a new post there with the link in it, for the person to finish.
- * Instagram and TikTok don't take links that way, so those make a picture:
- * phones hand it over through the share sheet, and a computer saves it. A TV
+ * Instagram and TikTok don't take links that way, so those get a picture: the
+ * iPhone app shows it in ShareSheet, and the website makes it to share or save. A TV
  * shows a QR code, so a phone can scan it and pass it on.
  */
 export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
@@ -56,7 +57,8 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   // On the website: the finished picture, and what it was made from.
   const [picture, setPicture] = useState<{ app: PictureApp; uri: string; file: File; of: string } | null>(null);
-  const { make, element } = useMakePicture();
+  // On an iPhone: the app whose sheet is open, with the picture and where to post it.
+  const [sheet, setSheet] = useState<SheetApp | null>(null);
 
   if (realTV) {
     return (
@@ -97,26 +99,13 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
   const viaPicture = async (app: PictureApp) => {
     if (making) return;
     setProblem(null);
+    if (!onWeb) return setSheet(app);
     setMaking(app);
-    let failed = "Couldn't make the picture. Try again.";
     try {
-      if (onWeb) {
-        const uri = await make(item.picture, note);
-        setPicture({ app, uri, file: await asFile(uri), of });
-        return;
-      }
-      let drawing: unknown;
-      const url = await make(item.picture, note)
-        .then(pictureFile)
-        // The link's own preview picture instead, and failing that the link, so there's always something to share.
-        .catch((err) => ((drawing = err), cardFile(item.url)))
-        .catch(() => null);
-      if (drawing) setProblem(`Couldn't draw the tall picture, so here's ${url ? 'a wide one' : 'the link'}.${why(drawing)}`);
-      failed = "Couldn't open the share menu.";
-      if (url) await Share.share({ url });
-      else await shareItem(item, note);
+      const uri = await makePicture(item.picture, note);
+      setPicture({ app, uri, file: await asFile(uri), of });
     } catch (err) {
-      setProblem(failed + why(err));
+      setProblem(`Couldn't make the picture. Try again.${why(err)}`);
     } finally {
       setMaking(null);
     }
@@ -149,7 +138,7 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
               <FocusButton key={p.app} label={p.app} size="small" accessibilityLabel={`Share on ${p.app}`} busy={making === p.app} icon={icon(p.icon)} onPress={() => viaPicture(p.app)} style={styles.button} />
             ))}
         {SOCIAL.map((s) => (
-          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => open(socialShareLink(s.to, item, note), s.name)} style={styles.button} />
+          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => (s.to === 'facebook' && Platform.OS === 'ios' ? setSheet('Facebook') : open(socialShareLink(s.to, item, note), s.name))} style={styles.button} />
         ))}
         <FocusButton label="Text" size="small" icon={icon('chatbubble-outline')} onPress={() => open(smsLink(item, note), 'Messages')} style={styles.button} />
         <FocusButton label="Email" size="small" icon={icon('mail-outline')} onPress={() => open(emailLink(item, note), 'your email')} style={styles.button} />
@@ -181,10 +170,10 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
             ? 'Paste it anywhere.'
             : onWeb
               ? 'Instagram and TikTok get a picture to post. The others open with the link in them. Nothing is shared until you post it there.'
-              : 'Instagram and TikTok get a picture: pick the app in the menu that opens. The others open with the link in them. Nothing is shared until you post it there.'}
+              : 'Nothing is shared until you post it there.'}
         </Text>
       )}
-      {element}
+      {sheet ? <ShareSheet app={sheet} item={item} note={note} onClose={() => setSheet(null)} /> : null}
     </View>
   );
 }
