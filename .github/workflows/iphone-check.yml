@@ -9,10 +9,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: iphone-check
+  cancel-in-progress: true
+
 jobs:
   simulator:
-    runs-on: macos-15
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: apps/mobile
@@ -35,7 +43,7 @@ jobs:
           cd ios
           WS=$(ls -d *.xcworkspace); SCHEME=${WS%.xcworkspace}
           set -o pipefail
-          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error:|FAILED" xcode.log | head -40; tail -40 xcode.log; exit 1; }
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error:|FAILED" xcode.log | head -40; tail -40 xcode.log; exit 1; }
       - name: Tap the buttons
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
@@ -52,5 +60,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.os }}
           path: apps/mobile/shots
