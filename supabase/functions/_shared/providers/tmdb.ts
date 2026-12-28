@@ -35,6 +35,8 @@ interface TmdbResult {
   genre_ids?: number[];
   runtime?: number;
   episode_run_time?: number[];
+  /** TMDB has stopped filling in episode_run_time for many shows. */
+  last_episode_to_air?: { runtime?: number | null } | null;
   popularity?: number;
   origin_country?: string[];
   original_language?: string;
@@ -61,7 +63,7 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     genres: (r.genres ?? []).map((g) => g.name),
     genreIds: r.genre_ids ?? (r.genres ?? []).flatMap((g) => (typeof g.id === 'number' ? [g.id] : [])),
     language: r.original_language,
-    runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
+    runtimeMinutes: r.runtime ?? r.episode_run_time?.[0] ?? r.last_episode_to_air?.runtime ?? undefined,
     popularity: r.popularity ?? 0,
   };
 }

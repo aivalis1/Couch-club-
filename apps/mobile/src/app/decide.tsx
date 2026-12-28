@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { usePathname } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,14 +42,16 @@ const isTV = bigScreen;
 
 /** Lets the TV remote's Back button go back a step instead of leaving the screen. */
 function useStepBack(back: (() => void) | undefined) {
+  // With a title's page open on top, Back closes that page instead.
+  const onTop = usePathname() === '/decide';
   useEffect(() => {
-    if (!back) return;
+    if (!back || !onTop) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back();
       return true;
     });
     return () => sub.remove();
-  }, [back]);
+  }, [back, onTop]);
 }
 
 /**
@@ -184,13 +187,14 @@ function Rounds({ answers, makePool, onShown, relaxed, onBack, onStartOver }: { 
   const [pool] = useState(makePool);
   const [rounds, setRounds] = useState<Round[]>([]);
   const pair = answers === ANYTHING ? undefined : nextPair(pool, rounds);
+  const note = relaxedNote(relaxed);
   const undo = rounds.length ? () => setRounds((r) => r.slice(0, -1)) : onBack;
 
   if (pair) {
     return (
       <Step title="This or that?" subtitle={`Round ${rounds.length + 1} of ${ROUNDS}`} onBack={undo}>
         <Duel key={rounds.length} pair={pair} onShown={onShown} onPick={(winner) => setRounds((r) => [...r, { pair, winner }])} />
-        {relaxedNote(relaxed) ? <Text style={[styles.note, styles.noteCentre]}>{relaxedNote(relaxed)}</Text> : null}
+        {note && pair.some((t) => !t.fits) ? <Text style={[styles.note, styles.noteCentre]}>{note}</Text> : null}
       </Step>
     );
   }
@@ -201,16 +205,17 @@ function Duel({ pair, onShown, onPick }: { pair: Pair; onShown: (keys: string[])
   const { width } = useScreen();
   const [a, b] = pair.map(refKey);
   useEffect(() => onShown([a, b]), [onShown, a, b]);
-  const posterWidth = isTV ? 230 : Math.min(200, (width - spacing.md * 2 - spacing.lg) / 2);
+  const posterWidth = isTV ? 190 : Math.min(200, (width - spacing.md * 2 - spacing.lg) / 2);
   return (
     <>
       <Text style={styles.question} accessibilityRole="header">
         Which are you more in the mood for?
       </Text>
+      <Text style={[styles.note, styles.noteCentre]}>Open a title to see more, or choose More like this to narrow it down.</Text>
       <FocusRow style={styles.duel}>
         {pair.map((t, i) => (
           <View key={refKey(t)} style={{ width: isTV ? 320 : posterWidth, alignItems: 'center' }}>
-            <PickPoster title={t} width={posterWidth} preferFocus={i === 0} onPress={() => onPick(t)} />
+            <PickPoster title={t} width={posterWidth} preferFocus={i === 0} onPress={() => openTitle(t)} />
             <Text style={styles.duelName} numberOfLines={2}>
               {t.name}
             </Text>
@@ -220,10 +225,13 @@ function Duel({ pair, onShown, onPick }: { pair: Pair; onShown: (keys: string[])
                 {t.overview}
               </Text>
             ) : null}
+            <View style={styles.duelPick}>
+              <FocusButton label="More like this" accessibilityLabel={`More like ${t.name}`} variant="primary" size="small" onPress={() => onPick(t)} />
+            </View>
           </View>
         ))}
       </FocusRow>
-      <FocusRow style={styles.centre}>
+      <FocusRow style={[styles.centre, styles.neither]}>
         <FocusButton label="Neither" onPress={() => onPick()} />
       </FocusRow>
     </>
@@ -278,9 +286,9 @@ function Result({ ranked, onShown, answers, rounds, relaxed, onBack, onStartOver
   return (
     <Step title="What to watch?" subtitle={index ? 'How about this instead?' : "Tonight's pick"} onBack={back}>
       <View style={styles.resultTop}>
-        <View style={[styles.result, depth.poster]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} focusable={!isTV} onPress={() => openTitle(title)} style={[styles.result, depth.poster]}>
           {art ? <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
-        </View>
+        </Pressable>
         <View style={styles.resultText}>
           <Text style={styles.resultName} accessibilityRole="header">
             {title.name}
@@ -313,7 +321,7 @@ function Result({ ranked, onShown, answers, rounds, relaxed, onBack, onStartOver
           </FocusRow>
         </View>
       </View>
-      {relaxedNote(relaxed) ? <Text style={styles.note}>{relaxedNote(relaxed)}</Text> : null}
+      {[title, ...others].some((t) => !t.fits) && relaxedNote(relaxed) ? <Text style={styles.note}>{relaxedNote(relaxed)}</Text> : null}
       {others.length ? (
         <>
           <Text style={styles.section}>Also in the running</Text>
@@ -356,10 +364,14 @@ const styles = themed(() => ({
   finding: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl * 2 },
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 14 },
   noteCentre: { textAlign: 'center' },
-  duel: { flexDirection: 'row', justifyContent: 'center', gap: isTV ? spacing.xl * 2 : spacing.lg },
+  // Clear of the buttons above, so left and right on a TV remote go between those two.
+  neither: { marginTop: isTV ? spacing.lg : 0 },
+  duel: { marginTop: isTV ? spacing.md : 0, flexDirection: 'row', justifyContent: 'center', gap: isTV ? spacing.xl * 2 : spacing.lg },
   duelName: { color: colors.text, fontSize: isTV ? 24 : 16, fontWeight: '700', textAlign: 'center', marginTop: isTV ? 22 : spacing.sm },
   duelMeta: { color: colors.textMuted, fontSize: isTV ? 18 : 13, marginTop: 2 },
   duelPlot: { color: colors.textMuted, fontSize: isTV ? 18 : 13, textAlign: 'center', marginTop: 6 },
+  // At the bottom of both, so the two buttons line up.
+  duelPick: { marginTop: 'auto', paddingTop: spacing.md },
   // The picture beside the words on a big screen, above them on a phone.
   resultTop: { flexDirection: isTV ? 'row' : 'column', gap: isTV ? spacing.xl : spacing.md },
   resultText: { ...(isTV ? { flex: 1, justifyContent: 'center' } : {}), gap: spacing.md },

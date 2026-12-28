@@ -14,7 +14,8 @@ interface MoodRule {
   show: number[];
   /** For shows, whose genre list has no horror or romance: a TMDB keyword instead. */
   showKeyword?: string;
-  /** Genres to leave out of shows. */
+  /** Genres that would make it something else: a comedy that is also a drama isn't what "make me laugh" means. */
+  movieWithout?: number[];
   showWithout?: number[];
 }
 
@@ -23,20 +24,36 @@ interface MoodRule {
  * anything tagged with one of these keywords is left out too.
  */
 export const NEVER_KEYWORDS = ['hentai', 'ecchi', 'erotica', 'softcore'];
+
+const ACTION = 28;
 const ANIMATION = 16;
+const COMEDY = 35;
+const CRIME = 80;
+const DOCUMENTARY = 99;
+const DRAMA = 18;
+const FAMILY = 10751;
+const FANTASY = 14;
+const HORROR = 27;
+const MYSTERY = 9648;
+const ROMANCE = 10749;
+const SCIFI = 878;
+const THRILLER = 53;
+const SHOW_ACTION = 10759;
+const SHOW_KIDS = 10762;
+const SHOW_SCIFI = 10765;
 
 // Keep in step with the app's list (apps/mobile/src/lib/decide.ts MOODS).
 export const MOOD_RULES: Record<string, MoodRule> = {
-  laugh: { movie: [35], show: [35] },
-  guessing: { movie: [9648, 53], show: [9648, 80] },
-  action: { movie: [28, 12], show: [10759] },
-  scare: { movie: [27], show: [], showKeyword: 'horror' },
-  romance: { movie: [10749], show: [], showKeyword: 'romance', showWithout: [ANIMATION] },
-  world: { movie: [878, 14], show: [10765] },
-  drama: { movie: [18], show: [18] },
-  learn: { movie: [99], show: [99] },
-  family: { movie: [10751], show: [10751, 10762] },
-  surprise: { movie: [], show: [] },
+  laugh: { movie: [COMEDY], show: [COMEDY], movieWithout: [DRAMA, HORROR, THRILLER, ANIMATION], showWithout: [DRAMA, SHOW_KIDS, FAMILY] },
+  guessing: { movie: [MYSTERY], show: [MYSTERY], movieWithout: [ANIMATION, FAMILY], showWithout: [ANIMATION, COMEDY, SHOW_KIDS] },
+  action: { movie: [ACTION], show: [SHOW_ACTION], movieWithout: [ANIMATION, FAMILY], showWithout: [ANIMATION, COMEDY, SHOW_KIDS] },
+  scare: { movie: [HORROR], show: [], showKeyword: 'horror', movieWithout: [ANIMATION, COMEDY], showWithout: [ANIMATION, COMEDY, SHOW_KIDS] },
+  romance: { movie: [ROMANCE], show: [], showKeyword: 'romance', movieWithout: [ANIMATION, HORROR], showWithout: [ANIMATION, CRIME, SHOW_KIDS] },
+  world: { movie: [SCIFI, FANTASY], show: [SHOW_SCIFI], movieWithout: [ANIMATION], showWithout: [ANIMATION, SHOW_KIDS] },
+  drama: { movie: [DRAMA], show: [DRAMA], movieWithout: [COMEDY, ANIMATION, FAMILY, HORROR, SCIFI, FANTASY], showWithout: [COMEDY, ANIMATION, FAMILY, SHOW_KIDS, SHOW_SCIFI] },
+  learn: { movie: [DOCUMENTARY], show: [DOCUMENTARY] },
+  family: { movie: [FAMILY], show: [FAMILY], movieWithout: [HORROR] },
+  surprise: { movie: [], show: [], showWithout: [SHOW_KIDS] },
 };
 
 export interface DecideAnswers {
@@ -75,6 +92,9 @@ export interface DecideProvider {
 /** What had to give to find enough titles, in the order it is let go. */
 export type Relaxed = 'length' | 'era' | 'services';
 
+/** `fits` is false for a title found only after letting an answer go. */
+export type DecideTitle = ProviderTitle & { fits: boolean };
+
 export function parseDecideRequest(body: unknown): DecideAnswers | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const { kind, mood, length, era } = body as Record<string, unknown>;
@@ -99,14 +119,16 @@ function minutes(kind: TitleKind, length: DecideAnswers['length']): Pick<DecideF
 }
 
 function dates(era: DecideAnswers['era'], now: number): Pick<DecideFilter, 'from' | 'to'> {
-  if (era === 'new') return { from: day(now - 3 * YEAR_MS), to: day(now) };
+  if (era === 'new') return { from: day(now - 2 * YEAR_MS), to: day(now) };
   if (era === 'classic') return { to: '1999-12-31' };
   // Never something that isn't out yet.
   return { to: day(now) };
 }
 
 /** Fewer than this isn't much of a choice, so an answer is let go. */
-export const ENOUGH = 20;
+export const ENOUGH = 12;
+/** Their own apps are only let go when almost nothing is on them: few titles they can watch beat many they can't. */
+const ENOUGH_ON_SERVICES = 4;
 /** The most titles sent back. */
 const MOST = 60;
 
@@ -116,7 +138,8 @@ const keyOf = (t: ProviderTitle) => `${t.kind}:${t.externalId}`;
  * Titles that fit the answers, in a new order each time, so the same answers
  * don't bring the same few titles. Only in the person's own languages. If too
  * few fit, it lets go of the length, then the age, then the person's services,
- * never the mood or movie-or-show, and says what it let go of.
+ * never the mood or movie-or-show, and says what it let go of. Titles that fit
+ * every answer come first and are marked, so the app can put them first too.
  */
 export async function decide(
   provider: DecideProvider,
@@ -126,7 +149,7 @@ export async function decide(
   check: (kind: TitleKind, titles: ProviderTitle[], ids: number[]) => Promise<ProviderTitle[]> = async (_kind, titles) => titles,
   now = Date.now(),
   random: () => number = Math.random,
-): Promise<{ results: ProviderTitle[]; relaxed: Relaxed[] }> {
+): Promise<{ results: DecideTitle[]; relaxed: Relaxed[] }> {
   const rule = MOOD_RULES[answers.mood];
   const kinds: TitleKind[] = answers.kind === 'any' ? ['movie', 'show'] : [answers.kind];
   const hasServices = kinds.some((k) => where.providerIds[k].length > 0);
@@ -149,7 +172,8 @@ export async function decide(
     const filter: Omit<DecideFilter, 'page'> = {
       genreIds: rule[kind],
       keywordIds: kind === 'show' ? keywordIds : [],
-      withoutGenreIds: kind === 'show' ? (rule.showWithout ?? []) : [],
+      // A documentary is only an answer to "teach me something".
+      withoutGenreIds: [...((kind === 'show' ? rule.showWithout : rule.movieWithout) ?? []), ...(answers.mood === 'learn' ? [] : [DOCUMENTARY])],
       withoutKeywordIds: never,
       providerIds,
       region: where.region,
@@ -162,7 +186,7 @@ export async function decide(
     const pages = [...Array.from({ length: sure }, (_, i) => i + 1), sure + 1 + Math.floor(random() * (last - sure))];
     const found = (await Promise.all(languages.flatMap((language) => pages.map((page) => provider.discoverForDecider(kind, { ...filter, language, page }))))).flat();
     const unique = [...new Map(found.map((t) => [t.externalId, t])).values()].filter((t) => t.posterPath);
-    let fitting = kind === 'movie' ? await keepLength(provider, unique, filter) : unique;
+    let fitting = await keepLength(provider, kind, unique, filter);
     if (providerIds.length) {
       const unknown = fitting.filter((t) => !streams.has(keyOf(t)));
       const yes = new Set((await check(kind, unknown, providerIds)).map(keyOf));
@@ -179,15 +203,16 @@ export async function decide(
   ];
   const relaxed: Relaxed[] = [];
   const seen = new Set<string>();
-  const results: ProviderTitle[] = [];
+  const results: DecideTitle[] = [];
   for (;;) {
     const found = await Promise.all(kinds.map((kind) => findKind(kind, relaxed)));
     const fresh = (list: ProviderTitle[]) => shuffle(list.filter((t) => !seen.has(keyOf(t))), random);
     // What fitted better stays in front.
-    results.push(...interleave(found.map(fresh)));
+    results.push(...interleave(found.map(fresh)).map((t) => ({ ...t, fits: relaxed.length === 0 })));
     results.forEach((t) => seen.add(keyOf(t)));
-    if (results.length >= ENOUGH || relaxed.length >= canRelax.length) break;
-    relaxed.push(canRelax[relaxed.length]);
+    const next = canRelax[relaxed.length];
+    if (!next || results.length >= (next === 'services' ? ENOUGH_ON_SERVICES : ENOUGH)) break;
+    relaxed.push(next);
   }
   return { results: results.slice(0, MOST), relaxed };
 }
@@ -202,16 +227,18 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 }
 
 /**
- * TMDB's search by length lets some longer films through, so each film's own
- * length is checked. One TMDB doesn't know the length of stays.
+ * TMDB's search by length lets some longer titles through, so each one's own
+ * length is checked. One without a known length can't be said to fit. An
+ * episode's length varies, and may be a long finale's, so shows get some room.
  */
-async function keepLength(provider: DecideProvider, films: ProviderTitle[], limit: Pick<DecideFilter, 'minMinutes' | 'maxMinutes'>): Promise<ProviderTitle[]> {
+async function keepLength(provider: DecideProvider, kind: TitleKind, titles: ProviderTitle[], limit: Pick<DecideFilter, 'minMinutes' | 'maxMinutes'>): Promise<ProviderTitle[]> {
   const { minMinutes, maxMinutes } = limit;
-  if (!minMinutes && !maxMinutes) return films;
-  const minutes = await Promise.all(films.map((t) => provider.getTitle('movie', t.externalId).then((d) => d.runtimeMinutes, () => undefined)));
-  return films.filter((_, i) => {
+  if (!minMinutes && !maxMinutes) return titles;
+  const room = kind === 'show' ? 10 : 0;
+  const minutes = await Promise.all(titles.map((t) => provider.getTitle(kind, t.externalId).then((d) => d.runtimeMinutes, () => undefined)));
+  return titles.filter((_, i) => {
     const m = minutes[i];
-    return !m || (m >= (minMinutes ?? 0) && m <= (maxMinutes ?? Infinity));
+    return !!m && m >= (minMinutes ?? 0) - room && m <= (maxMinutes ?? Infinity) + room;
   });
 }
 
