@@ -18,7 +18,7 @@ import { PostCard } from '@/components/PostCard';
 import { SocialLinks } from '@/components/SocialLinks';
 import { useAuth } from '@/lib/auth';
 import { useFriendActions, useFriends, usePersonPosts } from '@/lib/friendsApi';
-import { bigScreen } from '@/lib/layout';
+import { bigScreen, realTV } from '@/lib/layout';
 import { openTeam } from '@/lib/openTeam';
 import { openTitle } from '@/lib/openTitle';
 import { usePersonPage } from '@/lib/profileApi';
@@ -92,6 +92,9 @@ export default function PersonScreen() {
               {p.username ? <Text style={styles.muted}>@{p.username}</Text> : null}
               {data.bio ? <Text style={styles.bio}>{data.bio}</Text> : mine ? <Text style={[styles.muted, styles.bioHint]}>Add a line about you so friends know what you're into.</Text> : null}
               {blocked ? null : <SocialLinks socials={data.socials} name={mine ? 'your' : `${first}'s`} />}
+              {mine && !realTV && !Object.keys(data.socials).length ? (
+                <FocusButton label="+ Link your social media" size="small" onPress={() => router.push({ pathname: '/link-social', params: { mine: '1' } })} />
+              ) : null}
               <View style={styles.stats}>
                 <Stat n={data.friends} label={data.friends === 1 ? 'friend' : 'friends'} />
                 {data.lovesCount != null ? <Stat n={data.lovesCount} label="loved" /> : null}

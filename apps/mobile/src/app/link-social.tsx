@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,20 +8,23 @@ import { Notice, errorText } from '@/components/Notice';
 import { SocialFields, type TypedSocials } from '@/components/SocialFields';
 import { ScrollView } from '@/components/TvScroll';
 import { bigScreen } from '@/lib/layout';
-import { useProfileActions } from '@/lib/profileApi';
-import { readSocials, wrongSocials } from '@/lib/socials';
+import { useProfile, useProfileActions } from '@/lib/profileApi';
+import { NETWORKS, readSocials, wrongSocials } from '@/lib/socials';
 import { colors, spacing, themed } from '@/lib/theme';
 
 const isTV = bigScreen;
 
-/** Offered once after signing in: add your social accounts to your profile, or skip it. */
+/** Add or change the social accounts on your profile. Opened from Profile, and offered once after signing in, when it can be skipped. */
 export default function LinkSocial() {
-  const [typed, setTyped] = useState<TypedSocials>({});
+  const { mine } = useLocalSearchParams<{ mine?: string }>();
+  const saved = useProfile().data?.socials;
+  const [edits, setTyped] = useState<TypedSocials | null>(null);
+  const typed: TypedSocials = edits ?? saved ?? {};
   const [error, setError] = useState<string | null>(null);
   const { setSocials: save } = useProfileActions();
   const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const read = readSocials(typed);
-  const any = Object.values(typed).some((v) => v?.trim());
+  const changed = NETWORKS.some((n) => (typed[n.id] ?? '').trim() !== (saved?.[n.id] ?? ''));
   const submit = () => {
     if (read.wrong.length) return setError(wrongSocials(read.wrong));
     setError(null);
@@ -34,11 +37,11 @@ export default function LinkSocial() {
           <Text style={styles.title} accessibilityRole="header">
             Link your social media
           </Text>
-          <Text style={styles.lead}>Add any you like, so friends can find you there. Anyone on Couch Club can see them on your profile. You can change them any time in Edit profile.</Text>
+          <Text style={styles.lead}>Add any you like, so friends can find you there. Anyone on Couch Club can see them on your profile. You can change them any time from your profile.</Text>
           <SocialFields value={typed} onChange={setTyped} />
           {error ? <Notice text={error} tone="error" /> : null}
-          <FocusButton label="Save" variant="primary" busy={save.isPending} disabled={!any} onPress={submit} style={styles.gap} />
-          <FocusButton label="Skip" variant="ghost" onPress={done} />
+          <FocusButton label="Save" variant="primary" busy={save.isPending} disabled={!saved || !changed} onPress={submit} style={styles.gap} />
+          <FocusButton label={mine ? 'Cancel' : 'Skip'} variant="ghost" onPress={done} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

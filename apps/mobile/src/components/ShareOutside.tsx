@@ -61,11 +61,19 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     );
   }
 
-  const open = (url: string) => Linking.openURL(url).catch(() => undefined);
+  const open = async (url: string, name: string) => {
+    setProblem(null);
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setProblem(`Couldn't open ${name}.${onWeb ? '' : ' Try More, and pick it there.'}`);
+    }
+  };
   const icon = (name: IconName) => <Ionicons name={name} size={16} color={colors.text} />;
   const more = async () => {
     const result = await (onWeb ? shareOut(outsideText(item, note)) : shareItem(item, note)).catch(() => 'failed' as const);
     setCopied(result === 'copied');
+    setProblem(result === 'failed' ? (onWeb ? "Couldn't copy the link." : "Couldn't open the share menu.") : null);
   };
   const copyLink = async () => {
     try {
@@ -119,10 +127,10 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
               <FocusButton key={p.app} label={p.app} size="small" accessibilityLabel={`Share on ${p.app}`} busy={making === p.app} icon={icon(p.icon)} onPress={() => viaPicture(p.app)} style={styles.button} />
             ))}
         {SOCIAL.map((s) => (
-          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => open(socialShareLink(s.to, item, note))} style={styles.button} />
+          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => open(socialShareLink(s.to, item, note), s.name)} style={styles.button} />
         ))}
-        <FocusButton label="Text" size="small" icon={icon('chatbubble-outline')} onPress={() => open(smsLink(item, note))} style={styles.button} />
-        <FocusButton label="Email" size="small" icon={icon('mail-outline')} onPress={() => open(emailLink(item, note))} style={styles.button} />
+        <FocusButton label="Text" size="small" icon={icon('chatbubble-outline')} onPress={() => open(smsLink(item, note), 'Messages')} style={styles.button} />
+        <FocusButton label="Email" size="small" icon={icon('mail-outline')} onPress={() => open(emailLink(item, note), 'your email')} style={styles.button} />
         <FocusButton label={copied ? 'Copied ✓' : onWeb ? 'Copy link' : 'More'} size="small" icon={icon(onWeb ? 'link-outline' : 'share-outline')} onPress={more} style={styles.button} />
       </FocusRow>
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -139,7 +147,7 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
               <>
                 <Text style={styles.help}>Save the picture, then add it to a new post on {ready.app}.</Text>
                 <FocusButton label="Save picture" size="small" variant="primary" onPress={save} style={styles.left} />
-                <FocusButton label={`Open ${ready.app}`} size="small" onPress={() => open(PICTURE_APPS.find((p) => p.app === ready.app)!.site)} style={styles.left} />
+                <FocusButton label={`Open ${ready.app}`} size="small" onPress={() => open(PICTURE_APPS.find((p) => p.app === ready.app)!.site, ready.app)} style={styles.left} />
               </>
             )}
             <FocusButton label={copied ? 'Link copied ✓' : 'Copy the link'} size="small" onPress={copyLink} style={styles.left} />
