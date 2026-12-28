@@ -45,8 +45,9 @@ export function SocialLinks({ socials, name }: { socials: Socials; /** "your" or
 }
 
 const styles = themed(() => ({
-  wrap: { marginTop: spacing.md, gap: spacing.md, alignItems: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
+  // As wide as the page, so the TV remote lands here moving down from the Back button at the left.
+  wrap: { alignSelf: 'stretch', marginTop: spacing.md, gap: spacing.md, alignItems: 'center' },
+  row: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
   qr: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   help: { color: colors.textMuted, fontSize: 20 },
 }));
