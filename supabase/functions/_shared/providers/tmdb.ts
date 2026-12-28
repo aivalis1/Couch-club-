@@ -36,8 +36,6 @@ interface TmdbResult {
   genre_ids?: number[];
   runtime?: number;
   episode_run_time?: number[];
-  /** TMDB has stopped filling in episode_run_time for many shows. */
-  last_episode_to_air?: { runtime?: number | null } | null;
   popularity?: number;
   origin_country?: string[];
   original_language?: string;
@@ -64,7 +62,7 @@ export function normalizeTmdbTitle(r: TmdbResult, kind: TitleKind): ProviderTitl
     genres: (r.genres ?? []).map((g) => g.name),
     genreIds: r.genre_ids ?? (r.genres ?? []).flatMap((g) => (typeof g.id === 'number' ? [g.id] : [])),
     language: r.original_language,
-    runtimeMinutes: r.runtime ?? r.episode_run_time?.[0] ?? r.last_episode_to_air?.runtime ?? undefined,
+    runtimeMinutes: r.runtime ?? r.episode_run_time?.[0],
     popularity: r.popularity ?? 0,
   };
 }
@@ -271,6 +269,21 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
   async getTitle(kind: TitleKind, externalId: string): Promise<ProviderTitle> {
     const data = (await this.get(`/${path(kind)}/${encodeURIComponent(externalId)}`)) as TmdbResult;
     return normalizeTmdbTitle(data, kind);
+  }
+
+  /**
+   * How long a film is, or a typical episode of a show. TMDB no longer fills in
+   * an episode length for most shows, so it's the middle one of the first
+   * season's: a double-length pilot or finale doesn't count for the whole show.
+   */
+  async lengthOf(kind: TitleKind, externalId: string): Promise<number | undefined> {
+    if (kind === 'movie') return (await this.getTitle(kind, externalId)).runtimeMinutes || undefined;
+    const data = (await this.get(`/tv/${encodeURIComponent(externalId)}?append_to_response=season/1`)) as TmdbResult & {
+      'season/1'?: { episodes?: { runtime?: number | null }[] };
+      last_episode_to_air?: { runtime?: number | null } | null;
+    };
+    const episodes = (data['season/1']?.episodes ?? []).flatMap((e) => (e.runtime ? [e.runtime] : [])).sort((a, b) => a - b);
+    return episodes[Math.floor((episodes.length - 1) / 2)] ?? (data.episode_run_time?.[0] || data.last_episode_to_air?.runtime || undefined);
   }
 
   async getOffers(kind: TitleKind, externalId: string, country: string): Promise<ProviderOffer[]> {
