@@ -6,7 +6,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { QrCode } from '@/components/QrCode';
 import { realTV } from '@/lib/layout';
-import { pictureFile, useMakePicture } from '@/lib/makePicture';
+import { cardFile, pictureFile, useMakePicture } from '@/lib/makePicture';
 import { emailLink, outsideText, shareItem, shareOut, smsLink, socialShareLink, type Outside, type SocialShare } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 
@@ -100,13 +100,21 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     setMaking(app);
     let failed = "Couldn't make the picture. Try again.";
     try {
-      const uri = await make(item.picture, note);
-      if (onWeb) setPicture({ app, uri, file: await asFile(uri), of });
-      else {
-        const url = await pictureFile(uri);
-        failed = "Couldn't open the share menu.";
-        await Share.share({ url });
+      if (onWeb) {
+        const uri = await make(item.picture, note);
+        setPicture({ app, uri, file: await asFile(uri), of });
+        return;
       }
+      let drawing: unknown;
+      const url = await make(item.picture, note)
+        .then(pictureFile)
+        // The link's own preview picture instead, and failing that the link, so there's always something to share.
+        .catch((err) => ((drawing = err), cardFile(item.url)))
+        .catch(() => null);
+      if (drawing) setProblem(`Couldn't draw the tall picture, so here's ${url ? 'a wide one' : 'the link'}.${why(drawing)}`);
+      failed = "Couldn't open the share menu.";
+      if (url) await Share.share({ url });
+      else await shareItem(item, note);
     } catch (err) {
       setProblem(failed + why(err));
     } finally {

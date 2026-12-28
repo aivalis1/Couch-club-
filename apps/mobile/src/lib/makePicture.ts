@@ -16,3 +16,8 @@ async function make(picture: Picture, note?: string): Promise<string> {
 export async function pictureFile(dataUri: string): Promise<string> {
   return dataUri;
 }
+
+/** Never used here: only the iPhone app falls back to the link's preview picture. */
+export async function cardFile(link: string): Promise<string> {
+  return link;
+}

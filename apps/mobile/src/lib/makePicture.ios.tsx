@@ -1,12 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 
+import { SHARE_URL } from './shareOut';
 import { drawPage, pictureImages, type Picture } from './sharePicture';
 
 // Not part of the Apple TV app, which shows a QR code instead.
 const { WebView } = (Platform.isTV ? {} : require('react-native-webview')) as typeof import('react-native-webview');
 
-const TIMEOUT_MS = 12000;
+const TIMEOUT_MS = 6000;
 
 /** Downloads an image as a data address, so the canvas is allowed to read it back. */
 async function inline(url: string): Promise<string> {
@@ -29,7 +30,7 @@ export function useMakePicture(): { make: (picture: Picture, note?: string) => P
     // One that can't be downloaded is left out, and drawn as a letter.
     await Promise.all(pictureImages(picture).map(async (u) => void (images[u] = await inline(u).catch(() => 'data:,'))));
     return new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => finish.current?.('No answer after 12 seconds'), TIMEOUT_MS);
+      const timer = setTimeout(() => finish.current?.('No answer in time'), TIMEOUT_MS);
       finish.current = (uri) => {
         clearTimeout(timer);
         finish.current = undefined;
@@ -60,4 +61,12 @@ export async function pictureFile(dataUri: string): Promise<string> {
   } catch {
     return dataUri;
   }
+}
+
+/** Downloads the preview picture of a shared link, for when the tall one can't be drawn here. */
+export async function cardFile(link: string): Promise<string> {
+  const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
+  const of = encodeURIComponent(link.slice(SHARE_URL.length));
+  const file = await File.downloadFileAsync(`${SHARE_URL}/card.jpg?of=${of}`, new File(Paths.cache, 'couch-club-card.jpg'), { idempotent: true });
+  return file.uri;
 }
