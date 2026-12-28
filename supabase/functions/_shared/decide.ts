@@ -240,13 +240,12 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 
 /**
  * TMDB's search by length lets some longer titles through, so each one's own
- * length is checked. One without a known length can't be said to fit. An
- * episode's length varies, and may be a long finale's, so shows get some room.
+ * length is checked. One without a known length can't be said to fit. There's no
+ * leeway: an hour of television is 42 minutes without the ads, which isn't quick.
  */
 async function keepLength(provider: DecideProvider, kind: TitleKind, titles: ProviderTitle[], limit: Pick<DecideFilter, 'minMinutes' | 'maxMinutes'>): Promise<ProviderTitle[]> {
   const { minMinutes, maxMinutes } = limit;
   if (!minMinutes && !maxMinutes) return titles;
-  const room = kind === 'show' ? 10 : 0;
   const minutes: (number | undefined)[] = [];
   // A few at a time: TMDB refuses requests that come too fast.
   for (let i = 0; i < titles.length; i += LOOKUPS) {
@@ -254,7 +253,7 @@ async function keepLength(provider: DecideProvider, kind: TitleKind, titles: Pro
   }
   return titles.filter((_, i) => {
     const m = minutes[i];
-    return !!m && m >= (minMinutes ?? 0) - room && m <= (maxMinutes ?? Infinity) + room;
+    return !!m && m >= (minMinutes ?? 0) && m <= (maxMinutes ?? Infinity);
   });
 }
 

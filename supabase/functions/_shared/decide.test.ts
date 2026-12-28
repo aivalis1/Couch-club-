@@ -126,8 +126,8 @@ test('titles of another length, or an unknown one, are dropped even when TMDB li
   const film = await decide(fake((k) => many(k, 'a', 25), { ...all(95), a3: 114, a4: undefined }).provider, ask({ length: 'short' }), nowhere, undefined, NOW, still);
   assert.equal(film.results.length, 23);
   assert.ok(!film.results.some((t) => ['a3', 'a4'].includes(t.externalId)));
-  // Episodes vary, so a show gets ten minutes either way.
-  const shows = fake((k) => many(k, 'a', 25), { ...all(22), a3: 58, a4: 42 });
+  // An hour-long drama is 43 minutes without its ads: not a quick episode.
+  const shows = fake((k) => many(k, 'a', 25), { ...all(22), a3: 43, a4: 30 });
   const show = await decide(shows.provider, ask({ kind: 'show', length: 'short' }), nowhere, undefined, NOW, still);
   assert.deepEqual([show.results.length, show.results.some((t) => t.externalId === 'a3')], [24, false]);
   // TMDB isn't asked for shows by length: it would leave out most of them.
