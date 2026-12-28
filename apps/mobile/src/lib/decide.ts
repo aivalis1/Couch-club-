@@ -84,28 +84,34 @@ export interface DecideTitle extends PickTitle {
   genreIds: number[];
   /** It's on the person's Watchlist. */
   saved: boolean;
+  /** Fits every answer, with nothing let go. */
+  fits: boolean;
 }
 
-export type DecideResult = SearchResult & { genreIds?: number[] };
+export type DecideResult = SearchResult & { genreIds?: number[]; fits?: boolean };
 
 const POOL = 60;
-/** With fewer titles than this left, some they were shown lately come back. */
+/** With fewer titles than this, some they were shown lately come back, then some that don't fit every answer. */
 export const FRESH_ENOUGH = 16;
 
 /**
  * The titles in play, shuffled so asking again isn't the same evening twice.
  * Leaves out what they've seen, loved, started or turned down, and what was
- * shown here lately (`shown`, oldest first) while enough else remains.
+ * shown here lately (`shown`, oldest first) while enough else remains. Titles
+ * that don't fit every answer only fill up a short list.
  */
 export function buildPool(results: DecideResult[], skip: Set<string>, saved: Set<string>, shown: string[] = [], random: () => number = Math.random): DecideTitle[] {
   const open = results.filter((r) => !skip.has(refKey(r)));
   const lately = new Map(shown.map((key, i) => [key, i]));
+  const fits = (r: DecideResult) => r.fits !== false;
   const fresh = open.filter((r) => !lately.has(refKey(r)));
   // Longest ago first.
   const again = open.filter((r) => lately.has(refKey(r))).sort((a, b) => lately.get(refKey(a))! - lately.get(refKey(b))!);
-  const pool = [...fresh, ...again.slice(0, Math.max(0, FRESH_ENOUGH - fresh.length))]
+  const picked = fresh.filter(fits);
+  for (const more of [again.filter(fits), fresh.filter((r) => !fits(r)), again.filter((r) => !fits(r))]) picked.push(...more.slice(0, Math.max(0, FRESH_ENOUGH - picked.length)));
+  const pool = picked
     .slice(0, POOL)
-    .map((r) => ({ ...fromSearchResult(r), genreIds: r.genreIds ?? [], saved: saved.has(refKey(r)) }));
+    .map((r) => ({ ...fromSearchResult(r), genreIds: r.genreIds ?? [], saved: saved.has(refKey(r)), fits: fits(r) }));
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -149,7 +155,7 @@ export function rank(pool: DecideTitle[], rounds: Round[]): DecideTitle[] {
     const all = traits(t);
     // Averaged, so a title with a long list of genres doesn't win on that alone.
     const fit = all.reduce((sum, x) => sum + (taste.get(x) ?? 0), 0) / Math.sqrt(all.length);
-    return fit + (bonus.get(refKey(t)) ?? 0) + (t.saved ? 0.75 : 0);
+    return fit + (bonus.get(refKey(t)) ?? 0) + (t.saved ? 0.75 : 0) - (t.fits ? 0 : 10);
   };
   return pool
     .filter((t) => !gone.has(refKey(t)))
@@ -174,7 +180,9 @@ export function nextPair(pool: DecideTitle[], rounds: Round[]): Pair | undefined
     const both = theirs.filter((x) => mine.has(x)).length;
     return both / (mine.size + theirs.length - both);
   };
-  const rival = others.slice(0, 8).reduce((best, t) => (alike(t) < alike(best) ? t : best));
+  // One that fits every answer, if there is one.
+  const fitting = others.filter((t) => t.fits);
+  const rival = (fitting.length ? fitting : others).slice(0, 8).reduce((best, t) => (alike(t) < alike(best) ? t : best));
   return [first, rival];
 }
 

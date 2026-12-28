@@ -4,7 +4,7 @@ import { addShown, MAX_SHOWN } from '../decideShown';
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 jest.mock('../auth', () => ({ useAuth: jest.fn() }));
 
-const t = (id: string, genreIds: number[], more: Partial<DecideTitle> = {}): DecideTitle => ({ kind: 'movie', externalId: id, name: id, genreIds, saved: false, ...more });
+const t = (id: string, genreIds: number[], more: Partial<DecideTitle> = {}): DecideTitle => ({ kind: 'movie', externalId: id, name: id, genreIds, saved: false, fits: true, ...more });
 const ids = (list: DecideTitle[]) => list.map((x) => x.externalId);
 const answers: Answers = { kind: 'movie', mood: 'laugh', length: 'any', era: 'any' };
 
@@ -30,6 +30,15 @@ test('titles shown lately stay away until too few others are left', () => {
   expect(pool(FRESH_ENOUGH + 1)).toContain('1');
   expect(pool(FRESH_ENOUGH + 1)).not.toContain('0');
   expect(pool(3)).toHaveLength(3);
+});
+
+test('titles that miss an answer only fill up a short list, and come last', () => {
+  const results = (fitting: number) => Array.from({ length: 40 }, (_, i) => ({ provider: 'tmdb', kind: 'movie' as const, externalId: `${i}`, name: `${i}`, fits: i < fitting }));
+  expect(buildPool(results(20), new Set(), new Set()).every((p) => p.fits)).toBe(true);
+  const short = buildPool(results(3), new Set(), new Set());
+  expect(short).toHaveLength(FRESH_ENOUGH);
+  expect(rank(short, []).slice(0, 4).map((p) => p.fits)).toEqual([true, true, true, false]);
+  expect(nextPair(short, [])!.every((p) => p.fits)).toBe(true);
 });
 
 test('what was shown last is kept last, once', () => {
