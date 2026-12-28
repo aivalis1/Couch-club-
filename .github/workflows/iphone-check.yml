@@ -1,0 +1,55 @@
+name: iPhone check
+
+# Temporary: taps the sharing buttons in an iPhone simulator. No keys, no sign-in.
+on:
+  push:
+    branches: [claude/project-thread-linb4u]
+    paths: ['.github/workflows/iphone-check.yml', '.maestro/**']
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: xcodebuild -version && npx expo prebuild -p ios --no-install && cd ios && pod install
+      - name: Build
+        run: |
+          cd ios
+          WS=$(ls -d *.xcworkspace); SCHEME=${WS%.xcworkspace}
+          set -o pipefail
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error:|FAILED" xcode.log | head -40; tail -40 xcode.log; exit 1; }
+      - name: Tap the buttons
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1
+          xcrun simctl list devices available | grep iPhone
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" ios/build/Build/Products/Release-iphonesimulator/*.app
+          mkdir -p shots
+          xcrun simctl spawn "$ID" log stream --level debug --predicate 'subsystem == "com.facebook.react.log"' > shots/app.log 2>&1 &
+          for f in ../../.maestro/*.yaml; do maestro --device "$ID" test "$f" --test-output-dir shots || true; done
+          kill %1; cp *.png shots/ 2>/dev/null || true
+          tail -60 shots/app.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: apps/mobile/shots

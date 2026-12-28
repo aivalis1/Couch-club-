@@ -1,0 +1,21 @@
+appId: app.couchclub
+---
+- launchApp:
+    stopApp: true
+- openLink: "couchclub://send?kind=show&id=81723&name=The%20Gilded%20Age&poster=%2FxUWUODKPIilQoFUzjHM6wKJkP3Y.jpg&year=2022"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Share on Facebook"
+    timeout: 20000
+- takeScreenshot: more-0-start
+- tapOn: "More"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: more-1-soon
+- extendedWaitUntil:
+    visible: "never shown"
+    timeout: 14000
+    optional: true
+- takeScreenshot: more-2-later
