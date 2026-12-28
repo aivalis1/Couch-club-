@@ -105,7 +105,7 @@ Tap a game that hasn't started (from Live sports, Sports or a team page) and its
 - The TV opens on **Home** (the Watch rows), with **Friends**, **Search** and **Saved** in a rail on the left. The feed and group chats are there, just not first.
 - **Send to TV** on any title on the phone opens it on your signed-in TV a few seconds later.
 - On a title, the TV asks **Tell your friends you're watching?** and posts it in one press.
-- Reels and trailers stay on the phone: tvOS has no web view to play YouTube's embedded player.
+- **Reels** are on Friends, as on the phone, made for the remote: up and down move between reels, left and right along the buttons. tvOS has no web view for YouTube's embedded player, so on the Apple TV and Fire TV each reel is a moving slideshow of the title's pictures (`stills` from `title-info`), and **Play trailer** opens the trailer in the YouTube app. The Samsung TV app plays the trailer in the page.
 - The `tv-link` Edge Function hands out and approves codes; deploy it with `--no-verify-jwt`, because the TV calls it before anyone is signed in (it checks the phone's sign-in itself). Migration `20261208000004_tv.sql` adds the code table (server-only) and `tv_casts`.
 
 ## Fire TV

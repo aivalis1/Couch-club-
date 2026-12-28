@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,7 +14,7 @@ import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchOptions, watchUrls, type PickTitle, type WatchOption } from '@/lib/watch';
 import { useShare } from '@/lib/friendsApi';
 import { useHasLinkedTv, useSendToTv } from '@/lib/tvApi';
-import { openFirst } from '@/lib/openWatch';
+import { openFirst, openTrailer } from '@/lib/openWatch';
 import { useAppleTvPage } from '@/lib/appleTv';
 import { useMarks, useTitleActions, useTitleInfo, useWatchRows } from '@/lib/watchApi';
 import { androidTV, appleTV, bigScreen, pageColumn, realTV, tvLinks } from '@/lib/layout';
@@ -119,15 +119,7 @@ export default function TitlePage() {
           <FocusButton
             label="Trailer"
             onPress={async () => {
-              const key = info.data!.trailerKey;
-              // On a TV the YouTube app plays it; there's no browser.
-              if (!(await openFirst(
-                  androidTV
-                    ? [`vnd.youtube:${key}`, `https://www.youtube.com/watch?v=${key}`]
-                    : realTV
-                      ? [`youtube://www.youtube.com/watch?v=${key}`]
-                      : [`https://www.youtube.com/watch?v=${key}`],
-                ))) setCantOpen(true);
+              if (!(await openTrailer(info.data!.trailerKey!))) setCantOpen(true);
             }}
           />
         ) : null}

@@ -139,6 +139,20 @@ test('TMDB details bring trailer, offers and watch link in one call', async () =
   assert.ok(calls[0].includes('append_to_response=videos,watch/providers,keywords'));
 });
 
+test('TMDB details bring pictures only when asked', async () => {
+  const calls: string[] = [];
+  const tmdb = new TmdbProvider('tok', fakeFetch({
+    '/movie/7': {
+      id: 7, title: 'Arrival',
+      images: { backdrops: [{ file_path: '/low.jpg', vote_average: 1 }, { file_path: '/top.jpg', vote_average: 9 }] },
+    },
+  }, calls));
+  assert.deepEqual((await tmdb.getDetails('movie', '7', 'US', true)).stills, ['/top.jpg', '/low.jpg']);
+  assert.ok(calls[0].includes(',images&include_image_language=null'));
+  assert.equal((await tmdb.getDetails('movie', '7', 'US')).stills, undefined);
+  assert.ok(!calls[1].includes('images'));
+});
+
 test('trailer picker ignores non-YouTube videos and featurettes', () => {
   assert.equal(pickTrailer([{ key: 'v', site: 'Vimeo', type: 'Trailer' }, { key: 'f', site: 'YouTube', type: 'Featurette' }]), undefined);
 });

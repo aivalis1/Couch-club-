@@ -135,6 +135,20 @@ export function pickTrailer(videos: TmdbVideo[]): string | undefined {
     .sort((a, b) => rank(a) - rank(b))[0]?.key;
 }
 
+interface TmdbImage {
+  file_path: string;
+  vote_average?: number;
+  vote_count?: number;
+}
+
+/** The best few pictures, by TMDB's votes. */
+export function pickStills(images: TmdbImage[], max = 6): string[] {
+  return [...images]
+    .sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0) || (b.vote_count ?? 0) - (a.vote_count ?? 0))
+    .slice(0, max)
+    .map((i) => i.file_path);
+}
+
 /** A film's keywords come as `keywords`, a show's as `results`. */
 interface TmdbKeywords {
   keywords?: Keyword[];
@@ -423,11 +437,12 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
     return (data.results ?? []).map((r) => normalizeTmdbTitle(r, kind));
   }
 
-  async getDetails(kind: TitleKind, externalId: string, country: string): Promise<TitleDetails> {
+  async getDetails(kind: TitleKind, externalId: string, country: string, withStills = false): Promise<TitleDetails> {
     const data = (await this.get(
-      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers,keywords`,
+      `/${path(kind)}/${encodeURIComponent(externalId)}?append_to_response=videos,watch/providers,keywords${withStills ? ',images&include_image_language=null' : ''}`,
     )) as TmdbResult & {
       videos?: { results?: TmdbVideo[] };
+      images?: { backdrops?: TmdbImage[] };
       keywords?: TmdbKeywords;
       'watch/providers'?: { results?: Record<string, ProvidersByType> };
     };
@@ -437,6 +452,7 @@ export class TmdbProvider implements MetadataProvider, AvailabilityProvider, Dis
       ...normalizeTmdbTitle(data, kind),
       keywords: keywordNames(data.keywords),
       trailerKey: pickTrailer(data.videos?.results ?? []),
+      ...(withStills ? { stills: pickStills(data.images?.backdrops ?? []) } : {}),
       watchLink: typeof local?.link === 'string' ? local.link : undefined,
       offers: [...offersFor(local, country), ...greekOffers(data, byCountry, country)],
     };
