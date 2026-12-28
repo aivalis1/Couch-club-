@@ -7,17 +7,10 @@ export type Picture =
 /** The size of a story: fills the screen of a phone. */
 export const PICTURE = { width: 1080, height: 1920 };
 
-/** The web addresses of the images a picture uses. */
-export function pictureImages(p: Picture): string[] {
-  const urls = p.kind === 'title' ? [p.poster] : p.kind === 'game' ? [p.home.badge, p.away.badge] : [p.badge];
-  return urls.filter((u): u is string => !!u);
-}
-
 /**
  * Draws the picture on a canvas and resolves to a JPEG data address:
  * drawPicture(picture, note, images), where images maps each address to one the
- * page may read. Kept as text because the iPhone app has no canvas of its own
- * and runs it inside a web view, while the website runs it directly. An image
+ * page may read. An image
  * that doesn't load is replaced by the name's first letter.
  *
  * Nothing important sits in the top 250 or bottom 340 pixels, which Instagram
@@ -117,12 +110,3 @@ function drawPicture(p, note, images) {
     return canvas.toDataURL('image/jpeg', 0.92);
   });
 }`;
-
-/** The page the iPhone app's web view runs to draw a picture, which posts back the data address, or what went wrong. */
-export function drawPage(picture: Picture, note: string, images: Record<string, string>): string {
-  // "<" is escaped so a name or a note can't end the script.
-  const args = [picture, note, images].map((x) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')).join(', ');
-  return `<!doctype html><meta charset="utf-8"><body><script>${DRAW_PICTURE_JS}
-Promise.resolve().then(function () { return drawPicture(${args}); }).then(function (uri) { window.ReactNativeWebView.postMessage(uri); }, function (err) { window.ReactNativeWebView.postMessage('Drawing error: ' + err); });
-</script></body>`;
-}
