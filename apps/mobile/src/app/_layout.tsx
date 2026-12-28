@@ -71,6 +71,7 @@ function AuthGate() {
       <AppStack.Screen name="add-to-row" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="game" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="welcome" options={{ presentation: 'modal' }} />
+      <AppStack.Screen name="link-social" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="report" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="send" options={{ presentation: 'modal' }} />
       <AppStack.Screen name="reels" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
