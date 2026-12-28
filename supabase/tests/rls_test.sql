@@ -447,6 +447,11 @@ update profiles set bio = 'Docs and football', favorites = '[{"kind":"show","id"
 select pg_temp.expect_error($$update profiles set bio = repeat('x', 161) where id = auth.uid()$$, 'About you is at most 160 characters');
 select pg_temp.expect_error($$update profiles set favorites = '[1,2,3,4,5,6,7]' where id = auth.uid()$$, 'at most six favorites');
 select pg_temp.expect_error($$update profiles set favorites = '{"a":1}' where id = auth.uid()$$, 'favorites are a list');
+update profiles set social_links = '{"instagram":"steve.tv","x":"steve_tv"}' where id = auth.uid();
+select pg_temp.expect_error($$update profiles set social_links = '{"myspace":"steve"}' where id = auth.uid()$$, 'only the social sites the app knows');
+select pg_temp.expect_error($$update profiles set social_links = '{"x":"https://evil.example"}' where id = auth.uid()$$, 'a username, never a link');
+select pg_temp.expect_error($$update profiles set social_links = '{"x":["steve"]}' where id = auth.uid()$$, 'a username is text');
+select pg_temp.expect_error($$update profiles set social_links = '[]' where id = auth.uid()$$, 'social accounts are an object');
 insert into team_follows (user_id, team_external_id, name) values (auth.uid(), '133632', 'Olympiacos');
 insert into library_entries (user_id, title_id, favorite) values (auth.uid(), '10000000-0000-0000-0000-000000000001', true);
 insert into friendships (requester_id, addressee_id) values (auth.uid(), '00000000-0000-0000-0000-000000000022');

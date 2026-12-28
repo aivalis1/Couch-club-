@@ -1,5 +1,7 @@
 import { Platform, Share } from 'react-native';
 
+import type { Fixture } from './sportsApi';
+
 /**
  * Shares text outside the app. Phones use the share sheet; browsers use theirs
  * when they have one, and otherwise copy the text so it can be pasted.
@@ -55,29 +57,110 @@ export function titleLink(title: { kind: string; externalId: string; name?: stri
   return `${SITE_URL}/title?${q.toString()}`;
 }
 
-/** What friends get when a title is sent outside Couch Club: the title, and a Couch Club link to it. */
-export function titleShareText(title: { kind: string; externalId: string; name: string; year?: number }): string {
-  return `${title.name}${title.year ? ` (${title.year})` : ''} is worth a watch. See it on Couch Club: ${titleLink(title)}`;
+/** Something to share outside Couch Club: what it says, and the page it links to. */
+export interface Outside {
+  name: string;
+  /** One sentence about it, without the link. */
+  text: string;
+  /** What comes just before the link. */
+  lead: string;
+  url: string;
+  /** An email's subject. */
+  subject: string;
 }
 
 type Shareable = { kind: string; externalId: string; name: string; year?: number };
 
-/** A recommendation for a text or an email: an optional note from you, the title, and its link. */
-export function recommendText(title: Shareable, note?: string): string {
-  const said = note?.trim();
-  return `${said ? `${said}\n\n` : ''}${titleShareText(title)}`;
+/** A show or film. The link opens its page on the website. */
+export function outsideTitle(title: Shareable): Outside {
+  const named = `${title.name}${title.year ? ` (${title.year})` : ''}`;
+  return { name: title.name, text: `${named} is worth a watch.`, lead: 'See it on Couch Club:', url: titleLink(title), subject: `Watch ${named}` };
+}
+
+/** A game counts as on now for this long after it starts; a saved post can be older. */
+const LIVE_MS = 5 * 60 * 60 * 1000;
+
+/** A game: the final score, that it's on now, or just who plays. Games have no public page, so it links to Couch Club. */
+export function outsideGame(game: Pick<Fixture, 'homeTeamName' | 'awayTeamName' | 'homeScore' | 'awayScore' | 'status' | 'startsAt' | 'leagueName'>, now = Date.now()): Outside {
+  const versus = `${game.homeTeamName} v ${game.awayTeamName}`;
+  const league = game.leagueName ? ` (${game.leagueName})` : '';
+  const scored = game.homeScore != null && game.awayScore != null;
+  const text =
+    game.status === 'final' && scored
+      ? `Full time: ${game.homeTeamName} ${game.homeScore} - ${game.awayScore} ${game.awayTeamName}${league}.`
+      : game.status === 'live' && now - Date.parse(game.startsAt) < LIVE_MS
+        ? `${versus}${league} is on now.`
+        : `${versus}${league}.`;
+  return { name: versus, text, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: versus };
+}
+
+/** A team, linked to Couch Club like a game. */
+export function outsideTeam(team: { name: string; leagueName?: string }): Outside {
+  return { name: team.name, text: `I follow ${team.name}${team.leagueName ? ` (${team.leagueName})` : ''}.`, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: team.name };
+}
+
+/** Your note, if any, then the sentence about it. */
+function said(item: Outside, note?: string): string {
+  const own = note?.trim();
+  return own ? `${own}\n\n${item.text}` : item.text;
+}
+
+/** The whole message for a text, an email or WhatsApp: your note, what it is, and the link. */
+export function outsideText(item: Outside, note?: string): string {
+  return `${said(item, note)} ${item.lead} ${item.url}`;
+}
+
+/** Cuts a long note so the post still fits, keeping the sentence after it whole. */
+function fitted(item: Outside, note: string | undefined, max: number): string {
+  const own = Array.from(note?.trim() ?? '');
+  const room = max - Array.from(item.text).length - 2;
+  if (own.length <= room) return said(item, note);
+  return room > 20 ? said(item, `${own.slice(0, room - 1).join('').trimEnd()}…`) : item.text;
+}
+
+/** The social apps with a page that opens a post with the words and link already in it. */
+export type SocialShare = 'x' | 'facebook' | 'whatsapp' | 'threads';
+
+/**
+ * Opens a new post on X, Facebook, WhatsApp or Threads. Nothing is posted until
+ * the person presses Post there. Facebook only takes the link, not the words.
+ */
+export function socialShareLink(to: SocialShare, item: Outside, note?: string): string {
+  const link = encodeURIComponent(item.url);
+  switch (to) {
+    case 'x':
+      // 280 in all, of which X counts any link as 23.
+      return `https://x.com/intent/tweet?text=${encodeURIComponent(fitted(item, note, 250))}&url=${link}`;
+    case 'threads':
+      return `https://www.threads.com/intent/post?text=${encodeURIComponent(fitted(item, note, 480))}&url=${link}`;
+    case 'facebook':
+      return `https://www.facebook.com/sharer/sharer.php?u=${link}`;
+    case 'whatsapp':
+      return `https://wa.me/?text=${encodeURIComponent(outsideText(item, note))}`;
+  }
+}
+
+/**
+ * The share sheet, for Instagram, Messenger and everything else on the phone.
+ * The link goes separately on an iPhone, since Instagram is only offered for links.
+ */
+export async function shareItem(item: Outside, note?: string): Promise<'shared' | 'copied' | 'failed'> {
+  if (Platform.OS === 'ios') {
+    await Share.share({ message: said(item, note), url: item.url });
+    return 'shared';
+  }
+  return shareOut(outsideText(item, note));
 }
 
 /** Opens Messages with the recommendation filled in (works on iPhone, Android and Macs). */
-export function smsLink(title: Shareable, note?: string): string {
-  return `sms:?&body=${encodeURIComponent(recommendText(title, note))}`;
+export function smsLink(item: Outside, note?: string): string {
+  return `sms:?&body=${encodeURIComponent(outsideText(item, note))}`;
 }
 
 /** Opens a new email with a subject and the recommendation, plus where to get the app. */
-export function emailLink(title: Shareable, note?: string): string {
-  const subject = `Watch ${title.name}${title.year ? ` (${title.year})` : ''}`;
-  const body = `${recommendText(title, note)}\n\nNew to Couch Club? It's free. Get the iPhone app: ${APP_STORE_URL}`;
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+export function emailLink(item: Outside, note?: string): string {
+  const body = `${outsideText(item, note)}\n\nNew to Couch Club? It's free. Get the iPhone app: ${APP_STORE_URL}`;
+  return `mailto:?subject=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /** The app's own link to a title, which opens it in Couch Club on a phone that has the app. */

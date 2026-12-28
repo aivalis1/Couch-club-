@@ -11,10 +11,12 @@ import { Notice, errorText } from '@/components/Notice';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SharedItem } from '@/components/SharedItem';
+import { ShareOutside } from '@/components/ShareOutside';
 import { TextField } from '@/components/TextField';
 import { sportsSubject, useFeed, useFriends, useGroups } from '@/lib/friendsApi';
 import { useMessageActions } from '@/lib/messagesApi';
-import { shareOut, titleShareText } from '@/lib/shareOut';
+import { realTV } from '@/lib/layout';
+import { outsideGame, outsideTeam, outsideTitle } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 import type { PickTitle } from '@/lib/watch';
 import { FocusRow } from '@/components/FocusRow';
@@ -41,7 +43,6 @@ export default function SendScreen() {
   const [note, setNote] = useState('');
   const [filter, setFilter] = useState('');
   const [sent, setSent] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const list = (friends.data?.friends ?? []).filter((f) => !filter.trim() || f.name.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -71,6 +72,8 @@ export default function SendScreen() {
   };
 
   const shown = post?.title ?? title;
+  // Only what the post is about goes outside, never the words of a friend's post.
+  const outside = shown ? outsideTitle(shown) : post?.game ? outsideGame(post.game) : post?.team ? outsideTeam(post.team) : undefined;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -173,6 +176,12 @@ export default function SendScreen() {
                 busy={send.isPending}
                 onPress={go}
               />
+              {outside && !(realTV && !shown) ? (
+                <>
+                  <Text style={styles.label}>OR SHARE IT OUTSIDE COUCH CLUB</Text>
+                  <ShareOutside item={outside} note={note} />
+                </>
+              ) : null}
               {shown ? (
                 <View style={styles.more}>
                   <Pressable
@@ -187,20 +196,6 @@ export default function SendScreen() {
                   >
                     <Ionicons name="megaphone-outline" size={18} color={colors.textMuted} />
                     <Text style={styles.muted}>Post it on your feed instead</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={async () =>
-                      setCopied(
-                        (await shareOut(
-                          titleShareText(shown),
-                        )) === 'copied',
-                      )
-                    }
-                    style={styles.outside}
-                  >
-                    <Ionicons name="share-outline" size={18} color={colors.textMuted} />
-                    <Text style={styles.muted}>{copied ? 'Copied, paste it anywhere' : 'Send outside Couch Club'}</Text>
                   </Pressable>
                 </View>
               ) : null}

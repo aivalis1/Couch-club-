@@ -1,11 +1,11 @@
-import { titleLink, titleShareText } from '../shareOut';
+import { outsideText, outsideTitle, titleLink } from '../shareOut';
 import { shareablePath } from '../returnTo';
 
 const gilded = { kind: 'show' as const, externalId: '81723', name: 'The Gilded Age', year: 2022 };
 
 test('a shared title links to its Couch Club page, not themoviedb.org', () => {
   expect(titleLink(gilded)).toBe('https://couchclubtv.com/title?kind=show&id=81723&name=The+Gilded+Age&year=2022');
-  const text = titleShareText(gilded);
+  const text = outsideText(outsideTitle(gilded));
   expect(text).toBe(`The Gilded Age (2022) is worth a watch. See it on Couch Club: ${titleLink(gilded)}`);
   expect(text).not.toContain('themoviedb');
 });

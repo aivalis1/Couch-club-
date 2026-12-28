@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { useAuth } from './auth';
 import type { TitleRow } from './catalog';
 import { people, pick, type Person } from './friendsApi';
+import { toSocials, type Socials } from './socials';
 import type { Team } from './sportsApi';
 import { requireSupabase, supabase } from './supabase';
 import type { PickTitle } from './watch';
@@ -28,6 +29,8 @@ export interface Profile {
   favorites: PickTitle[];
   /** Friends see the teams you follow on your profile page. */
   showTeams: boolean;
+  /** Your usernames on Instagram, X and so on, on the profile page. */
+  socials: Socials;
 }
 
 export const BIO_MAX = 160;
@@ -65,7 +68,7 @@ export function fromFavorites(list: PickTitle[]) {
 
 export const profileKey = ['profile'] as const;
 
-const DEMO: Profile = { id: 'demo', displayName: 'You', hasName: true, username: null, avatarUrl: null, country: 'US', myServices: ['netflix'], shareLoves: true, bio: '', favorites: [], showTeams: true };
+const DEMO: Profile = { id: 'demo', displayName: 'You', hasName: true, username: null, avatarUrl: null, country: 'US', myServices: ['netflix'], shareLoves: true, bio: '', favorites: [], showTeams: true, socials: {} };
 
 /** The signed-in person's profile. */
 export function useProfile() {
@@ -77,7 +80,7 @@ export function useProfile() {
       if (!supabase || !userId) return DEMO;
       const { data, error } = await requireSupabase()
         .from('profiles')
-        .select('id, display_name, username, avatar_url, country, my_services, share_loves, bio, favorites, show_teams')
+        .select('id, display_name, username, avatar_url, country, my_services, share_loves, bio, favorites, show_teams, social_links')
         .eq('id', userId)
         .single();
       if (error) throw error;
@@ -102,6 +105,7 @@ export function useProfile() {
         bio: data.bio ?? '',
         favorites: toFavorites(data.favorites),
         showTeams: data.show_teams ?? true,
+        socials: toSocials(data.social_links),
       };
     },
   });
@@ -127,13 +131,14 @@ export function useProfileActions() {
         void refresh();
         void queryClient.invalidateQueries({ queryKey: personPageKey });
       },
-      mutationFn: (d: { name: string; bio: string; favorites: PickTitle[]; showTeams: boolean; shareLoves: boolean }) =>
+      mutationFn: (d: { name: string; bio: string; favorites: PickTitle[]; showTeams: boolean; shareLoves: boolean; socials: Socials }) =>
         update({
           display_name: d.name.trim().slice(0, 50) || null,
           bio: d.bio.trim().slice(0, BIO_MAX) || null,
           favorites: fromFavorites(d.favorites),
           show_teams: d.showTeams,
           share_loves: d.shareLoves,
+          social_links: d.socials,
         }),
     }),
     setServices: useMutation({ onSettled: refresh, mutationFn: (ids: string[]) => update({ my_services: ids }) }),
@@ -187,6 +192,7 @@ export interface PersonPage {
   person: Person;
   bio: string;
   favorites: PickTitle[];
+  socials: Socials;
   friends: number;
   /** Set only when they're your friend (or you) and show their teams. */
   teams: Team[] | null;
@@ -216,7 +222,7 @@ export function usePersonPage(id: string | undefined) {
     queryFn: async (): Promise<PersonPage | null> => {
       const db = requireSupabase();
       const [row, extras] = await Promise.all([
-        db.from('profiles').select('id, display_name, username, avatar_url, bio, favorites').eq('id', id!).maybeSingle(),
+        db.from('profiles').select('id, display_name, username, avatar_url, bio, favorites, social_links').eq('id', id!).maybeSingle(),
         db.rpc('profile_page', { p_id: id! }),
       ]);
       if (row.error) throw row.error;
@@ -241,6 +247,7 @@ export function usePersonPage(id: string | undefined) {
         person,
         bio: row.data.bio ?? '',
         favorites: toFavorites(row.data.favorites),
+        socials: toSocials(row.data.social_links),
         friends: Number(x.friends ?? 0),
         teams: x.teams
           ? x.teams.map((t) => ({

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
@@ -19,6 +20,7 @@ import { bigScreen, realTV } from '@/lib/layout';
 import { BIO_MAX, MAX_FAVORITES, useProfile, useProfileActions } from '@/lib/profileApi';
 import { isSearchable, useTitleSearch } from '@/lib/search';
 import { colors, spacing, themed } from '@/lib/theme';
+import { NETWORKS, readSocials, type SocialId } from '@/lib/socials';
 import { fromSearchResult, refKey, type PickTitle } from '@/lib/watch';
 
 const isTV = bigScreen;
@@ -34,6 +36,8 @@ export default function EditProfileScreen() {
   const [favorites, setFavorites] = useState<PickTitle[]>([]);
   const [showTeams, setShowTeams] = useState(true);
   const [shareLoves, setShareLoves] = useState(true);
+  // As typed: a username, an @username or a pasted link. Read into usernames on Save.
+  const [socials, setSocials] = useState<Partial<Record<SocialId, string>>>({});
   const [loaded, setLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
@@ -47,6 +51,7 @@ export default function EditProfileScreen() {
     setFavorites(me.favorites);
     setShowTeams(me.showTeams);
     setShareLoves(me.shareLoves);
+    setSocials(me.socials);
     setLoaded(true);
   }, [me, loaded]);
 
@@ -60,9 +65,14 @@ export default function EditProfileScreen() {
   const removeFavorite = (t: PickTitle) => setFavorites((list) => list.filter((x) => refKey(x) !== refKey(t)));
 
   const save = () => {
+    const read = readSocials(socials);
+    if (read.wrong.length) {
+      setError(`Check your ${read.wrong.map((n) => n.name).join(' and ')} username. Type just the username, or paste the link to your profile.`);
+      return;
+    }
     setError(null);
     actions.saveDetails.mutate(
-      { name, bio, favorites, showTeams, shareLoves },
+      { name, bio, favorites, showTeams, shareLoves, socials: read.socials },
       {
         onError: (err) => setError(errorText(err)),
         onSuccess: () => (router.canGoBack() ? router.back() : session ? router.replace({ pathname: '/person', params: { id: session.user.id } }) : router.replace('/')),
@@ -140,10 +150,31 @@ export default function EditProfileScreen() {
             </View>
           ) : null}
 
+          <Text style={styles.label}>My social media</Text>
+          {realTV ? (
+            <Text style={styles.muted}>Add your Instagram, TikTok, X and more from Edit profile on your phone or couchclubtv.com. They show on your page here too.</Text>
+          ) : (
+            NETWORKS.map((n) => (
+              <View key={n.id} style={styles.social}>
+                <Ionicons name={n.icon} size={isTV ? 30 : 22} color={colors.text} />
+                <TextField
+                  value={socials[n.id] ?? ''}
+                  onChangeText={(v) => setSocials((all) => ({ ...all, [n.id]: v }))}
+                  placeholder={`${n.name} username or link`}
+                  accessibilityLabel={`${n.name} username or link`}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  maxLength={200}
+                  style={styles.grow}
+                />
+              </View>
+            ))
+          )}
+
           <Text style={styles.label}>Friends see on my profile</Text>
           <Toggle title="My teams" detail="The teams you follow on Sports" on={showTeams} onPress={() => setShowTeams((v) => !v)} />
           <Toggle title="What I love" detail="Shows and films you tap Loved it on. Also turns off loves in friends' feeds." on={shareLoves} onPress={() => setShareLoves((v) => !v)} />
-          <Text style={styles.muted}>Anyone on Couch Club can see your photo, name, About you and favorite shows. Only friends see your teams, loves and posts (unless a post is public).</Text>
+          <Text style={styles.muted}>Anyone on Couch Club can see your photo, name, About you, social media and favorite shows. Only friends see your teams, loves and posts (unless a post is public).</Text>
 
           {error ? <Notice text={error} tone="error" /> : null}
           <FocusButton label="Save" variant="primary" busy={actions.saveDetails.isPending} disabled={!configured || !loaded || !name.trim()} onPress={save} style={styles.saveBottom} />
@@ -176,6 +207,7 @@ const styles = themed(() => ({
   label: { color: colors.textMuted, fontSize: isTV ? 20 : 13, fontWeight: '700', marginTop: spacing.md, textTransform: 'uppercase', letterSpacing: 0.5 },
   bioField: { minHeight: isTV ? undefined : 88, textAlignVertical: 'top' },
   count: { color: colors.textMuted, fontSize: isTV ? 18 : 12, textAlign: 'right' },
+  social: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   posterRow: { gap: 10, paddingVertical: isTV ? spacing.sm : 0, paddingHorizontal: isTV ? spacing.sm : 0, alignItems: 'flex-start' },
   favorite: { alignItems: 'center', gap: 4 },
   remove: { color: colors.textMuted, fontSize: isTV ? 16 : 11 },
