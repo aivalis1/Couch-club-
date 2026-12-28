@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
+import { FriendsList } from '@/components/FriendsList';
 import { Notice, errorText } from '@/components/Notice';
 import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
@@ -23,7 +24,7 @@ import { bigScreen, realTV } from '@/lib/layout';
 
 const isTV = bigScreen;
 
-/** Profile: photo and name for the feed, your services, and sign out. */
+/** Profile: photo and name for the feed, your friends, your services, and sign out. */
 export default function ProfileScreen() {
   const { session, configured } = useAuth();
   const profile = useProfile();
@@ -105,6 +106,8 @@ export default function ProfileScreen() {
             />
             <FocusButton label="Edit profile" size="small" disabled={!configured} onPress={() => router.push('/edit-profile')} />
           </FocusRow>
+
+          {configured ? <FriendsList /> : null}
 
           <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={styles.card}>
             <View style={styles.grow}>
