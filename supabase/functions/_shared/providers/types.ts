@@ -30,6 +30,8 @@ export interface ProviderTitle {
 export interface TitleDetails extends ProviderTitle {
   /** YouTube video key of the best official trailer, if there is one. */
   trailerKey?: string;
+  /** Pictures from it with no writing on them, best first, when asked for. */
+  stills?: string[];
   /** The provider's where-to-watch page for the person's country. */
   watchLink?: string;
   offers: ProviderOffer[];

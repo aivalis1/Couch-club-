@@ -70,7 +70,7 @@ export default function Friends() {
       <View style={feedColumn}>
         <View style={styles.segments}>
           <SegmentButton label="Feed" on={segment === 'feed'} onPress={() => setSegment('feed')} />
-          {!realTV ? <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} /> : null}
+          <SegmentButton label="Reels" icon="play" on={false} onPress={() => router.push('/reels')} />
           <SegmentButton label="Groups" on={segment === 'groups'} onPress={() => setSegment('groups')} badge={unread.total} />
         </View>
       </View>
@@ -174,41 +174,44 @@ function ReelStrip() {
   if (!strip.length) return null;
   return (
     <View style={styles.strip}>
-      <View style={styles.stripHead}>
+      <FocusRow style={styles.stripHead}>
         <Text style={styles.stripTitle}>Reels</Text>
         <Pressable onPress={() => router.push('/reels')} hitSlop={8}>
           <Text style={styles.link}>See all</Text>
         </Pressable>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripList}>
-        {strip.map((r, i) => (
-          <Pressable
-            key={`${r.title.kind}:${r.title.externalId}`}
-            accessibilityRole="button"
-            accessibilityLabel={`Play ${r.title.name} trailer`}
-            onPress={() =>
-              router.push({
-                pathname: '/reels',
-                params: {
-                  mode: i < Math.min(3, friendReels.length) ? 'friends' : 'you',
-                  start: r.title.externalId,
-                },
-              })
-            }
-            style={styles.reelTile}
-          >
-            {pickPoster(r.title, 'w185') ? <Image source={pickPoster(r.title, 'w185')} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-            <View style={styles.reelPlay}>
-              <Ionicons name="play" size={16} color="#fff" />
-            </View>
-            {r.friend ? (
-              <View style={styles.reelFriend}>
-                <Avatar name={r.friend.name} url={r.friend.avatarUrl} size={22} />
+      </FocusRow>
+      {/* Down from See all, on the far right, lands on the tiles. */}
+      <FocusRow>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripList}>
+          {strip.map((r, i) => (
+            <Pressable
+              key={`${r.title.kind}:${r.title.externalId}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Play ${r.title.name} trailer`}
+              onPress={() =>
+                router.push({
+                  pathname: '/reels',
+                  params: {
+                    mode: i < Math.min(3, friendReels.length) ? 'friends' : 'you',
+                    start: r.title.externalId,
+                  },
+                })
+              }
+              style={styles.reelTile}
+            >
+              {pickPoster(r.title, 'w185') ? <Image source={pickPoster(r.title, 'w185')} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              <View style={styles.reelPlay}>
+                <Ionicons name="play" size={16} color="#fff" />
               </View>
-            ) : null}
-          </Pressable>
-        ))}
-      </ScrollView>
+              {r.friend ? (
+                <View style={styles.reelFriend}>
+                  <Avatar name={r.friend.name} url={r.friend.avatarUrl} size={22} />
+                </View>
+              ) : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </FocusRow>
     </View>
   );
 }
@@ -283,7 +286,7 @@ function Feed() {
               </View>
             </Pressable>
           )}
-          {!realTV && topic !== 'sports' ? <ReelStrip /> : null}
+          {topic !== 'sports' ? <ReelStrip /> : null}
           {scope === 'friends' ? <SuggestionStrip /> : null}
           <FocusRow style={styles.scopes}>
             <FocusButton label="Friends" size="small" variant={scope === 'friends' ? 'primary' : 'ghost'} onPress={() => setScope('friends')} />
@@ -423,7 +426,8 @@ const styles = themed(() => ({
   },
   stripTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
   link: { color: colors.accent, fontWeight: '700', fontSize: 13 },
-  stripList: { gap: spacing.sm },
+  // Room for the TV's highlight around a tile, which the row would otherwise cut off.
+  stripList: realTV ? { gap: spacing.md, padding: 14 } : { gap: spacing.sm },
   reelTile: {
     width: 92,
     height: 150,

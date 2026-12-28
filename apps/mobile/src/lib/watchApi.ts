@@ -337,6 +337,8 @@ export interface TitleInfo extends PickTitle {
   genres: string[];
   runtimeMinutes?: number;
   trailerKey?: string;
+  /** More pictures from it, with no writing on them, for the TV's reels. */
+  stills?: string[];
   watchLink?: string;
   offers: Offer[];
 }
