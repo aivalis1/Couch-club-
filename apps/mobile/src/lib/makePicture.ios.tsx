@@ -29,13 +29,13 @@ export function useMakePicture(): { make: (picture: Picture, note?: string) => P
     // One that can't be downloaded is left out, and drawn as a letter.
     await Promise.all(pictureImages(picture).map(async (u) => void (images[u] = await inline(u).catch(() => 'data:,'))));
     return new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => finish.current?.(''), TIMEOUT_MS);
+      const timer = setTimeout(() => finish.current?.('No answer after 12 seconds'), TIMEOUT_MS);
       finish.current = (uri) => {
         clearTimeout(timer);
         finish.current = undefined;
         setHtml(null);
         if (uri.startsWith('data:image/')) resolve(uri);
-        else reject(new Error("Couldn't make the picture"));
+        else reject(new Error(uri || 'Empty picture'));
       };
       setHtml(drawPage(picture, note?.trim() ?? '', images));
     });
@@ -43,7 +43,7 @@ export function useMakePicture(): { make: (picture: Picture, note?: string) => P
 
   const element = html ? (
     <View style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} pointerEvents="none" accessibilityElementsHidden>
-      <WebView source={{ html }} originWhitelist={['*']} onMessage={(e) => finish.current?.(e.nativeEvent.data)} onError={() => finish.current?.('')} />
+      <WebView source={{ html }} originWhitelist={['*']} onMessage={(e) => finish.current?.(e.nativeEvent.data)} onError={(e) => finish.current?.(`Page error: ${e.nativeEvent.description}`)} onContentProcessDidTerminate={() => finish.current?.('Page stopped')} />
     </View>
   ) : null;
   return { make, element };

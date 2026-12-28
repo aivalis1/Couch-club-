@@ -27,6 +27,12 @@ const PICTURE_APPS: { app: PictureApp; icon: IconName; site: string }[] = [
 
 const onWeb = Platform.OS === 'web';
 
+/** What the phone said went wrong, so a report of a problem says which one. */
+const why = (err: unknown) => {
+  const said = String((err as Error | null)?.message ?? '').trim();
+  return said ? ` (${said.slice(0, 160)})` : '';
+};
+
 /** The picture as a file, for a browser's share sheet. */
 async function asFile(uri: string): Promise<File> {
   return new File([await (await fetch(uri)).blob()], 'couch-club.jpg', { type: 'image/jpeg' });
@@ -65,15 +71,18 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     setProblem(null);
     try {
       await Linking.openURL(url);
-    } catch {
-      setProblem(`Couldn't open ${name}.${onWeb ? '' : ' Try More, and pick it there.'}`);
+    } catch (err) {
+      setProblem(`Couldn't open ${name}.${onWeb ? '' : ' Try More, and pick it there.'}${why(err)}`);
     }
   };
   const icon = (name: IconName) => <Ionicons name={name} size={16} color={colors.text} />;
   const more = async () => {
-    const result = await (onWeb ? shareOut(outsideText(item, note)) : shareItem(item, note)).catch(() => 'failed' as const);
-    setCopied(result === 'copied');
-    setProblem(result === 'failed' ? (onWeb ? "Couldn't copy the link." : "Couldn't open the share menu.") : null);
+    setProblem(null);
+    try {
+      setCopied((await (onWeb ? shareOut(outsideText(item, note)) : shareItem(item, note))) === 'copied');
+    } catch (err) {
+      setProblem((onWeb ? "Couldn't copy the link." : "Couldn't open the share menu.") + why(err));
+    }
   };
   const copyLink = async () => {
     try {
@@ -89,12 +98,17 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     if (making) return;
     setProblem(null);
     setMaking(app);
+    let failed = "Couldn't make the picture. Try again.";
     try {
       const uri = await make(item.picture, note);
       if (onWeb) setPicture({ app, uri, file: await asFile(uri), of });
-      else await Share.share({ url: await pictureFile(uri) });
-    } catch {
-      setProblem("Couldn't make the picture. Try again.");
+      else {
+        const url = await pictureFile(uri);
+        failed = "Couldn't open the share menu.";
+        await Share.share({ url });
+      }
+    } catch (err) {
+      setProblem(failed + why(err));
     } finally {
       setMaking(null);
     }
