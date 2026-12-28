@@ -141,6 +141,14 @@ export function useProfileActions() {
           social_links: d.socials,
         }),
     }),
+    /** Just the social accounts, from the step after signing in. */
+    setSocials: useMutation({
+      onSettled: () => {
+        void refresh();
+        void queryClient.invalidateQueries({ queryKey: personPageKey });
+      },
+      mutationFn: (socials: Socials) => update({ social_links: socials }),
+    }),
     setServices: useMutation({ onSettled: refresh, mutationFn: (ids: string[]) => update({ my_services: ids }) }),
     /** "Share what I love": whether friends see your Loved it taps in their feed. */
     setShareLoves: useMutation({

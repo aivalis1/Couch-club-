@@ -1,6 +1,8 @@
 import { Platform, Share } from 'react-native';
 
+import type { Picture } from './sharePicture';
 import type { Fixture } from './sportsApi';
+import { pickPoster } from './watch';
 
 /**
  * Shares text outside the app. Phones use the share sheet; browsers use theirs
@@ -67,36 +69,62 @@ export interface Outside {
   url: string;
   /** An email's subject. */
   subject: string;
+  /** What to draw for Instagram and TikTok. */
+  picture: Picture;
 }
 
-type Shareable = { kind: string; externalId: string; name: string; year?: number };
+type Shareable = { kind: string; externalId: string; name: string; year?: number; posterPath?: string };
 
 /** A show or film. The link opens its page on the website. */
 export function outsideTitle(title: Shareable): Outside {
   const named = `${title.name}${title.year ? ` (${title.year})` : ''}`;
-  return { name: title.name, text: `${named} is worth a watch.`, lead: 'See it on Couch Club:', url: titleLink(title), subject: `Watch ${named}` };
+  return {
+    name: title.name,
+    text: `${named} is worth a watch.`,
+    lead: 'See it on Couch Club:',
+    url: titleLink(title),
+    subject: `Watch ${named}`,
+    picture: { kind: 'title', name: title.name, meta: [title.year, title.kind === 'movie' ? 'Film' : 'Series'].filter(Boolean).join(' · '), poster: pickPoster(title, 'w500') },
+  };
 }
 
 /** A game counts as on now for this long after it starts; a saved post can be older. */
 const LIVE_MS = 5 * 60 * 60 * 1000;
 
 /** A game: the final score, that it's on now, or just who plays. Games have no public page, so it links to Couch Club. */
-export function outsideGame(game: Pick<Fixture, 'homeTeamName' | 'awayTeamName' | 'homeScore' | 'awayScore' | 'status' | 'startsAt' | 'leagueName'>, now = Date.now()): Outside {
+export function outsideGame(game: Pick<Fixture, 'homeTeamName' | 'awayTeamName' | 'homeScore' | 'awayScore' | 'status' | 'startsAt' | 'leagueName' | 'homeBadge' | 'awayBadge'>, now = Date.now()): Outside {
   const versus = `${game.homeTeamName} v ${game.awayTeamName}`;
   const league = game.leagueName ? ` (${game.leagueName})` : '';
   const scored = game.homeScore != null && game.awayScore != null;
+  const over = game.status === 'final' && scored;
+  const live = game.status === 'live' && now - Date.parse(game.startsAt) < LIVE_MS;
   const text =
-    game.status === 'final' && scored
+    over
       ? `Full time: ${game.homeTeamName} ${game.homeScore} - ${game.awayScore} ${game.awayTeamName}${league}.`
-      : game.status === 'live' && now - Date.parse(game.startsAt) < LIVE_MS
+      : live
         ? `${versus}${league} is on now.`
         : `${versus}${league}.`;
-  return { name: versus, text, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: versus };
+  return {
+    name: versus,
+    text,
+    lead: 'Follow your teams on Couch Club:',
+    url: `${SITE_URL}/`,
+    subject: versus,
+    // No score while it's on: a picture stays up long after the score moves.
+    picture: {
+      kind: 'game',
+      home: { name: game.homeTeamName, badge: game.homeBadge },
+      away: { name: game.awayTeamName, badge: game.awayBadge },
+      middle: over ? `${game.homeScore} - ${game.awayScore}` : 'v',
+      when: over ? 'Full time' : live ? 'On now' : undefined,
+      league: game.leagueName,
+    },
+  };
 }
 
 /** A team, linked to Couch Club like a game. */
-export function outsideTeam(team: { name: string; leagueName?: string }): Outside {
-  return { name: team.name, text: `I follow ${team.name}${team.leagueName ? ` (${team.leagueName})` : ''}.`, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: team.name };
+export function outsideTeam(team: { name: string; leagueName?: string; badgeUrl?: string }): Outside {
+  return { name: team.name, text: `I follow ${team.name}${team.leagueName ? ` (${team.leagueName})` : ''}.`, lead: 'Follow your teams on Couch Club:', url: `${SITE_URL}/`, subject: team.name, picture: { kind: 'team', name: team.name, badge: team.badgeUrl, league: team.leagueName } };
 }
 
 /** Your note, if any, then the sentence about it. */
@@ -141,8 +169,8 @@ export function socialShareLink(to: SocialShare, item: Outside, note?: string): 
 }
 
 /**
- * The share sheet, for Instagram, Messenger and everything else on the phone.
- * The link goes separately on an iPhone, since Instagram is only offered for links.
+ * The share sheet, for Messenger and everything else on the phone.
+ * The link goes separately on an iPhone, since some apps are only offered for links.
  */
 export async function shareItem(item: Outside, note?: string): Promise<'shared' | 'copied' | 'failed'> {
   if (Platform.OS === 'ios') {
