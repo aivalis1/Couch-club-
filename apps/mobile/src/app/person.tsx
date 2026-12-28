@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
+import { FriendsList } from '@/components/FriendsList';
 import { TeamBadge } from '@/components/GameCard';
 import { Notice, errorText } from '@/components/Notice';
 import { PickPoster } from '@/components/PickPoster';
@@ -29,7 +30,7 @@ const POSTER = isTV ? 170 : 92;
 /**
  * Someone's profile page: photo, name, About you, favorite shows, and for
  * friends their teams, what they loved and their posts. From here you can
- * add them, message them, report or block them. Your own page has Edit.
+ * add them, message them, report or block them. Your own page has Edit and your friends.
  */
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -126,6 +127,8 @@ export default function PersonScreen() {
                 </View>
               ) : (
                 <>
+                  {mine ? <FriendsList /> : null}
+
                   {data.favorites.length ? (
                     <Section title="Favorite shows">
                       <PosterRow>
