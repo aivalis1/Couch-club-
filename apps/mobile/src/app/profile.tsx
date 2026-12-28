@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { signOut } from '@/lib/authActions';
 import { useIsOwner } from '@/lib/ownerApi';
 import { useProfile, useProfileActions } from '@/lib/profileApi';
+import { NETWORKS } from '@/lib/socials';
 import { NO_BETTING, sportsbookById, useSportsbook } from '@/lib/sportsbooks';
 import { deleteAccount } from '@/lib/safetyApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -39,6 +40,7 @@ export default function ProfileScreen() {
 
   const me = profile.data;
   const services = (me?.myServices ?? []).map((id) => SERVICES.find((s) => s.id === id)?.name).filter(Boolean);
+  const linked = NETWORKS.filter((n) => me?.socials[n.id]).map((n) => n.name);
   const shareLoves = me?.shareLoves ?? true;
   const sportsbook = useSportsbook().data;
   const report = { onError: (err: unknown) => setError(errorText(err)) };
@@ -106,6 +108,19 @@ export default function ProfileScreen() {
             />
             <FocusButton label="Edit profile" size="small" disabled={!configured} onPress={() => router.push('/edit-profile')} />
           </FocusRow>
+
+          {/* Not on a TV, where typing usernames with a remote is slow. */}
+          {configured && !realTV ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/link-social', params: { mine: '1' } })} style={styles.card}>
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>{linked.length ? 'My social media' : 'Link your social media'}</Text>
+                <Text style={styles.muted} numberOfLines={2}>
+                  {linked.length ? linked.join(', ') : 'Add Instagram, TikTok, X and more, so friends can find you there'}
+                </Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
 
           {configured ? <FriendsList /> : null}
 

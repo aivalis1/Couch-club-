@@ -6,7 +6,7 @@ import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { QrCode } from '@/components/QrCode';
 import { realTV } from '@/lib/layout';
-import { pictureFile, useMakePicture } from '@/lib/makePicture';
+import { cardFile, pictureFile, useMakePicture } from '@/lib/makePicture';
 import { emailLink, outsideText, shareItem, shareOut, smsLink, socialShareLink, type Outside, type SocialShare } from '@/lib/shareOut';
 import { colors, spacing, themed } from '@/lib/theme';
 
@@ -26,6 +26,12 @@ const PICTURE_APPS: { app: PictureApp; icon: IconName; site: string }[] = [
 ];
 
 const onWeb = Platform.OS === 'web';
+
+/** What the phone said went wrong, so a report of a problem says which one. */
+const why = (err: unknown) => {
+  const said = String((err as Error | null)?.message ?? '').trim();
+  return said ? ` (${said.slice(0, 160)})` : '';
+};
 
 /** The picture as a file, for a browser's share sheet. */
 async function asFile(uri: string): Promise<File> {
@@ -61,11 +67,22 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     );
   }
 
-  const open = (url: string) => Linking.openURL(url).catch(() => undefined);
+  const open = async (url: string, name: string) => {
+    setProblem(null);
+    try {
+      await Linking.openURL(url);
+    } catch (err) {
+      setProblem(`Couldn't open ${name}.${onWeb ? '' : ' Try More, and pick it there.'}${why(err)}`);
+    }
+  };
   const icon = (name: IconName) => <Ionicons name={name} size={16} color={colors.text} />;
   const more = async () => {
-    const result = await (onWeb ? shareOut(outsideText(item, note)) : shareItem(item, note)).catch(() => 'failed' as const);
-    setCopied(result === 'copied');
+    setProblem(null);
+    try {
+      setCopied((await (onWeb ? shareOut(outsideText(item, note)) : shareItem(item, note))) === 'copied');
+    } catch (err) {
+      setProblem((onWeb ? "Couldn't copy the link." : "Couldn't open the share menu.") + why(err));
+    }
   };
   const copyLink = async () => {
     try {
@@ -81,12 +98,25 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
     if (making) return;
     setProblem(null);
     setMaking(app);
+    let failed = "Couldn't make the picture. Try again.";
     try {
-      const uri = await make(item.picture, note);
-      if (onWeb) setPicture({ app, uri, file: await asFile(uri), of });
-      else await Share.share({ url: await pictureFile(uri) });
-    } catch {
-      setProblem("Couldn't make the picture. Try again.");
+      if (onWeb) {
+        const uri = await make(item.picture, note);
+        setPicture({ app, uri, file: await asFile(uri), of });
+        return;
+      }
+      let drawing: unknown;
+      const url = await make(item.picture, note)
+        .then(pictureFile)
+        // The link's own preview picture instead, and failing that the link, so there's always something to share.
+        .catch((err) => ((drawing = err), cardFile(item.url)))
+        .catch(() => null);
+      if (drawing) setProblem(`Couldn't draw the tall picture, so here's ${url ? 'a wide one' : 'the link'}.${why(drawing)}`);
+      failed = "Couldn't open the share menu.";
+      if (url) await Share.share({ url });
+      else await shareItem(item, note);
+    } catch (err) {
+      setProblem(failed + why(err));
     } finally {
       setMaking(null);
     }
@@ -119,10 +149,10 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
               <FocusButton key={p.app} label={p.app} size="small" accessibilityLabel={`Share on ${p.app}`} busy={making === p.app} icon={icon(p.icon)} onPress={() => viaPicture(p.app)} style={styles.button} />
             ))}
         {SOCIAL.map((s) => (
-          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => open(socialShareLink(s.to, item, note))} style={styles.button} />
+          <FocusButton key={s.to} label={s.name} size="small" accessibilityLabel={`Share on ${s.name}`} icon={icon(s.icon)} onPress={() => open(socialShareLink(s.to, item, note), s.name)} style={styles.button} />
         ))}
-        <FocusButton label="Text" size="small" icon={icon('chatbubble-outline')} onPress={() => open(smsLink(item, note))} style={styles.button} />
-        <FocusButton label="Email" size="small" icon={icon('mail-outline')} onPress={() => open(emailLink(item, note))} style={styles.button} />
+        <FocusButton label="Text" size="small" icon={icon('chatbubble-outline')} onPress={() => open(smsLink(item, note), 'Messages')} style={styles.button} />
+        <FocusButton label="Email" size="small" icon={icon('mail-outline')} onPress={() => open(emailLink(item, note), 'your email')} style={styles.button} />
         <FocusButton label={copied ? 'Copied ✓' : onWeb ? 'Copy link' : 'More'} size="small" icon={icon(onWeb ? 'link-outline' : 'share-outline')} onPress={more} style={styles.button} />
       </FocusRow>
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -139,7 +169,7 @@ export function ShareOutside({ item, note }: { item: Outside; note?: string }) {
               <>
                 <Text style={styles.help}>Save the picture, then add it to a new post on {ready.app}.</Text>
                 <FocusButton label="Save picture" size="small" variant="primary" onPress={save} style={styles.left} />
-                <FocusButton label={`Open ${ready.app}`} size="small" onPress={() => open(PICTURE_APPS.find((p) => p.app === ready.app)!.site)} style={styles.left} />
+                <FocusButton label={`Open ${ready.app}`} size="small" onPress={() => open(PICTURE_APPS.find((p) => p.app === ready.app)!.site, ready.app)} style={styles.left} />
               </>
             )}
             <FocusButton label={copied ? 'Link copied ✓' : 'Copy the link'} size="small" onPress={copyLink} style={styles.left} />

@@ -118,11 +118,11 @@ function drawPicture(p, note, images) {
   });
 }`;
 
-/** The page the iPhone app's web view runs to draw a picture, which posts back the data address, or nothing on failure. */
+/** The page the iPhone app's web view runs to draw a picture, which posts back the data address, or what went wrong. */
 export function drawPage(picture: Picture, note: string, images: Record<string, string>): string {
   // "<" is escaped so a name or a note can't end the script.
   const args = [picture, note, images].map((x) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')).join(', ');
   return `<!doctype html><meta charset="utf-8"><body><script>${DRAW_PICTURE_JS}
-Promise.resolve().then(function () { return drawPicture(${args}); }).then(function (uri) { window.ReactNativeWebView.postMessage(uri); }, function () { window.ReactNativeWebView.postMessage(''); });
+Promise.resolve().then(function () { return drawPicture(${args}); }).then(function (uri) { window.ReactNativeWebView.postMessage(uri); }, function (err) { window.ReactNativeWebView.postMessage('Drawing error: ' + err); });
 </script></body>`;
 }

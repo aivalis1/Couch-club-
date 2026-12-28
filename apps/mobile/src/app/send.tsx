@@ -115,7 +115,14 @@ export default function SendScreen() {
           ) : (
             <>
               <TextField value={note} onChangeText={setNote} placeholder="Add a note (optional)" maxLength={2000} multiline />
-              <Text style={styles.label}>PICK FRIENDS</Text>
+              {/* Before the friends, or a long list of them hides it. */}
+              {outside && !(realTV && !shown) ? (
+                <>
+                  <Text style={styles.label}>SHARE IT ON SOCIAL MEDIA, OR TEXT IT</Text>
+                  <ShareOutside item={outside} note={note} />
+                </>
+              ) : null}
+              <Text style={styles.label}>SEND TO FRIENDS ON COUCH CLUB</Text>
               {(friends.data?.friends.length ?? 0) > 6 ? <TextField value={filter} onChangeText={setFilter} placeholder="Search your friends" autoCorrect={false} /> : null}
               {friends.isLoading ? <ActivityIndicator color={colors.accent} /> : null}
               {friends.isSuccess && !friends.data.friends.length ? (
@@ -176,12 +183,6 @@ export default function SendScreen() {
                 busy={send.isPending}
                 onPress={go}
               />
-              {outside && !(realTV && !shown) ? (
-                <>
-                  <Text style={styles.label}>OR SHARE IT OUTSIDE COUCH CLUB</Text>
-                  <ShareOutside item={outside} note={note} />
-                </>
-              ) : null}
               {shown ? (
                 <View style={styles.more}>
                   <Pressable
