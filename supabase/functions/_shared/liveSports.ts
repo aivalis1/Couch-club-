@@ -73,10 +73,10 @@ interface EspnCompetitor {
   score?: string;
   team?: EspnTeam;
 }
-interface EspnEvent {
+export interface EspnEvent {
   id?: string;
   date?: string;
-  status?: { type?: { state?: string; shortDetail?: string } };
+  status?: { type?: { state?: string; completed?: boolean; shortDetail?: string } };
   competitions?: {
     competitors?: EspnCompetitor[];
     broadcasts?: { names?: string[] }[];
@@ -150,7 +150,7 @@ export function parseUntil(raw: unknown, now = Date.now()): number {
 }
 
 /** ESPN's day for a time, as YYYYMMDD. */
-function espnDay(ms: number): string {
+export function espnDay(ms: number): string {
   return new Date(ms + ESPN_OFFSET_MS).toISOString().slice(0, 10).replace(/-/g, '');
 }
 

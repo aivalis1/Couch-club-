@@ -14,6 +14,7 @@ import { SharedItem } from '@/components/SharedItem';
 import { ShareOutside } from '@/components/ShareOutside';
 import { TextField } from '@/components/TextField';
 import { sportsSubject, useFeed, useFriends, useGroups } from '@/lib/friendsApi';
+import { useLatestGame } from '@/lib/gameScores';
 import { useMessageActions } from '@/lib/messagesApi';
 import { realTV } from '@/lib/layout';
 import { outsideGame, outsideTeam, outsideTitle } from '@/lib/shareOut';
@@ -72,8 +73,10 @@ export default function SendScreen() {
   };
 
   const shown = post?.title ?? title;
+  // With its score as it is now, not as it was when it was posted.
+  const game = useLatestGame(post?.game);
   // Only what the post is about goes outside, never the words of a friend's post.
-  const outside = shown ? outsideTitle(shown) : post?.game ? outsideGame(post.game) : post?.team ? outsideTeam(post.team) : undefined;
+  const outside = shown ? outsideTitle(shown) : game ? outsideGame(game) : post?.team ? outsideTeam(post.team) : undefined;
 
   return (
     <SafeAreaView style={styles.screen}>

@@ -37,7 +37,7 @@ export interface League {
 
 const HOUR = 60 * 60 * 1000;
 
-async function sports<T>(body: Record<string, unknown>): Promise<T> {
+export async function sports<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await requireSupabase().functions.invoke<T>('sports', { body });
   if (error) throw error;
   if (!data) throw new Error('No answer from the server');
