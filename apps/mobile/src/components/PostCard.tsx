@@ -10,6 +10,7 @@ import { TeamBadge, openGame } from '@/components/GameCard';
 import { sportsSubject, timeAgo, usePostActions, type Post, type PostGame } from '@/lib/friendsApi';
 import { openTeam } from '@/lib/openTeam';
 import { openTitle } from '@/lib/openTitle';
+import { useLatestGame } from '@/lib/gameScores';
 import { kickoffLabel, scoreLine } from '@/lib/sportsApi';
 import type { Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
@@ -24,6 +25,7 @@ const isTV = bigScreen;
  * rounded picture of the show, then like, comment, share and save.
  */
 export function PostCard({ post, onComment }: { post: Post; onComment?: () => void }) {
+  const game = useLatestGame(post.game);
   const actions = usePostActions();
   const title = post.title;
   const verb = sportsVerb(post) ?? (post.watching && post.recommend ? 'is watching and recommends' : post.watching ? 'is watching' : 'recommends');
@@ -87,7 +89,7 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
       {post.headline ? <Text style={styles.headline}>{post.headline}</Text> : null}
       {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
 
-      {post.topic === 'sports' ? <SportsMedia game={post.game} team={post.team} watching={post.watching} postedAt={post.createdAt} /> : null}
+      {post.topic === 'sports' ? <SportsMedia game={post.game} team={post.team} watching={post.watching} /> : null}
 
       {title ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title.name}`} onPress={() => openTitle(title)} style={styles.media}>
@@ -132,8 +134,8 @@ export function PostCard({ post, onComment }: { post: Post; onComment?: () => vo
         </View>
         {title ? (
           <SaveButton title={title} />
-        ) : post.game ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Where to watch this game" onPress={() => openGame(post.game!)} style={styles.save} hitSlop={6}>
+        ) : game ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={game.status === 'final' ? 'See the result' : 'Where to watch this game'} onPress={() => openGame(game)} style={styles.save} hitSlop={6}>
             <Ionicons name="tv-outline" size={20} color={colors.text} />
           </Pressable>
         ) : null}
@@ -174,32 +176,28 @@ function sportsVerb(post: Post): string | undefined {
   return `posted about ${sportsSubject(post)}`;
 }
 
-/** A game's live label only means something for a few hours after it was posted. */
-const FRESH_MS = 4 * 60 * 60 * 1000;
-const isFresh = (postedAt?: string) => !postedAt || Date.now() - Date.parse(postedAt) < FRESH_MS;
-
 /**
  * The big picture of a sports post: the game (both badges, the score or kick-off,
- * the league) or the team. Tapping a game opens where to watch it; a team, its page.
+ * the league) or the team. The score keeps up with the game while it's on screen. Tapping a game opens where to watch it; a team, its page.
  */
-export function SportsMedia({ game, team, watching, postedAt, compact }: { game?: PostGame; team?: Team; watching?: boolean; postedAt?: string; compact?: boolean }) {
+export function SportsMedia({ game: posted, team, watching, compact }: { game?: PostGame; team?: Team; watching?: boolean; compact?: boolean }) {
+  const game = useLatestGame(posted);
   if (game) {
-    const fresh = isFresh(postedAt);
-    const live = game.status === 'live' && fresh;
+    const live = game.status === 'live';
     const score = game.status === 'final' || live ? scoreLine(game) : undefined;
     const when = live ? `● LIVE${game.clock ? ` · ${game.clock}` : ''}` : game.status === 'final' ? 'Full time' : game.status === 'postponed' ? 'Postponed' : kickoffLabel(game.startsAt);
     const badge = compact ? 34 : isTV ? 84 : 56;
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${game.homeTeamName} versus ${game.awayTeamName}, where to watch`}
+        accessibilityLabel={`${game.homeTeamName} versus ${game.awayTeamName}, ${score ? `${score}, ` : ''}${game.status === 'final' ? 'see the result' : 'where to watch'}`}
         onPress={() => openGame(game)}
         style={[styles.sportsMedia, compact && styles.sportsCompact]}
       >
         <LinearGradient colors={['#123B2E', '#0B1A24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {!compact ? (
           <View style={styles.tags}>
-            {watching ? <Text style={[styles.tag, styles.tagWatching]}>● WATCHING</Text> : null}
+            {watching && game.status !== 'final' ? <Text style={[styles.tag, styles.tagWatching]}>● WATCHING</Text> : null}
             <Text style={[styles.tag, styles.tagSports]}>SPORTS</Text>
           </View>
         ) : null}

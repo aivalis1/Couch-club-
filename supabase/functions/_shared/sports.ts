@@ -1,6 +1,7 @@
 // Team schedules for the Sports parts of Watch, kept free of Deno so they can be tested.
 import { parseLeagueIds, parseUntil } from './liveSports.ts';
 import type { ProviderFixture, TeamDirectory } from './providers/types.ts';
+import { parseScoreAsks, type ScoreAsk } from './scores.ts';
 
 const ID = /^\d{1,10}$/;
 
@@ -10,7 +11,8 @@ export type SportsRequest =
   | { action: 'leagues' }
   | { action: 'schedule'; teamId: string }
   | { action: 'games'; teamIds: string[] }
-  | { action: 'live'; leagueIds: string[]; until: number };
+  | { action: 'live'; leagueIds: string[]; until: number }
+  | { action: 'scores'; games: ScoreAsk[] };
 
 export function parseSportsRequest(body: unknown): SportsRequest | undefined {
   if (!body || typeof body !== 'object') return undefined;
@@ -32,6 +34,10 @@ export function parseSportsRequest(body: unknown): SportsRequest | undefined {
     }
     case 'live':
       return { action: 'live', leagueIds: parseLeagueIds(b.leagues), until: parseUntil(b.until) };
+    case 'scores': {
+      const games = parseScoreAsks(b.games);
+      return games.length ? { action: 'scores', games } : undefined;
+    }
     default:
       return undefined;
   }

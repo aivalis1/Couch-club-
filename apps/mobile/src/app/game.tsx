@@ -9,6 +9,7 @@ import { PlaceBet } from '@/components/PlaceBet';
 import { RemindMe } from '@/components/RemindMe';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { bigScreen } from '@/lib/layout';
+import { useLatestGame } from '@/lib/gameScores';
 import { openFirst } from '@/lib/openWatch';
 import { useProfile } from '@/lib/profileApi';
 import type { Fixture } from '@/lib/sportsApi';
@@ -28,6 +29,8 @@ export default function GameScreen() {
   } catch {
     game = undefined;
   }
+  // Opened from a post or a list, the score may have moved on since; it keeps up while the page is open.
+  game = useLatestGame(game);
   if (!game) {
     return (
       <SafeAreaView style={styles.screen}>
