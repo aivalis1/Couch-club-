@@ -16,7 +16,7 @@
 // every iPhone off from updates. TVs get no over-the-air updates at all, so
 // each TV change needs a new build, and after a release Apple takes only a
 // higher number.
-const TV_VERSION = '1.0.4';
+const TV_VERSION = '1.0.5';
 const isTV = process.env.EXPO_TV === '1' || process.env.EXPO_TV === 'true';
 
 const tvImages = {
