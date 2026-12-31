@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from './auth';
 import { importTitle } from './boardApi';
 import { toBoardTitle, type TitleRow } from './catalog';
+import { popularInGroups } from './groupPopular';
 import { groupLoves, type LoveGroup } from './loves';
 import type { SharedPost } from './messagesApi';
 import { withMyReaction, type MessageReaction, type ReactionKind } from './reactions';
@@ -924,4 +925,47 @@ export function useFriendsTop() {
     .slice(0, 20)
     .map((e) => e.title);
   return { ...feed, titles };
+}
+
+/** How far back Popular in your group chats looks. */
+const GROUP_POPULAR_DAYS = 60;
+
+/**
+ * Shows and films people sent in your group chats lately, the ones most people
+ * sent or liked first. Row-level security keeps it to groups you're in and
+ * leaves out anyone you blocked.
+ */
+export function useGroupsTop() {
+  const me = useMe();
+  return useQuery({
+    queryKey: ['groups-top', me],
+    enabled: !!supabase && !!me,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<PickTitle[]> => {
+      const { data, error } = await requireSupabase()
+        .from('group_messages')
+        .select(`sender_id, title_id, created_at, ${TITLE_SELECT}, group_message_reactions ( user_id, reaction )`)
+        .not('title_id', 'is', null)
+        .gte('created_at', new Date(Date.now() - GROUP_POPULAR_DAYS * 86_400_000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(300);
+      if (error) throw error;
+      const rows = data as unknown as {
+        sender_id: string;
+        title_id: string;
+        created_at: string;
+        titles: TitleRow | null;
+        group_message_reactions: { user_id: string; reaction: ReactionKind }[] | null;
+      }[];
+      return popularInGroups(
+        rows.flatMap((r) => {
+          const title = pick(r.titles);
+          if (!title) return [];
+          const reactions = (r.group_message_reactions ?? []).map((x) => ({ userId: x.user_id, kind: x.reaction }));
+          return [{ title, titleKey: r.title_id, senderId: r.sender_id, createdAt: r.created_at, reactions }];
+        }),
+        me,
+      );
+    },
+  });
 }
