@@ -348,11 +348,52 @@ function RecentEntries({ income, expenses }: { income: MoneyEntry[]; expenses: M
   );
 }
 
+/** On a phone: the name and email across the card, with the numbers under them, so nothing is cut off or off to the side. */
+function PersonFacts({ name, email, facts }: { name: string; email: string; facts: [label: string, value: string | number][] }) {
+  return (
+    <View style={styles.person}>
+      <Text style={[styles.td, styles.bold]}>{name}</Text>
+      <Text style={styles.small} selectable>
+        {email}
+      </Text>
+      <View style={styles.facts}>
+        {facts.map(([label, value]) => (
+          <View key={label} style={styles.grow} accessible accessibilityLabel={`${label}: ${value}`}>
+            <Text style={styles.td}>{value}</Text>
+            <Text style={styles.small}>{label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function ByPerson({ stats }: { stats?: OwnerStats }) {
+  const phone = useWindowDimensions().width < 600;
   if (!stats) return <Text style={styles.muted}>Loading…</Text>;
   if (!stats.by_user.length) return <Text style={styles.muted}>No one else yet.</Text>;
+  if (phone) {
+    return (
+      <View>
+        {stats.by_user.map((u, i) => (
+          <PersonFacts
+            key={`${u.email ?? u.name}-${i}`}
+            name={u.name}
+            email={u.email ?? 'No email'}
+            facts={[
+              ['Rows', u.rows],
+              ['Posts', u.posts],
+              ['Chats', u.chats],
+              ['Friends', u.friends],
+              ['Last', u.last ? shortDate(u.last) : '—'],
+            ]}
+          />
+        ))}
+      </View>
+    );
+  }
   return (
-    <ScrollView horizontal contentContainerStyle={styles.grow}>
+    <ScrollView horizontal contentContainerStyle={styles.slide}>
       <View style={styles.wideTable}>
         <View style={[styles.tr, styles.thead]}>
           <Text style={[styles.th, styles.personCol]}>Person</Text>
@@ -365,11 +406,11 @@ function ByPerson({ stats }: { stats?: OwnerStats }) {
         {stats.by_user.map((u, i) => (
           <View key={`${u.email ?? u.name}-${i}`} style={styles.tr}>
             <View style={styles.personCol}>
-              <Text style={styles.td} numberOfLines={1}>
+              <Text style={styles.td}>
                 {u.name}
               </Text>
               {u.email ? (
-                <Text style={styles.small} numberOfLines={1}>
+                <Text style={styles.small}>
                   {u.email}
                 </Text>
               ) : null}
@@ -389,11 +430,30 @@ function ByPerson({ stats }: { stats?: OwnerStats }) {
 const VIA: Record<string, string> = { email: 'Email', apple: 'Apple', google: 'Google' };
 
 function SignUps({ stats }: { stats?: OwnerStats }) {
+  const phone = useWindowDimensions().width < 600;
   if (!stats) return <Text style={styles.muted}>Loading…</Text>;
   if (!stats.signups) return <Text style={styles.muted}>Sign-ups will show here once the database update is applied.</Text>;
   if (!stats.signups.length) return <Text style={styles.muted}>No one else yet.</Text>;
+  if (phone) {
+    return (
+      <View>
+        {stats.signups.map((u, i) => (
+          <PersonFacts
+            key={`${u.email ?? u.name}-${i}`}
+            name={u.name}
+            email={`${u.email ?? 'No email'}${u.confirmed ? '' : ' · not confirmed yet'}`}
+            facts={[
+              ['Signed up with', VIA[u.via] ?? u.via],
+              ['Joined', shortDate(u.joined)],
+              ['Last sign-in', u.last_sign_in ? shortDate(u.last_sign_in) : 'Never'],
+            ]}
+          />
+        ))}
+      </View>
+    );
+  }
   return (
-    <ScrollView horizontal contentContainerStyle={styles.grow}>
+    <ScrollView horizontal contentContainerStyle={styles.slide}>
       <View style={styles.wideTable}>
         <View style={[styles.tr, styles.thead]}>
           <Text style={[styles.th, styles.emailCol]}>Person · email</Text>
@@ -404,10 +464,10 @@ function SignUps({ stats }: { stats?: OwnerStats }) {
         {stats.signups.map((u, i) => (
           <View key={`${u.email ?? u.name}-${i}`} style={styles.tr}>
             <View style={styles.emailCol}>
-              <Text style={styles.td} numberOfLines={1}>
+              <Text style={styles.td}>
                 {u.name}
               </Text>
-              <Text style={styles.small} selectable numberOfLines={1}>
+              <Text style={styles.small} selectable>
                 {u.email ?? 'No email'}
                 {u.confirmed ? '' : ' · not confirmed yet'}
               </Text>
@@ -429,13 +489,11 @@ function Latest({ stats }: { stats?: OwnerStats }) {
     <View>
       {stats.latest.map((a, i) => (
         <View key={`${a.at}-${i}`} style={styles.tr}>
-          <Text style={[styles.td, styles.whenCol]}>{when(a.at)}</Text>
-          <Text style={[styles.td, styles.grow]} numberOfLines={1}>
-            {a.name}
-          </Text>
-          <Text style={[styles.td, styles.kindCol]} numberOfLines={1}>
-            {a.kind}
-          </Text>
+          <View style={styles.grow}>
+            <Text style={styles.td}>{a.name}</Text>
+            <Text style={styles.small}>{when(a.at)}</Text>
+          </View>
+          <Text style={[styles.td, styles.kindCol]}>{a.kind}</Text>
         </View>
       ))}
     </View>
@@ -562,15 +620,18 @@ const styles = themed(() => ({
   plus: { color: colors.teal },
   delete: { paddingHorizontal: 6, minWidth: 52, alignItems: 'flex-end' },
   danger: { color: colors.danger, fontWeight: '700' },
-  wideTable: { minWidth: 460, flex: 1 },
-  personCol: { flex: 1, minWidth: 160 },
+  person: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+  facts: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  wideTable: { flexGrow: 1, minWidth: 510 },
+  personCol: { flex: 1, minWidth: 200 },
   emailCol: { flex: 1, minWidth: 220 },
   viaCol: { width: 110, textAlign: 'right' },
   seenCol: { width: 90, textAlign: 'right' },
   smallNum: { width: 52, textAlign: 'right' },
   dateCol: { width: 60, textAlign: 'right' },
-  whenCol: { width: 150, color: colors.textMuted },
-  kindCol: { width: 130, textAlign: 'right' },
+  kindCol: { maxWidth: 150, textAlign: 'right' },
+  // Only grows. With flex: 1 the content is held to the card's width and a narrow window can't slide it.
+  slide: { flexGrow: 1 },
   grow: { flex: 1 },
   muted: { color: colors.textMuted, fontSize: 14 },
   small: { color: colors.textMuted, fontSize: 12 },
