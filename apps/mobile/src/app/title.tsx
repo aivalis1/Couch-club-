@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from '@/components/TvScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +10,7 @@ import { Attribution } from '@/components/Attribution';
 import { FocusButton } from '@/components/FocusButton';
 import { FocusRow } from '@/components/FocusRow';
 import { Notice, errorText } from '@/components/Notice';
+import { copyText } from '@/lib/copyText';
 import { useProfile } from '@/lib/profileApi';
 import { colors, spacing, themed } from '@/lib/theme';
 import { backdropUrl, bestWatchOption, pickPoster, serviceNames, watchOptions, watchUrls, type PickTitle, type WatchOption } from '@/lib/watch';
@@ -132,15 +134,28 @@ export default function TitlePage() {
           ))}
         </FocusRow>
       ) : null}
-      {/* If the app opens without the show, paste the name into its search. */}
-      {!realTV && watchLinks.length ? (
-        <FocusButton label={copied ? 'Copied' : 'Copy title'} size="small" variant="ghost" onPress={() => copyName(title.name).then(setCopied)} style={styles.copy} />
+      {/* For a streaming app's search: here, or on an Apple TV through the iPhone's remote. */}
+      {!realTV && title.name ? (
+        <FocusButton
+          label={copied ? 'Copied ✓' : 'Copy title'}
+          accessibilityLabel={copied ? `Copied ${title.name}` : `Copy the title ${title.name}`}
+          size="small"
+          icon={<Ionicons name="copy-outline" size={16} color={colors.text} />}
+          onPress={() => copyText(title.name).then(setCopied, () => setError("Couldn't copy the title."))}
+          style={styles.copy}
+        />
+      ) : null}
+      {!realTV && copied ? (
+        <Text style={styles.note}>On your Apple TV, open Netflix or any app and go to its search. When the keyboard comes up on your iPhone, paste.</Text>
       ) : null}
       {realTV && watch && watch.serviceId !== 'netflix' ? (
         <Text style={styles.note}>Didn't land on the show? Search for "{title.name}" in the app, or hold the {voiceButton} button and say it.</Text>
       ) : null}
       {realTV && watch?.serviceId === 'netflix' ? (
         <Text style={styles.note}>Netflix opens on its home screen. Search for "{title.name}" there, or hold the {voiceButton} button and say "{title.name} on Netflix".</Text>
+      ) : null}
+      {appleTV && watch ? (
+        <Text style={styles.note}>Rather not type? Tap Copy title in Couch Club on your iPhone, then paste it when the keyboard comes up there.</Text>
       ) : null}
       {cantOpen ? (
         <Notice text={`Couldn't open it from here. Open ${watch?.label.replace(/^Watch on /, '') ?? 'the app'} on your TV and search for "${title.name}".`} />
@@ -285,24 +300,6 @@ export default function TitlePage() {
   );
 }
 
-/**
- * Puts a title's name where it can be pasted into a streaming app's search.
- * Browsers copy it straight away; on a phone the share sheet opens with Copy.
- * Returns true once it is on the clipboard (browsers only).
- */
-async function copyName(name: string): Promise<boolean> {
-  if (Platform.OS === 'web') {
-    try {
-      await navigator.clipboard.writeText(name);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  await Share.share({ message: name });
-  return false;
-}
-
 const styles = themed(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingBottom: spacing.xl },
@@ -333,7 +330,7 @@ const styles = themed(() => ({
   note: { color: colors.textMuted, fontSize: isTV ? 20 : 13, marginTop: spacing.sm },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   mark: { flexGrow: 1 },
-  copy: { alignSelf: 'flex-start' },
+  copy: { alignSelf: 'flex-start', marginTop: spacing.sm },
   overview: { color: colors.text, fontSize: isTV ? 24 : 15, lineHeight: isTV ? 34 : 22, marginTop: 12 },
   overviewLong: { fontSize: 20, lineHeight: 28 },
   overviewLongest: { fontSize: 18, lineHeight: 25 },
