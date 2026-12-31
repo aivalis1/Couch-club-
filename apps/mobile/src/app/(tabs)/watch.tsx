@@ -28,8 +28,8 @@ import { useProfile } from '@/lib/profileApi';
 import { useFollows, useLiveGames, type Team } from '@/lib/sportsApi';
 import { colors, depth, spacing, themed } from '@/lib/theme';
 import { SERVICES, backdropUrl, bestWatchOption, pickPoster, refKey, rowWhy, watchUrls, type PickTitle, type WatchRow } from '@/lib/watch';
-import { useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
-import { useFriendsTop } from '@/lib/friendsApi';
+import { useLibrary, useMarks, useMoreTrending, useMyQueue, useRowPicks, useTitleActions, useTitleInfo, useTrending, useTrendingFilter, useWatchRows } from '@/lib/watchApi';
+import { useFriendsTop, useGroupsTop } from '@/lib/friendsApi';
 import { bigScreen, landing, pageColumn, realTV, siteLayout, wideWeb } from '@/lib/layout';
 import { markOnce } from '@/lib/probe';
 
@@ -358,9 +358,11 @@ function QueueRows() {
   );
 }
 
-/** Popular with friends, and what's trending this week: on your services when you've ticked some. */
+/** Popular with friends, popular in your group chats, and what's trending this week: on your services when you've ticked some. */
 function DiscoverRows() {
   const friends = useFriendsTop();
+  const groups = useGroupsTop();
+  const turnedDown = new Set((useLibrary().data ?? []).filter((e) => e.notForMe).map((e) => refKey(e.title)));
   const trending = useTrending();
   const hasServices = useTrendingFilter().services.length > 0;
   return (
@@ -372,6 +374,15 @@ function DiscoverRows() {
           titles={friends.titles}
           newsKey="friends"
           empty="When friends post what they're watching, it shows up here. Tap Add friends on the Friends tab to find them."
+        />
+      ) : null}
+      {groups.data ? (
+        <QueueRow
+          name="Popular in your group chats"
+          why="What your groups are sharing and reacting to"
+          titles={groups.data.filter((t) => !turnedDown.has(refKey(t)))}
+          newsKey="groups"
+          empty="When someone sends a show or film in one of your groups, it shows up here. Start a group on the Friends tab."
         />
       ) : null}
       {trending.data && (trending.data.movies.length || hasServices) ? (
